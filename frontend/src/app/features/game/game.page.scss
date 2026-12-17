@@ -11,10 +11,22 @@
   &--playing .arena-canvas {
     cursor: none;
   }
+
+  /* Modo Horizontal Virtual: fallback 100% fluido cuando iOS/navegador no permite orientation.lock() */
+  &--virtual-landscape {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    transform-origin: top left;
+    transform: translateX(100vw) rotate(90deg);
+  }
 }
 
 .xp-bar-track {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
   right: 0;
@@ -42,7 +54,7 @@
 }
 
 .hud-top {
-  position: fixed;
+  position: absolute;
   top: 22px;
   left: 14px;
   right: 14px;
@@ -214,7 +226,7 @@
 }
 
 .synergy-toast {
-  position: fixed;
+  position: absolute;
   top: 92px;
   left: 50%;
   transform: translateX(-50%);
@@ -237,7 +249,7 @@
 }
 
 .touch-reload-btn {
-  position: fixed;
+  position: absolute;
   right: max(16px, env(safe-area-inset-right));
   bottom: max(18px, env(safe-area-inset-bottom));
   width: 46px;
@@ -266,7 +278,7 @@
 }
 
 .controls-hint {
-  position: fixed;
+  position: absolute;
   bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
@@ -281,7 +293,7 @@
 }
 
 .overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background-color: rgba(37, 33, 48, 0.82);
   display: flex;
@@ -504,5 +516,25 @@
 
   .upgrade-card {
     padding: 0.72rem 0.8rem;
+  }
+}
+
+/* Modal horizontal en 3 columnas para móvil en paisaje (sin scroll vertical) */
+.arena-shell--landscape {
+  @media (max-height: 500px), (pointer: coarse) {
+    .modal:not(.modal--compact) {
+      max-width: 92%;
+      padding: 1rem 1.25rem;
+    }
+
+    .upgrade-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+    }
+
+    .upgrade-head {
+      flex-wrap: wrap;
+    }
   }
 }

@@ -23,6 +23,18 @@ export class HomePage implements OnInit {
   }
 
   play(): void {
+    // Si está en teléfono, intenta activar fullscreen + horizontal aprovechando el gesto real del tap
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      const docEl = document.documentElement;
+      if (!document.fullscreenElement && typeof docEl.requestFullscreen === 'function') {
+        void docEl.requestFullscreen().catch(() => undefined);
+      }
+      const orient = screen.orientation as ScreenOrientation & { lock?: (m: string) => Promise<void> };
+      if (orient && typeof orient.lock === 'function') {
+        void orient.lock('landscape').catch(() => undefined);
+      }
+    }
+
     void this.router.navigate(['/play'], {
       queryParams: { weapon: this.selectedWeapon() }
     });

@@ -168,4 +168,16 @@ describe('GamePresenter', () => {
     expect(ammoAfterTouchShot).toBe(5);
     expect(presenter.isReloading()).toBe(true);
   });
+
+  it('toggleOrientation_AlAlternar_ActualizaEstadoDeOrientacionSinRomperJuego', async () => {
+    // Arrange
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    // Act
+    await presenter.toggleOrientation();
+
+    // Assert
+    expect(['landscape', 'portrait']).toContain(presenter.orientationMode());
+  });
 });

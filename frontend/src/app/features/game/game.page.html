@@ -1,4 +1,9 @@
-<div class="arena-shell" [class.arena-shell--playing]="presenter.phase() === 'playing'">
+<div
+  class="arena-shell"
+  [class.arena-shell--playing]="presenter.phase() === 'playing'"
+  [class.arena-shell--virtual-landscape]="presenter.virtualLandscape()"
+  [class.arena-shell--landscape]="presenter.orientationMode() === 'landscape'"
+>
   <!-- Barra superior de XP en #57705D / #F3D7BF -->
   <div class="xp-bar-track" role="progressbar" [attr.aria-valuenow]="presenter.xpPercent()">
     <div class="xp-bar-fill" [style.width.%]="presenter.xpPercent()"></div>
@@ -53,6 +58,17 @@
         }
       </div>
       <div class="hud-actions">
+        @if (presenter.isTouchMode()) {
+          <button
+            type="button"
+            class="dawn-btn hud-btn"
+            [title]="presenter.orientationMode() === 'landscape' ? 'Cambiar a vertical' : 'Cambiar a horizontal'"
+            aria-label="Girar pantalla"
+            (click)="presenter.toggleOrientation()"
+          >
+            {{ presenter.orientationMode() === 'landscape' ? '▯ VERT' : '▭ HORIZ' }}
+          </button>
+        }
         <button
           type="button"
           class="dawn-btn hud-btn"

@@ -2,6 +2,11 @@ import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
 import { UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
 import { GameEngine } from '../engine/game-engine';
+import {
+  OrientationController,
+  ScreenOrientationMode,
+  ViewportMetrics
+} from '../engine/orientation-controller';
 import { TouchController } from '../engine/touch-controls';
 import {
   ChestReward,
@@ -26,6 +31,7 @@ export class GamePresenter {
   private readonly ngZone = inject(NgZone);
   private readonly engine = new GameEngine();
   private readonly touchController = new TouchController();
+  private readonly orientationController = new OrientationController();
 
   private readonly input: InputState = {
     up: false,
@@ -70,6 +76,8 @@ export class GamePresenter {
   readonly gold = signal(0);
   readonly autoFire = signal(false);
   readonly isTouchMode = signal(false);
+  readonly virtualLandscape = signal(false);
+  readonly orientationMode = signal<ScreenOrientationMode>('landscape');
   readonly fps = signal(60);
   readonly showFps = signal(false);
   readonly activeUpgrades = signal<ActiveUpgradeChip[]>([]);
@@ -108,12 +116,20 @@ export class GamePresenter {
     this.stop();
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
-    this.resize(window.innerWidth || 960, window.innerHeight || 600);
+
+    const touchDevice = this.detectCoarseTouchDevice();
+    if (touchDevice) {
+      this.enableTouchMode();
+    }
+
+    this.applyViewportMetrics(this.orientationController.getMetrics());
     this.mouseX = this.viewportWidth / 2 + 120;
     this.mouseY = this.viewportHeight / 2;
 
-    if (this.detectCoarseTouchDevice()) {
-      this.enableTouchMode();
+    if (touchDevice) {
+      void this.orientationController.enterPreferredLandscape().then((metrics) => {
+        this.ngZone.run(() => this.applyViewportMetrics(metrics));
+      });
     }
 
     this.engine.reset(weaponId);
@@ -127,7 +143,6 @@ export class GamePresenter {
     this.fpsWindowStart = this.lastTimestamp;
     this.fpsFrames = 0;
 
-    // Listeners nativos y RAF fuera de Angular para 60-120 FPS fluidos en PC y móvil
     this.ngZone.runOutsideAngular(() => {
       this.attachNativeListeners(canvas);
       this.scheduleNextFrame();
@@ -145,6 +160,13 @@ export class GamePresenter {
     this.renderedFrozenFrame = false;
   }
 
+  async toggleOrientation(): Promise<void> {
+    const metrics = await this.orientationController.toggleOrientation();
+    this.touchController.reset();
+    this.applyViewportMetrics(metrics);
+    this.renderCurrentFrame();
+  }
+
   stop(): void {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
@@ -154,6 +176,7 @@ export class GamePresenter {
       dispose();
     }
     this.cleanupListeners = [];
+    this.orientationController.release();
     this.clearAllInput();
   }
 
@@ -212,8 +235,9 @@ export class GamePresenter {
   }
 
   handleMouseMove(clientX: number, clientY: number): void {
-    this.mouseX = clientX;
-    this.mouseY = clientY;
+    const mapped = this.orientationController.mapPoint(clientX, clientY);
+    this.mouseX = mapped.x;
+    this.mouseY = mapped.y;
     this.recomputeAimAngle();
   }
 
@@ -233,11 +257,13 @@ export class GamePresenter {
     if (!this.isTouchMode()) {
       this.ngZone.run(() => this.enableTouchMode());
     }
-    this.touchController.onTouchStart(pointerId, clientX, clientY, this.viewportWidth);
+    const mapped = this.orientationController.mapPoint(clientX, clientY);
+    this.touchController.onTouchStart(pointerId, mapped.x, mapped.y, this.viewportWidth);
   }
 
   handleTouchMove(pointerId: number, clientX: number, clientY: number): void {
-    this.touchController.onTouchMove(pointerId, clientX, clientY);
+    const mapped = this.orientationController.mapPoint(clientX, clientY);
+    this.touchController.onTouchMove(pointerId, mapped.x, mapped.y);
   }
 
   handleTouchEnd(pointerId: number): void {
@@ -302,6 +328,12 @@ export class GamePresenter {
     this.syncSignalsIfChanged(true);
   }
 
+  private applyViewportMetrics(metrics: ViewportMetrics): void {
+    this.virtualLandscape.set(metrics.virtualLandscape);
+    this.orientationMode.set(metrics.effectiveOrientation);
+    this.resize(metrics.logicalWidth, metrics.logicalHeight);
+  }
+
   private enableTouchMode(): void {
     this.isTouchMode.set(true);
     this.autoFire.set(true);
@@ -352,7 +384,11 @@ export class GamePresenter {
     };
     const onKeyUp = (e: KeyboardEvent) => this.handleKeyUp(e.key);
     const onBlur = () => this.handleBlur();
-    const onResize = () => this.resize(window.innerWidth || 960, window.innerHeight || 600);
+    const onPhysicalChange = () => {
+      const metrics = this.orientationController.onPhysicalResize();
+      this.touchController.reset();
+      this.ngZone.run(() => this.applyViewportMetrics(metrics));
+    };
 
     canvas.addEventListener('mousemove', onMove, { passive: true });
     canvas.addEventListener('mousedown', onDown);
@@ -365,7 +401,8 @@ export class GamePresenter {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp, { passive: true });
     window.addEventListener('blur', onBlur);
-    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('resize', onPhysicalChange, { passive: true });
+    window.addEventListener('orientationchange', onPhysicalChange, { passive: true });
 
     this.cleanupListeners.push(
       () => canvas.removeEventListener('mousemove', onMove),
@@ -379,7 +416,8 @@ export class GamePresenter {
       () => window.removeEventListener('keydown', onKeyDown),
       () => window.removeEventListener('keyup', onKeyUp),
       () => window.removeEventListener('blur', onBlur),
-      () => window.removeEventListener('resize', onResize)
+      () => window.removeEventListener('resize', onPhysicalChange),
+      () => window.removeEventListener('orientationchange', onPhysicalChange)
     );
   }
 
