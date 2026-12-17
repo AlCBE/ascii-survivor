@@ -2,7 +2,7 @@
 
 > **Propósito de este archivo:** Servir como memoria viva y mapa completo del proyecto para poder retomarlo desde cualquier PC o desde una nueva conversación de desarrollo, entendiendo **qué se construyó**, **por qué se tomó cada decisión técnica** y **qué sigue a continuación**.
 >
-> Este documento complementa a [AGENTS.md](../AGENTS.md) (reglas de ingeniería, Clean Code, SOLID, testing, coverage y commits).
+> Este documento complementa a [AGENTS.md](../AGENTS.md) (reglas de ingeniería, Clean Code, SOLID, testing, coverage, commits y balance) y a [GAME_BALANCE_GUIDE.md](GAME_BALANCE_GUIDE.md) (fórmulas matemáticas de balanceo, presupuestos de poder y reglas de dificultad justa).
 
 ---
 

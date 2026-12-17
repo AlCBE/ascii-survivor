@@ -113,6 +113,8 @@ Este documento está dividido en dos partes:
   - `src/AsciiSurvivor.Api` (JWT + Refresh Tokens con roles `Jugador` y `Admin`, SignalR Hub para récords y leaderboard en vivo, `BackgroundService` con `Channel<T>`, Serilog).
   - `tests/AsciiSurvivor.UnitTests` y `tests/AsciiSurvivor.IntegrationTests`.
 - **`frontend/`**: Angular 22 con **estética 2D estilizada nocturna (estilo *20 Minutes Till Dawn*)** usando estrictamente la paleta de 5 colores (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E` en `src/styles.scss`), Canvas 2D de alto rendimiento (60–120 FPS, `NgZone.runOutsideAngular`, iluminación nocturna radial, separación de hordas), sonido retro opcional con Web Audio API y `proxy.conf.json` hacia `/api` y `/hubs`.
+- **`docs/GAME_BALANCE_GUIDE.md`**: Biblia matemática de balanceo, presupuestos de poder (*Power Budgets*), curva de dificultad justa y checklist de validación para nuevo contenido.
+- **`docs/PROJECT_MEMORY.md`**: Memoria técnica del proyecto para continuidad entre PCs.
 - **`docs/VampireSurvivors_Reglas_y_Mecanicas.txt`**: Referencia histórica de mecánicas de juego.
 - **`README.md`**: Documentación de portafolio, arquitectura e instrucciones.
 - **`.github/workflows/ci.yml`**: Pipeline CI de build, tests y coverage.
@@ -120,13 +122,13 @@ Este documento está dividido en dos partes:
 ## 5. Reglas de Dominio Propias de ASCII SURVIVOR
 
 1. **Paleta estricta de 5 colores y alto rendimiento (60–120 FPS):**
-   - Toda la UI y el Canvas deben respetar la paleta: `#252130` (noche), `#2B3346` (pizarra/suelo), `#57705D` (bosque/XP), `#F3D7BF` (héroe/balas/luz cálida) y `#F2506E` (peligro/corazones/ojos).
+   - Toda la UI y el Canvas deben respetar la paleta: `#252130` (noche), `#2B3346` (pizarra/suelo), `#57705D` (bosque/barra de XP/invocaciones), `#F3D7BF` (héroe/balas/gemas de XP/luz cálida) y `#F2506E` (peligro/corazones/ojos/telegrafiado).
    - El loop de renderizado debe ejecutarse fuera de Change Detection de Angular y evitar asignaciones innecesarias por frame.
-2. **Mecánicas estilo *20 Minutes Till Dawn*:**
-   - Control **Twin-Stick**: movimiento suave con `WASD`/flechas + apuntado 360° y disparo con mouse (click mantenido o autofire `F`), con **cargador de munición y recarga (`R`)** y leve reducción de velocidad al disparar.
+2. **Mecánicas estilo *20 Minutes Till Dawn* (solo Armas con Pasiva Única, sin sistema de Personajes):**
+   - Control **Twin-Stick** (PC y móvil): movimiento suave + apuntado 360° y disparo, con **cargador de munición y recarga (`R`)** y leve reducción de velocidad al disparar.
    - **Cuenta regresiva hasta el amanecer (`20:00 → 00:00`)** y vida en **Corazones discretos (`♥`)**.
-   - **Arma principal + Árbol de mejoras y sinergias** (doble disparo, rebote, rayos en cadena, explosión al morir, escarcha, perforación, invocación de espíritu y tomos de jefe).
-   - **Meta-progresión:** oro/almas persistentes entre partidas, Runas/Power-Ups permanentes comprables y **reembolsables al 100% gratis**.
+   - **Identidad en las Armas:** no existe selector de personajes separado; cada arma incorpora su propia pasiva única desde el segundo 0, su debilidad táctica y (al implementarse) evoluciones de arma.
+   - **Árboles de mejoras y sinergias** + Tomos de Jefe + **Meta-progresión** con Runas permanentes **reembolsables al 100% gratis**.
 3. **Validación Anti-Cheat obligatoria en `Domain`:**
    - Toda partida (`Run`) enviada al backend debe validarse contra reglas de coherencia (duración vs nivel alcanzado, enemigos derrotados y oro obtenido) antes de acreditar oro o publicar en el Leaderboard global.
 4. **Roles del sistema:**
@@ -134,3 +136,21 @@ Este documento está dividido en dos partes:
    - `Admin`: acceso total + endpoints administrativos (auditoría de partidas marcadas por anti-cheat, balance de catálogo).
 5. **Sin dependencia de Docker en desarrollo local:**
    - En desarrollo local, la persistencia soporta `SqliteInMemory` (por defecto para pruebas rápidas) y SQL Server LocalDB (`MSSQLLocalDB`).
+
+## 6. Reglas Obligatorias de Balanceo y Dificultad Justa
+
+Todo contenido nuevo de jugabilidad (armas, mejoras, sinergias, evoluciones, enemigos, oleadas o jefes) **debe validar obligatoriamente** las fórmulas y límites definidos en [docs/GAME_BALANCE_GUIDE.md](docs/GAME_BALANCE_GUIDE.md):
+
+1. **Principio Rector (Divertido, Desafiante, Justo, No Tedioso y Satisfactorio):**
+   - Arranque ágil desde el segundo 0 (pasiva del arma activa de inicio, primer Level-Up rápido) y curva de pacing en 4 actos con breves valles de respiro tras jefes/cercos.
+   - **Escalar dificultad por comportamiento y decisiones, NO por "esponjas de HP":** usar patrones espaciales (cercos, flanqueo, tiradores, élites prioritarios) y obligar a equilibrar el Triángulo de Build (Limpieza de horda, Daño a Jefes y Control/Movilidad).
+2. **Justicia Absoluta en Combate:**
+   - Todo ataque rápido, disparo en abanico o embestida debe telegrafiarse en `#F2506E` al menos **`0.55s – 0.85s`** antes del impacto.
+   - Hitbox de daño del jugador más pequeña que su sprite visual (`~80%`), invulnerabilidad post-golpe (`≥ 1.0s`) + onda defensiva, y **cero daño propio (*self-damage*)** en armas explosivas.
+3. **Presupuestos de Poder (*Power Budgets*) y Antipenalización:**
+   - Todo arma nueva debe caer en su corredor de **DPS sostenido** (incluyendo recarga: `48–85 DPS` según perfil de riesgo/alcance/auto-apuntado), tener una debilidad clara y pasiva única.
+   - **Regla elemental obligatoria:** el daño elemental (Rayo, Fuego, Explosión) usa **daño base propio de la rama + escala acotada del daño total del disparo (`damage × projectilesPerShot`)** — nunca escalar solo por 1 perdigón individual (evita penalizar a la Escopeta o armas lentas).
+   - **Mejoras sin trampas:** escalado aditivo dentro de la misma estadística, sin efectos que tarden minutos en notarse, y descripciones explícitas.
+4. **Límites Duros (*Hard Caps*) e Invariantes Testeados:**
+   - `reloadTime ≥ 0.28s`, ralentización por Escarcha `≤ 60%` (`≤ 30%` en jefes), daño `% HP máx.` en jefes `≤ 2%` con cooldown, recargas gratis / curaciones por proc siempre con cooldown interno, y velocidad jugador `≤ 390 px/s`.
+   - Mantener **anti-RNG justo** (Rerolls limitados + pool inteligente sin dilución) y cubrir todo nuevo ítem del catálogo con **tests unitarios deterministas de invariantes de balance** en `engine/`.
