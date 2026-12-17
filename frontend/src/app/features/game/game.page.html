@@ -40,13 +40,18 @@
       </div>
 
       @if (presenter.activeUpgrades().length > 0) {
-        <div class="upgrade-chips">
+        <button
+          type="button"
+          class="upgrade-chips upgrade-chips--clickable"
+          title="Ver detalles de tu build y ramas"
+          (click)="presenter.openCodex()"
+        >
           @for (chip of presenter.activeUpgrades(); track chip.name) {
-            <span class="up-chip" [class]="'up-chip up-chip--' + chip.accent" [title]="chip.name">
+            <span class="up-chip" [class]="'up-chip up-chip--' + chip.accent">
               {{ chip.tag }}
             </span>
           }
-        </div>
+        </button>
       }
     </div>
 
@@ -249,7 +254,37 @@
       </div>
     } @else {
       <div class="overlay" role="dialog" aria-label="Juego en pausa">
-        @if (presenter.pauseSubView() === 'controls') {
+        @if (presenter.pauseSubView() === 'codex') {
+          <div class="modal modal--wide dawn-panel">
+            <span class="dawn-badge dawn-badge--cream">GUÍA DE PARTIDA</span>
+            <h2>MI BUILD, RAMAS Y SINERGIAS</h2>
+
+            <app-build-codex-panel
+              mode="in_game"
+              [weapon]="presenter.currentWeapon()"
+              [ownedUpgrades]="presenter.ownedUpgradesDetail()"
+              [branchTrees]="presenter.branchTrees()"
+              [synergyGuide]="presenter.synergyGuide()"
+            />
+
+            <div class="modal-actions modal-actions--row">
+              <button
+                type="button"
+                class="dawn-btn"
+                (click)="presenter.openPauseSubView('menu')"
+              >
+                ← PAUSA
+              </button>
+              <button
+                type="button"
+                class="dawn-btn dawn-btn--crimson"
+                (click)="presenter.togglePause()"
+              >
+                ▶ REANUDAR
+              </button>
+            </div>
+          </div>
+        } @else if (presenter.pauseSubView() === 'controls') {
           <div class="modal modal--compact dawn-panel">
             <span class="dawn-badge dawn-badge--sage">CONTROLES TÁCTILES</span>
             <h2>CONFIGURACIÓN MÓVIL</h2>
@@ -323,6 +358,13 @@
             <div class="modal-actions">
               <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.togglePause()">
                 ▶ REANUDAR
+              </button>
+              <button
+                type="button"
+                class="dawn-btn"
+                (click)="presenter.openPauseSubView('codex')"
+              >
+                📖 MI BUILD Y RAMAS
               </button>
               <button
                 type="button"

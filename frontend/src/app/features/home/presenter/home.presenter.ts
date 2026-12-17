@@ -1,7 +1,7 @@
 import { Injectable, inject, isDevMode, signal } from '@angular/core';
 import { HealthStatus } from '../../../data-access/health/health.models';
 import { HealthService } from '../../../data-access/health/health.service';
-import { SYNERGY_CATALOG } from '../../game/engine/catalog';
+import { buildBranchTrees, buildSynergyGuide } from '../../game/engine/build-codex';
 
 @Injectable()
 export class HomePresenter {
@@ -11,13 +11,15 @@ export class HomePresenter {
   readonly apiStatus = signal<'checking' | 'online' | 'offline'>('checking');
   readonly health = signal<HealthStatus | null>(null);
 
-  readonly synergies = SYNERGY_CATALOG;
+  readonly branchTrees = buildBranchTrees({});
+  readonly synergyGuide = buildSynergyGuide({}, []);
+  readonly synergies = this.synergyGuide;
 
   readonly rulesSummary: readonly string[] = [
     'WASD PARA MOVERTE · CLICK IZQUIERDO PARA APUNTAR Y DISPARAR 360°',
     'RECARGÁ MANUALMENTE CON [R] O ACTIVÁ EL AUTO-DISPARO CON [F]',
     'SOBREVIVÍ LA CUENTA REGRESIVA DE 20:00 HASTA EL AMANECER CON CORAZONES ♥',
-    'DERROTÁ A LOS JEFES NOCTURNOS PARA CONSEGUIR TOMOS DE PODER Y SINERGIAS'
+    'PAUSÁ EN PARTIDA [ESC / II] PARA VER TU BUILD, RAMAS T1→T3 Y COMBINACIONES'
   ];
 
   checkApi(): void {

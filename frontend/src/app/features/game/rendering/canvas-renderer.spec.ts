@@ -93,4 +93,38 @@ describe('canvas-renderer (Gemas de XP)', () => {
     expect(largeCreamGem).toBeDefined();
     expect(sageGem).toBeUndefined();
   });
+
+  it('renderDawnFrame_AlDispararConMuzzleFlashYShake_MantieneHaloDeLuzTotalmenteEstable', () => {
+    // Arrange
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng());
+    const state = engine.getState() as {
+      elapsedSeconds: number;
+      shakeIntensity: number;
+      player: { muzzleFlashTimer: number };
+    };
+    const idleCtx = createFakeCanvasContext();
+    const firingCtx = createFakeCanvasContext();
+
+    // Act 1: frame en reposo
+    renderDawnFrame(
+      idleCtx.ctx,
+      { width: 800, height: 600, mouseX: 400, mouseY: 300, lightRadius: 250 },
+      engine.getState()
+    );
+
+    // Act 2: frame disparando (muzzleFlashTimer > 0 + shakeIntensity > 0)
+    state.elapsedSeconds = 0.25;
+    state.shakeIntensity = 6;
+    state.player.muzzleFlashTimer = 0.05;
+    renderDawnFrame(
+      firingCtx.ctx,
+      { width: 800, height: 600, mouseX: 400, mouseY: 300, lightRadius: 250 },
+      engine.getState()
+    );
+
+    // Assert: los rectángulos del velo nocturno (rgba(37, 33, 48, 0.86)) son idénticos (sin pulso ni temblor)
+    const idleNightRects = idleCtx.fillRects.filter((r) => r.color === 'rgba(37, 33, 48, 0.86)');
+    const firingNightRects = firingCtx.fillRects.filter((r) => r.color === 'rgba(37, 33, 48, 0.86)');
+    expect(firingNightRects).toEqual(idleNightRects);
+  });
 });

@@ -89,4 +89,34 @@ describe('GamePage (Integration)', () => {
     localStorage.clear();
     fixture.destroy();
   });
+
+  it('pausaYGuiaDeBuild_AbrirCodexYCambiarPestanas_MuestraArmaRamasYSinergiasEnDom', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const findBtn = (text: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
+
+    // Act: abrir Pausa -> Mi Build y Ramas -> pestaña Árboles -> pestaña Sinergias
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    findBtn('MI BUILD Y RAMAS')?.click();
+    fixture.detectChanges();
+
+    // Assert: muestra arma + pasiva
+    expect(el.textContent).toContain('As bajo la Manga');
+
+    findBtn('ÁRBOLES')?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('BALÍSTICA');
+    expect(el.textContent).toContain('Calibre Pesado');
+
+    findBtn('SINERGIAS')?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Mini-Cargador');
+    expect(el.textContent).toContain('Cargador Fresco');
+
+    fixture.destroy();
+  });
 });

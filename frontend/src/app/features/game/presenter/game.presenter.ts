@@ -1,6 +1,14 @@
 import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
+import {
+  CodexBranchTree,
+  CodexSynergyEntry,
+  CodexUpgradeNode,
+  buildBranchTrees,
+  buildOwnedUpgradesList,
+  buildSynergyGuide
+} from '../engine/build-codex';
 import { UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
 import { GameEngine } from '../engine/game-engine';
 import {
@@ -13,6 +21,7 @@ import {
   ChestReward,
   GamePhase,
   InputState,
+  PrimaryWeaponDefinition,
   PrimaryWeaponId,
   UpgradeId,
   UpgradeOption
@@ -32,7 +41,7 @@ export interface ActiveUpgradeChip {
   accent: 'cream' | 'sage' | 'crimson';
 }
 
-export type PauseSubView = 'menu' | 'controls' | 'layout_editor';
+export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex';
 
 @Injectable()
 export class GamePresenter {
@@ -80,9 +89,13 @@ export class GamePresenter {
   readonly maxAmmo = signal(6);
   readonly isReloading = signal(false);
   readonly weaponName = signal('Revólver del Errante');
+  readonly currentWeapon = signal<PrimaryWeaponDefinition>(WEAPON_CATALOG.revolver);
   readonly rerollsLeft = signal(4);
   readonly holyShieldReady = signal(false);
   readonly empoweredMagShots = signal(0);
+  readonly ownedUpgradesDetail = signal<CodexUpgradeNode[]>([]);
+  readonly branchTrees = signal<CodexBranchTree[]>(buildBranchTrees({}));
+  readonly synergyGuide = signal<CodexSynergyEntry[]>(buildSynergyGuide({}, []));
   readonly xp = signal(0);
   readonly xpToNext = signal(14);
   readonly level = signal(1);
@@ -202,6 +215,16 @@ export class GamePresenter {
 
   openPauseSubView(view: PauseSubView): void {
     this.pauseSubView.set(view);
+  }
+
+  openCodex(): void {
+    if (this.phase() === 'playing') {
+      this.engine.togglePause();
+      this.clearAllInput();
+      this.renderedFrozenFrame = false;
+      this.syncSignalsIfChanged(true);
+    }
+    this.pauseSubView.set('codex');
   }
 
   moveCustomControlFromClientPoint(
@@ -620,10 +643,15 @@ export class GamePresenter {
       this.ammo.set(p.ammo);
       this.maxAmmo.set(p.maxAmmo);
       this.isReloading.set(p.isReloading);
-      this.weaponName.set(WEAPON_CATALOG[p.weaponId].name);
+      const weaponDef = WEAPON_CATALOG[p.weaponId];
+      this.weaponName.set(weaponDef.name);
+      this.currentWeapon.set(weaponDef);
       this.rerollsLeft.set(p.rerollsLeft);
       this.holyShieldReady.set(p.holyShieldReady);
       this.empoweredMagShots.set(p.empoweredMagShots);
+      this.ownedUpgradesDetail.set(buildOwnedUpgradesList(p.upgrades));
+      this.branchTrees.set(buildBranchTrees(p.upgrades));
+      this.synergyGuide.set(buildSynergyGuide(p.upgrades, p.synergies));
       this.xp.set(p.xp);
       this.xpToNext.set(p.xpToNext);
       this.level.set(p.level);

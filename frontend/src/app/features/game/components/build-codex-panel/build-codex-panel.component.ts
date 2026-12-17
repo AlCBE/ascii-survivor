@@ -1,0 +1,44 @@
+import { Component, computed, input, signal } from '@angular/core';
+import {
+  CodexBranchTree,
+  CodexSynergyEntry,
+  CodexUpgradeNode
+} from '../../engine/build-codex';
+import { PrimaryWeaponDefinition } from '../../models/game.models';
+
+export type CodexTab = 'build' | 'trees' | 'synergies';
+
+@Component({
+  selector: 'app-build-codex-panel',
+  standalone: true,
+  templateUrl: './build-codex-panel.component.html',
+  styleUrl: './build-codex-panel.component.scss'
+})
+export class BuildCodexPanelComponent {
+  readonly mode = input<'in_game' | 'catalog'>('in_game');
+  readonly weapon = input<PrimaryWeaponDefinition | null>(null);
+  readonly ownedUpgrades = input<readonly CodexUpgradeNode[]>([]);
+  readonly branchTrees = input<readonly CodexBranchTree[]>([]);
+  readonly synergyGuide = input<readonly CodexSynergyEntry[]>([]);
+
+  private readonly _selectedTab = signal<CodexTab | null>(null);
+
+  readonly activeTab = computed<CodexTab>(() => {
+    const manual = this._selectedTab();
+    if (manual) {
+      if (this.mode() === 'catalog' && manual === 'build') {
+        return 'trees';
+      }
+      return manual;
+    }
+    return this.mode() === 'in_game' ? 'build' : 'trees';
+  });
+
+  readonly activeSynergyCount = computed(
+    () => this.synergyGuide().filter((s) => s.status === 'active').length
+  );
+
+  selectTab(tab: CodexTab): void {
+    this._selectedTab.set(tab);
+  }
+}

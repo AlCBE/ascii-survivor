@@ -8,6 +8,7 @@ import {
   signal
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { BuildCodexPanelComponent } from './components/build-codex-panel/build-codex-panel.component';
 import { ALL_WEAPON_IDS } from './engine/catalog';
 import { PrimaryWeaponId } from './models/game.models';
 import { TouchControlTarget } from './models/touch-config.models';
@@ -16,6 +17,7 @@ import { GamePresenter } from './presenter/game.presenter';
 @Component({
   selector: 'app-game-page',
   standalone: true,
+  imports: [BuildCodexPanelComponent],
   providers: [GamePresenter],
   templateUrl: './game.page.html',
   styleUrl: './game.page.scss'

@@ -27,7 +27,7 @@ export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = 
     bulletRadius: 5,
     pierce: 1,
     knockback: 20,
-    shakeAmount: 2.5
+    shakeAmount: 0.7
   },
   shotgun: {
     id: 'shotgun',
@@ -48,7 +48,7 @@ export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = 
     bulletRadius: 4.5,
     pierce: 1,
     knockback: 28,
-    shakeAmount: 5.2
+    shakeAmount: 2.2
   },
   crossbow: {
     id: 'crossbow',
@@ -69,7 +69,7 @@ export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = 
     bulletRadius: 6,
     pierce: 3,
     knockback: 22,
-    shakeAmount: 3.4
+    shakeAmount: 1.4
   },
   smg: {
     id: 'smg',
@@ -90,7 +90,7 @@ export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = 
     bulletRadius: 4,
     pierce: 1,
     knockback: 9,
-    shakeAmount: 1.3
+    shakeAmount: 0
   }
 };
 

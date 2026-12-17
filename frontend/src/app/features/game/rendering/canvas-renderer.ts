@@ -297,8 +297,10 @@ export function renderDawnFrame(
       ? Math.cos(state.elapsedSeconds * 112) * state.shakeIntensity
       : 0;
 
-  const camX = state.cameraX - width / 2 + shakeX;
-  const camY = state.cameraY - height / 2 + shakeY;
+  const baseCamX = state.cameraX - width / 2;
+  const baseCamY = state.cameraY - height / 2;
+  const camX = baseCamX + shakeX;
+  const camY = baseCamY + shakeY;
 
   drawGroundFast(ctx, width, height, camX, camY);
   drawFrostZones(ctx, state, camX, camY);
@@ -312,14 +314,14 @@ export function renderDawnFrame(
   drawBullets(ctx, state, camX, camY, width, height);
   drawParticles(ctx, state, camX, camY);
 
+  // Halo nocturno estable (sin pulso ni sacudida al disparar para evitar mareo)
   drawNightHaloFast(
     ctx,
     width,
     height,
-    state.player.x - camX,
-    state.player.y - camY,
-    lightRadius,
-    state.player.muzzleFlashTimer > 0
+    state.player.x - baseCamX,
+    state.player.y - baseCamY,
+    lightRadius
   );
 
   drawGlowingEnemyEyesAndTelegraphs(ctx, state, camX, camY, width, height);
@@ -780,11 +782,10 @@ function drawNightHaloFast(
   height: number,
   heroX: number,
   heroY: number,
-  lightRadius: number,
-  flashing: boolean
+  lightRadius: number
 ): void {
   const halo = renderCache.getHaloTexture();
-  const radius = (flashing ? lightRadius * 1.08 : lightRadius) * 1.55;
+  const radius = lightRadius * 1.55;
   const left = heroX - radius;
   const top = heroY - radius;
   const diameter = radius * 2;

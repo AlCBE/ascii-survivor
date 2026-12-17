@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/build-codex-panel.component';
 import { ALL_WEAPON_IDS, WEAPON_CATALOG } from '../game/engine/catalog';
 import { PrimaryWeaponId } from '../game/models/game.models';
 import { HomePresenter } from './presenter/home.presenter';
@@ -7,6 +8,7 @@ import { HomePresenter } from './presenter/home.presenter';
 @Component({
   selector: 'app-home-page',
   standalone: true,
+  imports: [BuildCodexPanelComponent],
   providers: [HomePresenter],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss'
@@ -16,7 +18,12 @@ export class HomePage implements OnInit {
   private readonly router = inject(Router);
 
   readonly selectedWeapon = signal<PrimaryWeaponId>('revolver');
+  readonly showCodex = signal(false);
   readonly weapons = ALL_WEAPON_IDS.map((id) => WEAPON_CATALOG[id]);
+
+  toggleCodex(): void {
+    this.showCodex.update((v) => !v);
+  }
 
   ngOnInit(): void {
     this.presenter.checkApi();

@@ -1,0 +1,172 @@
+<div class="codex-shell">
+  <div class="codex-tabs" role="tablist" aria-label="Secciones de build y ramas">
+    @if (mode() === 'in_game') {
+      <button
+        type="button"
+        role="tab"
+        class="dawn-btn codex-tab"
+        [class.dawn-btn--crimson]="activeTab() === 'build'"
+        [attr.aria-selected]="activeTab() === 'build'"
+        (click)="selectTab('build')"
+      >
+        MI BUILD ({{ ownedUpgrades().length }})
+      </button>
+    }
+    <button
+      type="button"
+      role="tab"
+      class="dawn-btn codex-tab"
+      [class.dawn-btn--crimson]="activeTab() === 'trees'"
+      [attr.aria-selected]="activeTab() === 'trees'"
+      (click)="selectTab('trees')"
+    >
+      ÁRBOLES ({{ branchTrees().length }})
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="dawn-btn codex-tab"
+      [class.dawn-btn--crimson]="activeTab() === 'synergies'"
+      [attr.aria-selected]="activeTab() === 'synergies'"
+      (click)="selectTab('synergies')"
+    >
+      SINERGIAS ({{ activeSynergyCount() }}/{{ synergyGuide().length }})
+    </button>
+  </div>
+
+  <div class="codex-scroll">
+    @if (activeTab() === 'build' && mode() === 'in_game') {
+      @if (weapon(); as w) {
+        <section class="codex-weapon-box">
+          <div class="codex-weapon-head">
+            <span class="codex-tag codex-tag--crimson">{{ w.tag }}</span>
+            <strong>{{ w.name }}</strong>
+          </div>
+          <p class="codex-passive">
+            <strong>✦ {{ w.passiveName }}:</strong> {{ w.passiveDescription }}
+          </p>
+        </section>
+      }
+
+      @if (ownedUpgrades().length === 0) {
+        <p class="codex-empty">
+          Todavía no elegiste mejoras en esta partida. Subí de nivel recogiendo cristales de XP para
+          empezar a armar tus ramas y sinergias.
+        </p>
+      } @else {
+        <div class="owned-list">
+          @for (item of ownedUpgrades(); track item.id) {
+            <article class="owned-card" [class]="'owned-card owned-card--' + item.accent">
+              <div class="owned-head">
+                <span class="codex-tag">{{ item.tag }}</span>
+                <strong>{{ item.name }}</strong>
+                <span class="tier-pill">{{ item.tierLabel }} · {{ item.branchLabel }}</span>
+              </div>
+              <p class="node-desc">{{ item.description }}</p>
+              @if (item.synergyNames.length > 0) {
+                <span class="syn-link">★ COMBINA EN: {{ item.synergyNames.join(' · ') }}</span>
+              }
+            </article>
+          }
+        </div>
+      }
+    }
+
+    @if (activeTab() === 'trees') {
+      <div class="trees-grid">
+        @for (tree of branchTrees(); track tree.branch) {
+          <section class="branch-card">
+            <header class="branch-head">
+              <strong>{{ tree.branchLabel }}</strong>
+              @if (mode() === 'in_game') {
+                <span class="branch-progress">{{ tree.ownedCount }}/{{ tree.totalCount }}</span>
+              } @else {
+                <span class="branch-progress">T1 → T2 → T3</span>
+              }
+            </header>
+
+            <div class="tree-tier">
+              <div class="node-box" [class]="'node-box node-box--' + tree.t1.status">
+                <div class="node-top">
+                  <span class="tier-mini">T1</span>
+                  <strong>{{ tree.t1.name }}</strong>
+                  @if (mode() === 'in_game' && tree.t1.status === 'owned') {
+                    <span class="status-pill status-pill--owned">ACTIVA</span>
+                  }
+                </div>
+                <p class="node-desc">{{ tree.t1.description }}</p>
+                @if (tree.t1.synergyNames.length > 0) {
+                  <span class="syn-link">★ {{ tree.t1.synergyNames.join(' · ') }}</span>
+                }
+              </div>
+            </div>
+
+            <div class="tree-connector" aria-hidden="true">▼</div>
+
+            <div class="tree-tier tree-tier--split">
+              @for (node of tree.t2; track node.id) {
+                <div class="node-box" [class]="'node-box node-box--' + node.status">
+                  <div class="node-top">
+                    <span class="tier-mini">T2</span>
+                    <strong>{{ node.name }}</strong>
+                    @if (mode() === 'in_game' && node.status === 'owned') {
+                      <span class="status-pill status-pill--owned">ACTIVA</span>
+                    }
+                  </div>
+                  <p class="node-desc">{{ node.description }}</p>
+                  @if (node.synergyNames.length > 0) {
+                    <span class="syn-link">★ {{ node.synergyNames.join(' · ') }}</span>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="tree-connector" aria-hidden="true">▼</div>
+
+            <div class="tree-tier">
+              <div class="node-box" [class]="'node-box node-box--' + tree.t3.status">
+                <div class="node-top">
+                  <span class="tier-mini tier-mini--t3">T3</span>
+                  <strong>{{ tree.t3.name }}</strong>
+                  @if (mode() === 'in_game' && tree.t3.status === 'owned') {
+                    <span class="status-pill status-pill--owned">ACTIVA</span>
+                  }
+                </div>
+                <p class="node-desc">{{ tree.t3.description }}</p>
+              </div>
+            </div>
+          </section>
+        }
+      </div>
+    }
+
+    @if (activeTab() === 'synergies') {
+      <div class="synergies-list">
+        @for (syn of synergyGuide(); track syn.id) {
+          <article class="synergy-card" [class]="'synergy-card synergy-card--' + syn.status">
+            <div class="synergy-head">
+              <strong>★ {{ syn.name }}</strong>
+              @if (mode() === 'in_game') {
+                <span class="status-pill" [class]="'status-pill status-pill--' + syn.status">
+                  {{ syn.progressLabel }}
+                </span>
+              }
+            </div>
+            <p class="node-desc">{{ syn.description }}</p>
+            <div class="req-row">
+              @for (req of syn.requirements; track req.id; let isLast = $last) {
+                <span class="req-chip" [class.req-chip--owned]="req.owned">
+                  {{ req.owned ? '✓ ' : '' }}{{ req.name }}
+                  <small>({{ req.branchLabel }} {{ req.tierLabel }})</small>
+                </span>
+                @if (!isLast) {
+                  <span class="req-plus">+</span>
+                }
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</div>

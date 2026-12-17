@@ -26,6 +26,17 @@ describe('HomePage (Integration)', () => {
     expect(el.textContent).toContain('API ONLINE');
     expect(el.textContent).toContain('TILL DAWN EDITION');
     expect(el.textContent).toContain('Tormenta de Recarga');
+    expect(el.textContent).toContain('Manos Rápidas');
+
+    // Act 2: desplegar árboles de mejoras en Home
+    const toggleBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('VER TODAS LAS RAMAS')
+    );
+    toggleBtn?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('BALÍSTICA');
+    expect(el.textContent).toContain('Balas Segadoras');
+
     httpMock.verify();
   });
 });

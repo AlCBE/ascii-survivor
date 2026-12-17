@@ -62,15 +62,39 @@
     </article>
 
     <article class="dawn-panel card">
-      <h2>[ SINERGIAS DESCUBRIBLES ]</h2>
+      <h2>[ SINERGIAS Y COMBINACIONES ]</h2>
       <div class="synergy-grid">
-        @for (syn of presenter.synergies; track syn.id) {
+        @for (syn of presenter.synergyGuide; track syn.id) {
           <div class="synergy-item">
             <strong>★ {{ syn.name }}</strong>
             <span>{{ syn.description }}</span>
+            <div class="synergy-combo">
+              @for (req of syn.requirements; track req.id; let isLast = $last) {
+                <span class="combo-part">{{ req.name }} ({{ req.branchLabel }} {{ req.tierLabel }})</span>
+                @if (!isLast) {
+                  <span class="combo-plus">+</span>
+                }
+              }
+            </div>
           </div>
         }
       </div>
     </article>
+  </section>
+
+  <section class="dawn-panel card">
+    <div class="codex-header">
+      <h2>[ ÁRBOLES DE MEJORAS · 8 RAMAS T1 → T2 → T3 ]</h2>
+      <button type="button" class="dawn-btn codex-toggle-btn" (click)="toggleCodex()">
+        {{ showCodex() ? '▲ OCULTAR ÁRBOLES' : '📖 VER TODAS LAS RAMAS' }}
+      </button>
+    </div>
+    @if (showCodex()) {
+      <app-build-codex-panel
+        mode="catalog"
+        [branchTrees]="presenter.branchTrees"
+        [synergyGuide]="presenter.synergyGuide"
+      />
+    }
   </section>
 </main>

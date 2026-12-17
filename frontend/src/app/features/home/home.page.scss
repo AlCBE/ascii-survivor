@@ -200,6 +200,43 @@
   }
 }
 
+.synergy-combo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
+}
+
+.combo-part {
+  font-size: 0.64rem !important;
+  color: var(--dawn-sage) !important;
+  font-weight: 700;
+}
+
+.combo-plus {
+  font-size: 0.66rem !important;
+  color: var(--dawn-crimson) !important;
+  font-weight: 700;
+}
+
+.codex-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.codex-toggle-btn {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.72rem;
+}
+
 @media (max-width: 600px) {
   .screen {
     padding: 1rem 0.85rem;
