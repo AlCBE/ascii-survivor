@@ -1,0 +1,98 @@
+import {
+  DEFAULT_GAME_CONFIG,
+  EnemyState,
+  GameConfig,
+  InputState,
+  PlayerState,
+  Rng
+} from './models/game.models';
+
+export class GameMother {
+  static crearConfig(overrides: Partial<GameConfig> = {}): GameConfig {
+    return { ...DEFAULT_GAME_CONFIG, ...overrides };
+  }
+
+  static crearInput(overrides: Partial<InputState> = {}): InputState {
+    return {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      aimAngle: 0,
+      firing: false,
+      reloadRequested: false,
+      ...overrides
+    };
+  }
+
+  static crearRng(valores: number[] = [0.1, 0.4, 0.7, 0.25]): Rng {
+    let idx = 0;
+    return {
+      next: () => {
+        const val = valores[idx % valores.length];
+        idx += 1;
+        return val;
+      }
+    };
+  }
+
+  static crearPlayer(overrides: Partial<PlayerState> = {}): PlayerState {
+    return {
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      aimAngle: 0,
+      recoil: 0,
+      muzzleFlashTimer: 0,
+      walkPhase: 0,
+      hearts: 4,
+      maxHearts: 4,
+      invulnerableTimer: 0,
+      weaponId: 'revolver',
+      ammo: 6,
+      maxAmmo: 6,
+      isReloading: false,
+      reloadTimer: 0,
+      reloadDuration: 1.05,
+      fireCooldown: 0,
+      shotsFired: 0,
+      xp: 0,
+      xpToNext: 14,
+      level: 1,
+      kills: 0,
+      gold: 0,
+      upgrades: {},
+      synergies: [],
+      ghostAngle: 0,
+      ghostCooldown: 0.2,
+      ...overrides
+    };
+  }
+
+  static crearEnemy(overrides: Partial<EnemyState> = {}): EnemyState {
+    return {
+      id: 999,
+      kind: 'shadow',
+      x: 70,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      hp: 20,
+      maxHp: 20,
+      speed: 80,
+      radius: 14,
+      xpValue: 15,
+      hitFlashTimer: 0,
+      chillTimer: 0,
+      animPhase: 0,
+      shootTimer: 0,
+      dashTimer: 0,
+      telegraphTimer: 0,
+      dashDirX: 0,
+      dashDirY: 0,
+      isBoss: false,
+      ...overrides
+    };
+  }
+}

@@ -1,0 +1,129 @@
+/* ==========================================================================
+   ASCII SURVIVOR — Paleta Nocturna Estricta de 5 Colores (20 Minutes Till Dawn)
+   ========================================================================== */
+:root {
+  --dawn-void: #252130;     /* Noche / Oscuridad / Fondo principal */
+  --dawn-slate: #2b3346;    /* Paneles / Suelo sombrío / Superficies */
+  --dawn-sage: #57705d;     /* Bosque / XP / Naturaleza / Invocaciones */
+  --dawn-cream: #f3d7bf;    /* Héroe / Balas / Luz cálida / Texto principal */
+  --dawn-crimson: #f2506e;  /* Corazones / Ojos enemigos / Peligro / Acento */
+
+  --dawn-font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--dawn-void);
+  color: var(--dawn-cream);
+  font-family: var(--dawn-font-mono);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Panel 2D estilizado de alto contraste */
+.dawn-panel {
+  background-color: var(--dawn-slate);
+  border: 2px solid var(--dawn-cream);
+  box-shadow: 0 10px 28px rgba(37, 33, 48, 0.72), 4px 4px 0 0 var(--dawn-void);
+  border-radius: 6px;
+}
+
+/* Botón estilizado */
+.dawn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--dawn-font-mono);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.7rem 1.25rem;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 2px solid var(--dawn-cream);
+  background-color: var(--dawn-slate);
+  color: var(--dawn-cream);
+  box-shadow: 3px 3px 0 0 var(--dawn-void);
+  transition: transform 0.08s ease, background-color 0.12s ease, color 0.12s ease;
+
+  &:hover:not(:disabled) {
+    background-color: var(--dawn-sage);
+    transform: translate(-1px, -1px);
+  }
+
+  &:active:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 0 var(--dawn-void);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.dawn-btn--crimson {
+  background-color: var(--dawn-crimson);
+  border-color: var(--dawn-cream);
+  color: var(--dawn-void);
+
+  &:hover:not(:disabled) {
+    background-color: var(--dawn-cream);
+    color: var(--dawn-void);
+  }
+}
+
+.dawn-btn--sage {
+  background-color: var(--dawn-sage);
+  border-color: var(--dawn-cream);
+  color: var(--dawn-cream);
+
+  &:hover:not(:disabled) {
+    background-color: var(--dawn-cream);
+    color: var(--dawn-void);
+  }
+}
+
+.dawn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-radius: 3px;
+  border: 2px solid var(--dawn-cream);
+  background-color: var(--dawn-void);
+  color: var(--dawn-cream);
+
+  &--sage {
+    border-color: var(--dawn-sage);
+    color: var(--dawn-cream);
+    background-color: rgba(87, 112, 93, 0.28);
+  }
+
+  &--crimson {
+    border-color: var(--dawn-crimson);
+    color: var(--dawn-crimson);
+    background-color: rgba(242, 80, 110, 0.14);
+  }
+
+  &--cream {
+    border-color: var(--dawn-cream);
+    color: var(--dawn-void);
+    background-color: var(--dawn-cream);
+  }
+}

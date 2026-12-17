@@ -1,0 +1,804 @@
+import {
+  DAWN_PALETTE,
+  EnemyKind,
+  EnemyState,
+  GameState,
+  TouchOverlayState,
+  VirtualStickState
+} from '../models/game.models';
+
+export interface RenderViewport {
+  width: number;
+  height: number;
+  mouseX: number;
+  mouseY: number;
+  lightRadius: number;
+  isTouchMode?: boolean;
+  touchOverlay?: TouchOverlayState;
+}
+
+const FLOOR_TILE_SIZE = 288;
+const CELL_SIZE = 72;
+
+/**
+ * Caché de texturas pre-renderizadas para dibujar a 60-120 FPS con drawImage/pattern
+ * en lugar de recalcular gradientes radiales, paths vectoriales y cientos de celdas por frame.
+ */
+class DawnRenderCache {
+  private floorCanvas: HTMLCanvasElement | null = null;
+  private floorPattern: CanvasPattern | null = null;
+  private haloCanvas: HTMLCanvasElement | null = null;
+  private enemySprites = new Map<string, HTMLCanvasElement>();
+
+  getFloorPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+    if (this.floorPattern) return this.floorPattern;
+    if (typeof document === 'undefined') return null;
+
+    const c = document.createElement('canvas');
+    c.width = FLOOR_TILE_SIZE;
+    c.height = FLOOR_TILE_SIZE;
+    const fctx = c.getContext('2d');
+    if (!fctx) return null;
+
+    fctx.fillStyle = DAWN_PALETTE.slate;
+    fctx.fillRect(0, 0, FLOOR_TILE_SIZE, FLOOR_TILE_SIZE);
+
+    fctx.strokeStyle = 'rgba(37, 33, 48, 0.45)';
+    fctx.lineWidth = 1;
+    fctx.beginPath();
+    for (let i = 0; i <= FLOOR_TILE_SIZE; i += CELL_SIZE) {
+      fctx.moveTo(i, 0);
+      fctx.lineTo(i, FLOOR_TILE_SIZE);
+      fctx.moveTo(0, i);
+      fctx.lineTo(FLOOR_TILE_SIZE, i);
+    }
+    fctx.stroke();
+
+    // Detalles de bosque nocturno (#57705D) pre-dibujados una sola vez
+    const tufts: [number, number][] = [
+      [22, 42],
+      [168, 114],
+      [96, 258],
+      [240, 186]
+    ];
+    fctx.fillStyle = DAWN_PALETTE.sage;
+    for (const [tx, ty] of tufts) {
+      fctx.beginPath();
+      fctx.moveTo(tx, ty);
+      fctx.lineTo(tx + 4, ty - 14);
+      fctx.lineTo(tx + 8, ty);
+      fctx.lineTo(tx + 14, ty - 11);
+      fctx.lineTo(tx + 18, ty);
+      fctx.closePath();
+      fctx.fill();
+    }
+
+    const stones: [number, number][] = [
+      [108, 38],
+      [252, 252]
+    ];
+    for (const [sx, sy] of stones) {
+      fctx.fillStyle = DAWN_PALETTE.void;
+      fctx.beginPath();
+      fctx.arc(sx, sy, 11, 0, Math.PI * 2);
+      fctx.fill();
+      fctx.fillStyle = DAWN_PALETTE.sage;
+      fctx.beginPath();
+      fctx.arc(sx - 2, sy - 3, 6, 0, Math.PI * 2);
+      fctx.fill();
+    }
+
+    this.floorCanvas = c;
+    this.floorPattern = ctx.createPattern(c, 'repeat');
+    return this.floorPattern;
+  }
+
+  getHaloTexture(): HTMLCanvasElement | null {
+    if (this.haloCanvas) return this.haloCanvas;
+    if (typeof document === 'undefined') return null;
+
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const hctx = c.getContext('2d');
+    if (!hctx) return null;
+
+    const half = size / 2;
+    const grad = hctx.createRadialGradient(half, half, half * 0.2, half, half, half);
+    grad.addColorStop(0, 'rgba(243, 215, 191, 0.05)');
+    grad.addColorStop(0.55, 'rgba(37, 33, 48, 0.28)');
+    grad.addColorStop(1, 'rgba(37, 33, 48, 0.86)');
+
+    hctx.fillStyle = grad;
+    hctx.fillRect(0, 0, size, size);
+    this.haloCanvas = c;
+    return c;
+  }
+
+  getEnemySprite(kind: EnemyKind, radius: number, variant: 'normal' | 'flash' | 'chill'): HTMLCanvasElement | null {
+    const key = `${kind}:${radius}:${variant}`;
+    const cached = this.enemySprites.get(key);
+    if (cached) return cached;
+    if (typeof document === 'undefined') return null;
+
+    const pad = 14;
+    const size = Math.ceil((radius + pad) * 2);
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const sctx = c.getContext('2d');
+    if (!sctx) return null;
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const flash = variant === 'flash';
+    const chilled = variant === 'chill';
+
+    // Sombra
+    sctx.fillStyle = 'rgba(37, 33, 48, 0.55)';
+    sctx.beginPath();
+    sctx.ellipse(cx, cy + radius * 0.82, radius * 0.82, radius * 0.32, 0, 0, Math.PI * 2);
+    sctx.fill();
+
+    sctx.translate(cx, cy);
+
+    if (kind === 'eyebat') {
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
+      sctx.strokeStyle = chilled ? DAWN_PALETTE.sage : DAWN_PALETTE.cream;
+      sctx.lineWidth = 1.5;
+
+      sctx.beginPath();
+      sctx.moveTo(-6, 0);
+      sctx.lineTo(-22, -7);
+      sctx.lineTo(-14, 7);
+      sctx.closePath();
+      sctx.fill();
+      sctx.stroke();
+
+      sctx.beginPath();
+      sctx.moveTo(6, 0);
+      sctx.lineTo(22, -7);
+      sctx.lineTo(14, 7);
+      sctx.closePath();
+      sctx.fill();
+      sctx.stroke();
+
+      sctx.fillStyle = DAWN_PALETTE.cream;
+      sctx.beginPath();
+      sctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.strokeStyle = DAWN_PALETTE.void;
+      sctx.stroke();
+    } else if (kind === 'cultist') {
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
+      sctx.strokeStyle = chilled ? DAWN_PALETTE.cream : DAWN_PALETTE.sage;
+      sctx.lineWidth = 2;
+      sctx.beginPath();
+      sctx.moveTo(0, -radius - 3);
+      sctx.lineTo(radius, radius);
+      sctx.lineTo(-radius, radius);
+      sctx.closePath();
+      sctx.fill();
+      sctx.stroke();
+    } else if (kind === 'brute' || kind === 'boss') {
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
+      sctx.strokeStyle =
+        kind === 'boss' ? DAWN_PALETTE.crimson : chilled ? DAWN_PALETTE.cream : DAWN_PALETTE.sage;
+      sctx.lineWidth = kind === 'boss' ? 3 : 2;
+      sctx.beginPath();
+      sctx.arc(0, 0, radius, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.stroke();
+
+      sctx.fillStyle = DAWN_PALETTE.cream;
+      sctx.beginPath();
+      sctx.moveTo(-radius * 0.5, -radius * 0.7);
+      sctx.lineTo(-radius * 0.9, -radius * 1.2);
+      sctx.lineTo(-radius * 0.15, -radius * 0.9);
+      sctx.closePath();
+      sctx.fill();
+
+      sctx.beginPath();
+      sctx.moveTo(radius * 0.5, -radius * 0.7);
+      sctx.lineTo(radius * 0.9, -radius * 1.2);
+      sctx.lineTo(radius * 0.15, -radius * 0.9);
+      sctx.closePath();
+      sctx.fill();
+    } else {
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
+      sctx.strokeStyle = chilled ? DAWN_PALETTE.cream : DAWN_PALETTE.sage;
+      sctx.lineWidth = 1.8;
+      sctx.beginPath();
+      sctx.arc(0, -2, radius * 0.88, Math.PI, 0);
+      sctx.lineTo(radius * 0.85, radius * 0.8);
+      sctx.lineTo(0, radius * 0.45);
+      sctx.lineTo(-radius * 0.85, radius * 0.8);
+      sctx.closePath();
+      sctx.fill();
+      sctx.stroke();
+    }
+
+    this.enemySprites.set(key, c);
+    return c;
+  }
+}
+
+const renderCache = new DawnRenderCache();
+
+export function renderDawnFrame(
+  ctx: CanvasRenderingContext2D,
+  viewport: RenderViewport,
+  state: Readonly<GameState>
+): void {
+  const { width, height, mouseX, mouseY, lightRadius } = viewport;
+
+  const shakeX =
+    state.shakeIntensity > 0.15
+      ? Math.sin(state.elapsedSeconds * 95) * state.shakeIntensity
+      : 0;
+  const shakeY =
+    state.shakeIntensity > 0.15
+      ? Math.cos(state.elapsedSeconds * 112) * state.shakeIntensity
+      : 0;
+
+  const camX = state.cameraX - width / 2 + shakeX;
+  const camY = state.cameraY - height / 2 + shakeY;
+
+  drawGroundFast(ctx, width, height, camX, camY);
+  drawShockwaves(ctx, state, camX, camY);
+  drawGems(ctx, state, camX, camY, width, height);
+  drawChests(ctx, state, camX, camY);
+  drawEnemiesCached(ctx, state, camX, camY, width, height);
+  drawGhostSummon(ctx, state, camX, camY);
+  drawHero(ctx, state, camX, camY);
+  drawBullets(ctx, state, camX, camY, width, height);
+  drawParticles(ctx, state, camX, camY);
+
+  drawNightHaloFast(
+    ctx,
+    width,
+    height,
+    state.player.x - camX,
+    state.player.y - camY,
+    lightRadius,
+    state.player.muzzleFlashTimer > 0
+  );
+
+  drawGlowingEnemyEyesAndTelegraphs(ctx, state, camX, camY, width, height);
+  drawEnemyBullets(ctx, state, camX, camY);
+  drawLightningArcs(ctx, state, camX, camY);
+  drawFloatingTexts(ctx, state, camX, camY);
+
+  if (viewport.isTouchMode) {
+    drawTouchJoysticks(ctx, viewport.touchOverlay, state);
+  } else {
+    drawReticle(ctx, mouseX, mouseY, state);
+  }
+}
+
+function drawGroundFast(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  camX: number,
+  camY: number
+): void {
+  const pattern = renderCache.getFloorPattern(ctx);
+  if (!pattern) {
+    ctx.fillStyle = DAWN_PALETTE.slate;
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
+
+  const offsetX = -((camX % FLOOR_TILE_SIZE) + FLOOR_TILE_SIZE) % FLOOR_TILE_SIZE;
+  const offsetY = -((camY % FLOOR_TILE_SIZE) + FLOOR_TILE_SIZE) % FLOOR_TILE_SIZE;
+
+  ctx.save();
+  ctx.translate(offsetX, offsetY);
+  ctx.fillStyle = pattern;
+  ctx.fillRect(-offsetX, -offsetY, width, height);
+  ctx.restore();
+}
+
+function drawShockwaves(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  if (state.shockwaves.length === 0) return;
+
+  ctx.lineWidth = 3;
+  for (let i = 0; i < state.shockwaves.length; i++) {
+    const sw = state.shockwaves[i];
+    ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife) * 0.8;
+    ctx.strokeStyle = sw.color;
+    ctx.beginPath();
+    ctx.arc(sw.x - camX, sw.y - camY, sw.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawGems(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number,
+  width: number,
+  height: number
+): void {
+  const gems = state.gems;
+  if (gems.length === 0) return;
+
+  // Dos pasadas por color para minimizar cambios de estado
+  ctx.fillStyle = DAWN_PALETTE.sage;
+  for (let i = 0; i < gems.length; i++) {
+    const g = gems[i];
+    if (g.large) continue;
+    const sx = g.x - camX;
+    const sy = g.y - camY;
+    if (sx < -12 || sx > width + 12 || sy < -12 || sy > height + 12) continue;
+    ctx.fillRect(sx - 3.5, sy - 3.5, 7, 7);
+  }
+
+  ctx.fillStyle = DAWN_PALETTE.cream;
+  for (let i = 0; i < gems.length; i++) {
+    const g = gems[i];
+    if (!g.large) continue;
+    const sx = g.x - camX;
+    const sy = g.y - camY;
+    if (sx < -14 || sx > width + 14 || sy < -14 || sy > height + 14) continue;
+    ctx.fillRect(sx - 5, sy - 5, 10, 10);
+  }
+}
+
+function drawChests(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  if (state.chests.length === 0) return;
+  const pulse = Math.sin(state.elapsedSeconds * 6) * 2;
+
+  for (let i = 0; i < state.chests.length; i++) {
+    const c = state.chests[i];
+    const sx = c.x - camX;
+    const sy = c.y - camY;
+    const w = 24 + pulse;
+    const h = 28 + pulse;
+
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.fillRect(sx - w / 2, sy - h / 2, w, h);
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sx - w / 2, sy - h / 2, w, h);
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillRect(sx - 5, sy - 5, 10, 10);
+  }
+}
+
+function drawEnemiesCached(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number,
+  width: number,
+  height: number
+): void {
+  const enemies = state.enemies;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    const sx = e.x - camX;
+    const sy = e.y - camY;
+    if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) continue;
+
+    const bob = Math.sin(e.animPhase) * 2.2;
+    const variant = e.hitFlashTimer > 0 ? 'flash' : e.chillTimer > 0 ? 'chill' : 'normal';
+    const sprite = renderCache.getEnemySprite(e.kind, e.radius, variant);
+    if (sprite) {
+      ctx.drawImage(sprite, sx - sprite.width / 2, sy + bob - sprite.height / 2);
+    }
+
+    if (e.isBoss) {
+      drawBossHpBar(ctx, e, sx, sy);
+    }
+  }
+}
+
+function drawBossHpBar(
+  ctx: CanvasRenderingContext2D,
+  boss: EnemyState,
+  sx: number,
+  sy: number
+): void {
+  const barW = 72;
+  const ratio = Math.max(0, boss.hp / boss.maxHp);
+  ctx.fillStyle = DAWN_PALETTE.void;
+  ctx.fillRect(sx - barW / 2 - 2, sy - boss.radius - 22, barW + 4, 8);
+  ctx.fillStyle = DAWN_PALETTE.crimson;
+  ctx.fillRect(sx - barW / 2, sy - boss.radius - 20, barW * ratio, 4);
+}
+
+function drawGhostSummon(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const p = state.player;
+  if ((p.upgrades.ghost_summon ?? 0) <= 0) return;
+
+  const gx = p.x + Math.cos(p.ghostAngle) * 52 - camX;
+  const gy = p.y + Math.sin(p.ghostAngle) * 52 - camY;
+
+  ctx.fillStyle = DAWN_PALETTE.sage;
+  ctx.beginPath();
+  ctx.arc(gx, gy, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = DAWN_PALETTE.cream;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = DAWN_PALETTE.cream;
+  ctx.beginPath();
+  ctx.arc(gx, gy, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawHero(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const p = state.player;
+  const sx = p.x - camX;
+  const sy = p.y - camY;
+  const bob = Math.sin(p.walkPhase) * 2.4;
+  const blink = p.invulnerableTimer > 0 && Math.floor(p.invulnerableTimer * 16) % 2 === 0;
+  const facingLeft = Math.cos(p.aimAngle) < 0;
+
+  ctx.fillStyle = 'rgba(37, 33, 48, 0.65)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + 15, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(sx, sy + bob);
+
+  // Capa
+  ctx.fillStyle = blink ? DAWN_PALETTE.crimson : DAWN_PALETTE.void;
+  ctx.strokeStyle = DAWN_PALETTE.cream;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(13, 13);
+  ctx.lineTo(-13, 13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cabeza y sombrero
+  ctx.fillStyle = DAWN_PALETTE.cream;
+  ctx.beginPath();
+  ctx.arc(0, -7, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = DAWN_PALETTE.void;
+  ctx.strokeStyle = DAWN_PALETTE.cream;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-12, -10);
+  ctx.lineTo(12, -10);
+  ctx.lineTo(facingLeft ? 4 : -4, -23);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const eyeX = facingLeft ? -2.5 : 2.5;
+  ctx.fillStyle = DAWN_PALETTE.void;
+  ctx.fillRect(eyeX - 2, -8, 2.5, 3);
+  ctx.fillRect(eyeX + 2, -8, 2.5, 3);
+
+  // Arma 360° con retroceso
+  ctx.rotate(p.aimAngle);
+  const rx = 10 - p.recoil;
+  ctx.fillStyle = DAWN_PALETTE.cream;
+  ctx.strokeStyle = DAWN_PALETTE.void;
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(rx, -3, 16, 6);
+  ctx.strokeRect(rx, -3, 16, 6);
+
+  if (p.muzzleFlashTimer > 0) {
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.beginPath();
+    ctx.arc(rx + 18, 0, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.beginPath();
+    ctx.arc(rx + 18, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  if (p.isReloading) {
+    const w = 38;
+    const progress = 1 - Math.max(0, p.reloadTimer / Math.max(0.01, p.reloadDuration));
+    ctx.fillStyle = DAWN_PALETTE.void;
+    ctx.fillRect(sx - w / 2 - 1, sy + 22, w + 2, 7);
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillRect(sx - w / 2, sy + 23, w * progress, 5);
+  }
+}
+
+function drawBullets(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number,
+  width: number,
+  height: number
+): void {
+  const bullets = state.bullets;
+  if (bullets.length === 0) return;
+
+  ctx.lineCap = 'round';
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
+
+    ctx.strokeStyle = b.fromGhost ? DAWN_PALETTE.sage : DAWN_PALETTE.cream;
+    ctx.lineWidth = b.radius * 1.15;
+    ctx.beginPath();
+    ctx.moveTo(b.prevX - camX, b.prevY - camY);
+    ctx.lineTo(sx, sy);
+    ctx.stroke();
+
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillRect(sx - b.radius * 0.7, sy - b.radius * 0.7, b.radius * 1.4, b.radius * 1.4);
+  }
+}
+
+function drawParticles(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const arr = state.particles;
+  for (let i = 0; i < arr.length; i++) {
+    const pt = arr[i];
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - camX - pt.size / 2, pt.y - camY - pt.size / 2, pt.size, pt.size);
+  }
+}
+
+function drawNightHaloFast(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  heroX: number,
+  heroY: number,
+  lightRadius: number,
+  flashing: boolean
+): void {
+  const halo = renderCache.getHaloTexture();
+  const radius = (flashing ? lightRadius * 1.08 : lightRadius) * 1.55;
+  const left = heroX - radius;
+  const top = heroY - radius;
+  const diameter = radius * 2;
+
+  // Rellenar bordes oscuros fuera del halo en 4 rectángulos rápidos + 1 blit del halo pre-renderizado
+  ctx.fillStyle = 'rgba(37, 33, 48, 0.86)';
+  if (top > 0) ctx.fillRect(0, 0, width, top);
+  if (top + diameter < height) ctx.fillRect(0, top + diameter, width, height - (top + diameter));
+  if (left > 0) ctx.fillRect(0, Math.max(0, top), left, Math.min(height, diameter));
+  if (left + diameter < width) {
+    ctx.fillRect(left + diameter, Math.max(0, top), width - (left + diameter), Math.min(height, diameter));
+  }
+
+  if (halo) {
+    ctx.drawImage(halo, left, top, diameter, diameter);
+  }
+}
+
+function drawGlowingEnemyEyesAndTelegraphs(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number,
+  width: number,
+  height: number
+): void {
+  const enemies = state.enemies;
+  ctx.fillStyle = DAWN_PALETTE.crimson;
+
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    const sx = e.x - camX;
+    const sy = e.y - camY;
+    if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) continue;
+
+    const bob = Math.sin(e.animPhase) * 2.2;
+    if (e.kind === 'eyebat') {
+      ctx.fillRect(sx - 3.5, sy + bob - 3.5, 7, 7);
+    } else {
+      const eyeOffset = e.isBoss ? 8 : 4;
+      const eyeSize = e.isBoss ? 6 : 4;
+      ctx.fillRect(sx - eyeOffset - eyeSize / 2, sy + bob - 5, eyeSize, eyeSize);
+      ctx.fillRect(sx + eyeOffset - eyeSize / 2, sy + bob - 5, eyeSize, eyeSize);
+    }
+
+    if (e.isBoss && e.telegraphTimer > 0) {
+      ctx.strokeStyle = DAWN_PALETTE.crimson;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + e.dashDirX * 260, sy + e.dashDirY * 260);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+}
+
+function drawEnemyBullets(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const list = state.enemyBullets;
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.beginPath();
+    ctx.arc(sx, sy, b.radius + 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillRect(sx - 2, sy - 2, 4, 4);
+  }
+}
+
+function drawLightningArcs(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const arcs = state.lightningArcs;
+  if (arcs.length === 0) return;
+
+  for (let i = 0; i < arcs.length; i++) {
+    const arc = arcs[i];
+    const x1 = arc.x1 - camX;
+    const y1 = arc.y1 - camY;
+    const x2 = arc.x2 - camX;
+    const y2 = arc.y2 - camY;
+    const midX = (x1 + x2) / 2 + (y2 - y1) * 0.14;
+    const midY = (y1 + y2) / 2 - (x2 - x1) * 0.14;
+
+    ctx.strokeStyle = DAWN_PALETTE.crimson;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(midX, midY);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function drawFloatingTexts(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const list = state.floatingTexts;
+  if (list.length === 0) return;
+
+  ctx.font = '700 13px "Cascadia Mono", Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = DAWN_PALETTE.cream;
+
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    ctx.fillText(t.text, t.x - camX, t.y - camY);
+  }
+}
+
+function drawReticle(
+  ctx: CanvasRenderingContext2D,
+  mouseX: number,
+  mouseY: number,
+  state: Readonly<GameState>
+): void {
+  if (state.phase !== 'playing') return;
+
+  const p = state.player;
+  if (p.isReloading) {
+    const progress = 1 - Math.max(0, p.reloadTimer / Math.max(0.01, p.reloadDuration));
+    ctx.strokeStyle = DAWN_PALETTE.slate;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(mouseX, mouseY, 12, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.beginPath();
+    ctx.arc(mouseX, mouseY, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    ctx.stroke();
+    return;
+  }
+
+  ctx.strokeStyle = DAWN_PALETTE.crimson;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(mouseX, mouseY, 9, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = DAWN_PALETTE.cream;
+  ctx.beginPath();
+  ctx.moveTo(mouseX - 14, mouseY);
+  ctx.lineTo(mouseX - 5, mouseY);
+  ctx.moveTo(mouseX + 5, mouseY);
+  ctx.lineTo(mouseX + 14, mouseY);
+  ctx.moveTo(mouseX, mouseY - 14);
+  ctx.lineTo(mouseX, mouseY - 5);
+  ctx.moveTo(mouseX, mouseY + 5);
+  ctx.lineTo(mouseX, mouseY + 14);
+  ctx.stroke();
+}
+
+function drawTouchJoysticks(
+  ctx: CanvasRenderingContext2D,
+  overlay: TouchOverlayState | undefined,
+  state: Readonly<GameState>
+): void {
+  if (!overlay || state.phase !== 'playing') return;
+
+  drawSingleVirtualStick(ctx, overlay.moveStick, DAWN_PALETTE.cream);
+  drawSingleVirtualStick(ctx, overlay.aimStick, DAWN_PALETTE.crimson);
+}
+
+function drawSingleVirtualStick(
+  ctx: CanvasRenderingContext2D,
+  stick: VirtualStickState,
+  accentColor: string
+): void {
+  if (!stick.active) return;
+
+  ctx.save();
+  // Aro exterior translúcido (no invasivo)
+  ctx.globalAlpha = 0.28;
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(stick.originX, stick.originY, stick.maxRadius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Relleno sutil del pulgar
+  ctx.globalAlpha = 0.14;
+  ctx.fillStyle = DAWN_PALETTE.void;
+  ctx.fill();
+
+  // Botón interno que sigue el pulgar
+  ctx.globalAlpha = 0.52;
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.arc(stick.currentX, stick.currentY, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}

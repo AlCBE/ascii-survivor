@@ -1,0 +1,203 @@
+<div class="arena-shell" [class.arena-shell--playing]="presenter.phase() === 'playing'">
+  <!-- Barra superior de XP en #57705D / #F3D7BF -->
+  <div class="xp-bar-track" role="progressbar" [attr.aria-valuenow]="presenter.xpPercent()">
+    <div class="xp-bar-fill" [style.width.%]="presenter.xpPercent()"></div>
+    <span class="xp-label">NVL {{ presenter.level() }}</span>
+  </div>
+
+  <!-- HUD superior estilo 20 Minutes Till Dawn -->
+  <header class="hud-top">
+    <div class="hud-left">
+      <div class="hearts-row" aria-label="Corazones de vida">
+        @for (filled of presenter.heartIcons(); track $index) {
+          <span class="heart" [class.heart--empty]="!filled">{{ filled ? '♥' : '♡' }}</span>
+        }
+      </div>
+
+      <div class="ammo-box">
+        <span class="weapon-name">{{ presenter.weaponName() }}</span>
+        @if (presenter.isReloading()) {
+          <span class="reloading-tag">RECARGANDO...</span>
+        } @else {
+          <div class="ammo-pips">
+            @for (filled of presenter.ammoPips(); track $index) {
+              <span class="ammo-pip" [class.ammo-pip--empty]="!filled"></span>
+            }
+          </div>
+          <span class="ammo-count">{{ presenter.ammo() }}/{{ presenter.maxAmmo() }}</span>
+        }
+      </div>
+
+      @if (presenter.activeUpgrades().length > 0) {
+        <div class="upgrade-chips">
+          @for (chip of presenter.activeUpgrades(); track chip.name) {
+            <span class="up-chip" [class]="'up-chip up-chip--' + chip.accent" [title]="chip.name">
+              {{ chip.tag }} {{ chip.level }}
+            </span>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="hud-center">
+      <div class="countdown">{{ presenter.formattedCountdown() }}</div>
+      <div class="dawn-subtitle">HASTA EL AMANECER</div>
+    </div>
+
+    <div class="hud-right">
+      <div class="counters">
+        <span class="counter counter--kills">☠ {{ presenter.kills() }}</span>
+        <span class="counter counter--souls">✦ {{ presenter.gold() }}</span>
+        @if (presenter.showFps()) {
+          <span class="counter counter--fps">{{ presenter.fps() }} FPS</span>
+        }
+      </div>
+      <div class="hud-actions">
+        <button
+          type="button"
+          class="dawn-btn hud-btn"
+          [class.dawn-btn--sage]="presenter.autoFire()"
+          (click)="presenter.toggleAutoFire()"
+        >
+          {{ presenter.autoFire() ? 'AUTO: ON' : 'AUTO: OFF' }}
+        </button>
+        <button type="button" class="dawn-btn hud-btn" (click)="presenter.toggleMute()">
+          {{ presenter.muted() ? 'SFX OFF' : 'SFX ON' }}
+        </button>
+        <button type="button" class="dawn-btn hud-btn" (click)="presenter.togglePause()">
+          {{ presenter.phase() === 'paused' ? '▶' : 'II' }}
+        </button>
+        <button type="button" class="dawn-btn dawn-btn--crimson hud-btn" (click)="goHome()">
+          SALIR
+        </button>
+      </div>
+    </div>
+  </header>
+
+  @if (presenter.synergyBanner(); as banner) {
+    <div class="synergy-toast">★ {{ banner }} ★</div>
+  }
+
+  <!-- Canvas 2D estilizado de alto rendimiento (listeners nativos en GamePresenter) -->
+  <canvas #gameCanvas class="arena-canvas"></canvas>
+
+  <!-- Botón discreto de recarga solo en móvil/táctil (no invasivo) -->
+  @if (presenter.isTouchMode() && presenter.phase() === 'playing') {
+    <button
+      type="button"
+      class="touch-reload-btn"
+      [class.touch-reload-btn--low]="presenter.ammo() <= 1 || presenter.isReloading()"
+      aria-label="Recargar arma"
+      (click)="presenter.requestReload()"
+    >
+      {{ presenter.isReloading() ? '…' : 'R' }}
+    </button>
+  }
+
+  <!-- Guía de controles inferior (solo escritorio) -->
+  @if (!presenter.isTouchMode()) {
+    <div class="controls-hint">
+      [WASD] MOVER · [CLICK] DISPARAR · [R] RECARGAR · [F] AUTO-DISPARO · [ESC] PAUSA
+    </div>
+  }
+
+  <!-- Modal: SUBISTE DE NIVEL -->
+  @if (presenter.phase() === 'level_up') {
+    <div class="overlay" role="dialog" aria-label="Subiste de nivel">
+      <div class="modal dawn-panel">
+        <span class="dawn-badge dawn-badge--cream">NVL {{ presenter.level() }}</span>
+        <h2>ELEGÍ UNA MEJORA</h2>
+
+        <div class="upgrade-list">
+          @for (option of presenter.pendingUpgrades(); track option.id; let idx = $index) {
+            <button
+              type="button"
+              class="upgrade-card"
+              [class]="'upgrade-card upgrade-card--' + option.accent"
+              (click)="presenter.chooseUpgrade(option.id)"
+            >
+              <div class="upgrade-head">
+                <span class="upgrade-key">[{{ idx + 1 }}]</span>
+                <span class="upgrade-tag">{{ option.tag }}</span>
+                <strong class="upgrade-title">{{ option.title }}</strong>
+                <span class="upgrade-lvl">{{ option.levelLabel }}</span>
+              </div>
+              <p class="upgrade-desc">{{ option.description }}</p>
+              @if (option.synergyHint) {
+                <span class="synergy-hint">★ DESBLOQUEA {{ option.synergyHint }}</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal: TOMO DE JEFE -->
+  @if (presenter.phase() === 'chest' && presenter.lastChestReward(); as reward) {
+    <div class="overlay" role="dialog" aria-label="Tomo de jefe">
+      <div class="modal modal--compact dawn-panel">
+        <span class="dawn-badge dawn-badge--crimson">TOMO DE JEFE</span>
+        <h2>{{ reward.title }}</h2>
+        <div class="chest-highlight">{{ reward.highlight }}</div>
+        <p class="modal-text">{{ reward.subtitle }}</p>
+        <p class="souls-reward">+ {{ reward.goldBonus }} ALMAS</p>
+
+        <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.closeChestModal()">
+          CONTINUAR [ENTER]
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Modal: PAUSA -->
+  @if (presenter.phase() === 'paused') {
+    <div class="overlay" role="dialog" aria-label="Juego en pausa">
+      <div class="modal modal--compact dawn-panel">
+        <h2>PAUSA</h2>
+        <div class="modal-actions">
+          <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.togglePause()">
+            ▶ REANUDAR
+          </button>
+          <button type="button" class="dawn-btn dawn-btn--sage" (click)="restart()">
+            ↻ REINICIAR
+          </button>
+          <button type="button" class="dawn-btn" (click)="goHome()">
+            MENÚ PRINCIPAL
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal: VICTORIA / GAME OVER -->
+  @if (presenter.phase() === 'game_over' || presenter.phase() === 'victory') {
+    <div class="overlay" role="dialog" aria-label="Fin de partida">
+      <div class="modal modal--compact dawn-panel">
+        @if (presenter.phase() === 'victory') {
+          <span class="dawn-badge dawn-badge--cream">¡SOBREVIVISTE AL AMANECER!</span>
+          <h2>VICTORIA</h2>
+        } @else {
+          <span class="dawn-badge dawn-badge--crimson">CAÍDO EN LA NOCHE</span>
+          <h2 class="crimson-title">FIN DE PARTIDA</h2>
+        }
+
+        <div class="summary-grid">
+          <div class="summary-row"><span>RESTANTE</span><strong>{{ presenter.formattedCountdown() }}</strong></div>
+          <div class="summary-row"><span>NIVEL</span><strong>{{ presenter.level() }}</strong></div>
+          <div class="summary-row"><span>MONSTRUOS</span><strong>{{ presenter.kills() }}</strong></div>
+          <div class="summary-row"><span>ALMAS</span><strong class="crimson-text">{{ presenter.gold() }}</strong></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="dawn-btn dawn-btn--crimson" (click)="restart()">
+            ↻ JUGAR DE NUEVO
+          </button>
+          <button type="button" class="dawn-btn" (click)="goHome()">
+            MENÚ PRINCIPAL
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

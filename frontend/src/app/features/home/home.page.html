@@ -1,0 +1,72 @@
+<main class="screen">
+  <section class="hero dawn-panel">
+    <div class="hero-top">
+      <span class="dawn-badge dawn-badge--crimson">TILL DAWN EDITION</span>
+      @if (presenter.showDevStatus()) {
+        @if (presenter.apiStatus() === 'online') {
+          <span class="dawn-badge dawn-badge--sage">API ONLINE</span>
+        } @else if (presenter.apiStatus() === 'checking') {
+          <span class="dawn-badge">CONECTANDO API...</span>
+        } @else {
+          <span class="dawn-badge dawn-badge--crimson">MODO LOCAL</span>
+        }
+      } @else {
+        <span class="dawn-badge dawn-badge--sage">20 MINUTOS</span>
+      }
+    </div>
+
+    <h1 class="title">ASCII SURVIVOR</h1>
+    <p class="subtitle">SOBREVIVÍ 20 MINUTOS HASTA EL AMANECER</p>
+
+    <div class="weapon-grid" role="radiogroup" aria-label="Arma principal">
+      @for (weapon of weapons; track weapon.id) {
+        <button
+          type="button"
+          class="weapon-card"
+          [class.weapon-card--active]="selectedWeapon() === weapon.id"
+          (click)="selectedWeapon.set(weapon.id)"
+        >
+          <div class="weapon-card-head">
+            <span class="weapon-tag">{{ weapon.tag }}</span>
+            <strong>{{ weapon.name }}</strong>
+          </div>
+          <p class="weapon-desc">{{ weapon.description }}</p>
+          <div class="weapon-meta">
+            <span>DMG {{ weapon.damage }}</span>
+            <span>CARG {{ weapon.magazineSize }}</span>
+            <span>PROY {{ weapon.projectilesPerShot }}</span>
+          </div>
+        </button>
+      }
+    </div>
+
+    <div class="actions">
+      <button type="button" class="dawn-btn dawn-btn--crimson play-btn" (click)="play()">
+        ▶ ENTRAR A LA NOCHE
+      </button>
+    </div>
+  </section>
+
+  <section class="grid-panels">
+    <article class="dawn-panel card">
+      <h2>[ CÓMO SE JUEGA ]</h2>
+      <ul class="rules-list">
+        @for (rule of presenter.rulesSummary; track rule) {
+          <li><span class="bullet">▸</span> {{ rule }}</li>
+        }
+      </ul>
+    </article>
+
+    <article class="dawn-panel card">
+      <h2>[ SINERGIAS DESCUBRIBLES ]</h2>
+      <div class="synergy-grid">
+        @for (syn of presenter.synergies; track syn.id) {
+          <div class="synergy-item">
+            <strong>★ {{ syn.name }}</strong>
+            <span>{{ syn.description }}</span>
+          </div>
+        }
+      </div>
+    </article>
+  </section>
+</main>

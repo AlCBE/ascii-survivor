@@ -1,0 +1,55 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { GamePage } from './game.page';
+
+describe('GamePage (Integration)', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [GamePage],
+      providers: [provideRouter([])]
+    });
+  });
+
+  it('GamePage_AlMontar_RenderizaCorazonesCuentaRegresivaYOcultaFpsPorDefecto', () => {
+    // Arrange & Act
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+
+    // Assert
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('canvas')).not.toBeNull();
+    expect(el.textContent).toContain('20:00');
+    expect(el.textContent).toContain('Revólver');
+    expect(el.textContent).toContain('♥');
+    expect(el.textContent).not.toContain('FPS');
+
+    // Act: F3 muestra el indicador debug de FPS
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3' }));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('FPS');
+    fixture.destroy();
+  });
+
+  it('windowKeyDown_TeclaEscape_MuestraPausaYReanudaAlClick', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+
+    // Act
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    // Assert
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('PAUSA');
+
+    const resumeBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('REANUDAR')
+    );
+    resumeBtn?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.presenter.phase()).toBe('playing');
+    fixture.destroy();
+  });
+});

@@ -1,0 +1,127 @@
+# AGENTS.md — Estándar de Ingeniería, Calidad y Testing
+
+Este documento está dividido en dos partes:
+- **Parte A (Estándar Global):** Reglas reutilizables en cualquier proyecto profesional (.NET + Angular).
+- **Parte B (Reglas del Proyecto):** Configuración, arquitectura, estilo 8-bit y reglas de dominio específicas de **ASCII SURVIVOR**.
+
+---
+
+# PARTE A — ESTÁNDAR GLOBAL (REUTILIZABLE)
+
+## 1. Arquitectura y Diseño
+
+1. **Clean Architecture estricta (Backend .NET)**:
+   - `Domain`: Cero dependencias externas. Entidades, Value Objects, enums, excepciones y reglas puras de negocio.
+   - `Application`: Solo referencia a `Domain` (y librerías puras de aplicación como `FluentValidation`). Casos de uso, DTOs, validadores e interfaces de puertos/repositorios.
+   - `Infrastructure`: Implementa las interfaces de `Application` (DB, ORM, Dapper, caché, correo, integraciones externas).
+   - `Api`: Orquesta DI, endpoints/controllers, middlewares, autenticación/autorización, SignalR y background workers.
+2. **Arquitectura Frontend (Angular moderno)**:
+   - Usar exclusivamente `Standalone Components`, inyección con `inject()` y estado reactivo con `Signals` (evitar `NgModules` nuevos y suscripciones sin limpieza).
+   - Organización estándar:
+     - `src/app/core/`: Infraestructura transversal (guards, interceptores, servicios singleton globales).
+     - `src/app/data-access/`: Servicios HTTP, modelos/DTOs de API y estado compartido por dominio.
+     - `src/app/shared/`: Componentes, pipes y directivas reutilizables sin lógica de dominio.
+     - `src/app/features/`: Pantallas por dominio con archivos separados (`*.page.ts/.html/.scss`), `presenter/` para pantallas con lógica compleja, `models/`, `*.mother.ts`, `*.page.spec.ts` y `*.integration.spec.ts`.
+     - `src/testing/mothers/`: Object Mothers compartidos.
+3. **Clean Code y Modularidad (evitar código monolítico)**:
+   - **Funciones cortas y cohesivas:** métodos chicos, con una sola responsabilidad, poca anidación y uso de *early returns* (evitar bloques `if/else` profundos).
+   - **Sin duplicación (DRY):** extraer helpers o parametrizar variantes en lugar de copiar/pegar lógica.
+   - **Prohibido código monolítico / God Classes:** no concentrar múltiples casos de uso en un único servicio o controlador gigante; dividir por caso de uso en backend (`Application`) y por feature/presenter/motor en frontend (`features/`).
+   - **Nombres con intención y cero valores mágicos:** nombres claros de dominio, sin abreviaturas crípticas ni *magic numbers/strings* sueltos.
+   - **Comentarios con criterio:** comentar el *porqué* de decisiones no obvias; no explicar el *qué* si el código ya es claro.
+   - **Errores explícitos:** no silenciar excepciones ni usar `catch` vacíos; fallar con excepciones de dominio o respuestas HTTP consistentes.
+4. **Principios SOLID (con pragmatismo)**:
+   - **S (Single Responsibility):** cada clase, caso de uso y componente tiene una única razón para cambiar.
+   - **O (Open/Closed):** extender comportamientos mediante nuevas implementaciones o estrategias sin modificar lógica ya probada.
+   - **L (Liskov Substitution):** toda implementación de una interfaz debe respetar su contrato sin lanzar excepciones inesperadas ni romper invariantes.
+   - **I (Interface Segregation):** preferir interfaces pequeñas y específicas antes que interfaces genéricas gigantes.
+   - **D (Dependency Inversion):** `Application` depende únicamente de abstracciones/interfaces, nunca de implementaciones concretas de `Infrastructure`.
+   - **Pragmatismo (sin sobre-ingeniería):** crear interfaces únicamente para límites externos, I/O o estrategias intercambiables (DB, caché, reloj, notificaciones); no crear interfaces innecesarias para DTOs, entidades, validadores ni helpers puros.
+
+---
+
+## 2. Reglas Estrictas de Testing
+
+### 2.1 Patrón Object Mother
+- Usar el patrón **Object Mother** tanto en .NET (`tests/*/Mothers/*Mother.cs`) como en Angular (`src/testing/mothers/*.mother.ts` y `features/*/*.mother.ts`).
+- Cada método factory debe devolver **instancias nuevas** en cada llamada y aceptar **overrides parciales** para personalizar solo los campos relevantes de cada prueba.
+
+### 2.2 Nomenclatura y Estructura
+- Nomenclatura obligatoria de tests: `Metodo_Escenario_ResultadoEsperado`.
+- Estructura obligatoria en tres bloques: `// Arrange`, `// Act`, `// Assert`.
+
+### 2.3 Calidad, Comportamiento y Determinismo
+- **Testear comportamiento, no implementación:** verificar resultados observables (valor/DTO retornado, estado persistido en DB, salida en DOM, estado del motor de juego) y no llamadas internas acopladas a la implementación.
+- **Tests 100% deterministas (cero *flaky tests*):**
+  - Prohibido usar `Thread.Sleep` o `Task.Delay` fijos para sincronizar procesos asíncronos; usar señales/eventos con timeout acotado.
+  - No acoplar lógica sensible al tiempo o azar a `DateTime.UtcNow`/`Random` directos cuando requiera pruebas deterministas; inyectar `TimeProvider` o abstracciones de reloj/RNG.
+  - Cada test debe aislar su estado y poder ejecutarse en cualquier orden.
+- **Tests de regresión:** todo bug corregido debe incluir un test que lo reproduzca antes del fix y valide la solución.
+
+### 2.4 Tests de Integración Reales (prohibido falsearlos)
+- En `IntegrationTests` está **prohibido** usar `EF Core InMemory` o mockear repositorios/servicios internos.
+- Ejecutar contra una **base de datos relacional real**: SQLite relacional en memoria con `PRAGMA foreign_keys = ON` o SQL Server LocalDB de test.
+- Ejecutar el **pipeline HTTP completo** (`WebApplicationFactory`: Routing, Middlewares, JWT real, FluentValidation, EF Core / Dapper).
+- Solo se permite sustituir fronteras externas de red.
+- **Matriz mínima de seguridad:** todo endpoint protegido debe probar explícitamente sin token (`401`), rol insuficiente (`403`) y rol autorizado (`200`/`201`).
+
+### 2.5 Separación de Tests en Frontend (Angular)
+- **Unitarios (`*.spec.ts`):** `Presenter`, motor de juego puro (colisiones, oleadas, evoluciones, stats), servicios de `data-access/`, `Guards`, `Interceptors` y helpers/pipes puros.
+- **Integración de feature (`*.integration.spec.ts`):** `Page` + `Presenter` + `Service` + `HttpTestingController` validando interacción real en DOM, requests HTTP y renderizado de estados/errores.
+
+### 2.6 Alcance Mínimo por Cambio
+- Toda funcionalidad nueva en `Application` y en el motor de juego debe incluir sus **tests unitarios** (camino feliz + casos borde y reglas críticas).
+- Todo endpoint nuevo en `Api` debe incluir su **test de integración** end-to-end.
+
+---
+
+## 3. Reglas de Coverage y Quality Gates
+
+- **Medir Line + Branch Coverage:** no basta con cubrir el camino feliz; las bifurcaciones críticas (seguridad, anti-cheat, evoluciones, validaciones de dominio, manejo de errores) deben cubrir sus ramas.
+- **Prohibido el coverage cosmético:** nunca agregar tests sin assertions reales únicamente para inflar métricas.
+- **Exclusiones legítimas:** excluir del cálculo de cobertura `Migrations/`, `Program.cs` (wiring de DI), DTOs/records sin lógica y código autogenerado.
+- **Umbrales mínimos (Quality Gate en CI):**
+  - **Backend (.NET):** **≥ 85%** en `Domain` y `Application`.
+    ```bash
+    dotnet test backend/AsciiSurvivor.sln --collect:"XPlat Code Coverage"
+    ```
+  - **Frontend (Angular):** **≥ 80%** en `core/`, `data-access/`, `presenter/` y motor de juego (`engine/`).
+    ```bash
+    cd frontend && npm test -- --no-watch --coverage
+    ```
+- **Automatización:** `.github/workflows/ci.yml` debe ejecutar build, tests y verificación de coverage en cada push/PR, fallando el pipeline si no se cumplen los umbrales.
+
+---
+
+# PARTE B — REGLAS ESPECÍFICAS DEL PROYECTO (ASCII SURVIVOR)
+
+## 4. Estructura y Stack de ASCII SURVIVOR
+
+- **`backend/`**: Solución .NET 9 (`backend/AsciiSurvivor.sln`):
+  - `src/AsciiSurvivor.Domain` (entidades de jugador, partidas/runs, power-ups, catálogo, validación anti-cheat).
+  - `src/AsciiSurvivor.Application` (casos de uso de auth, meta-progresión, envío/validación de runs, rankings).
+  - `src/AsciiSurvivor.Infrastructure` (EF Core para escrituras/migraciones + Dapper para leaderboards/reportes sobre SQLite en memoria en dev o SQL Server LocalDB; `HybridCache`/`IMemoryCache`).
+  - `src/AsciiSurvivor.Api` (JWT + Refresh Tokens con roles `Jugador` y `Admin`, SignalR Hub para récords y leaderboard en vivo, `BackgroundService` con `Channel<T>`, Serilog).
+  - `tests/AsciiSurvivor.UnitTests` y `tests/AsciiSurvivor.IntegrationTests`.
+- **`frontend/`**: Angular 22 con **estética 2D estilizada nocturna (estilo *20 Minutes Till Dawn*)** usando estrictamente la paleta de 5 colores (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E` en `src/styles.scss`), Canvas 2D de alto rendimiento (60–120 FPS, `NgZone.runOutsideAngular`, iluminación nocturna radial, separación de hordas), sonido retro opcional con Web Audio API y `proxy.conf.json` hacia `/api` y `/hubs`.
+- **`docs/VampireSurvivors_Reglas_y_Mecanicas.txt`**: Referencia histórica de mecánicas de juego.
+- **`README.md`**: Documentación de portafolio, arquitectura e instrucciones.
+- **`.github/workflows/ci.yml`**: Pipeline CI de build, tests y coverage.
+
+## 5. Reglas de Dominio Propias de ASCII SURVIVOR
+
+1. **Paleta estricta de 5 colores y alto rendimiento (60–120 FPS):**
+   - Toda la UI y el Canvas deben respetar la paleta: `#252130` (noche), `#2B3346` (pizarra/suelo), `#57705D` (bosque/XP), `#F3D7BF` (héroe/balas/luz cálida) y `#F2506E` (peligro/corazones/ojos).
+   - El loop de renderizado debe ejecutarse fuera de Change Detection de Angular y evitar asignaciones innecesarias por frame.
+2. **Mecánicas estilo *20 Minutes Till Dawn*:**
+   - Control **Twin-Stick**: movimiento suave con `WASD`/flechas + apuntado 360° y disparo con mouse (click mantenido o autofire `F`), con **cargador de munición y recarga (`R`)** y leve reducción de velocidad al disparar.
+   - **Cuenta regresiva hasta el amanecer (`20:00 → 00:00`)** y vida en **Corazones discretos (`♥`)**.
+   - **Arma principal + Árbol de mejoras y sinergias** (doble disparo, rebote, rayos en cadena, explosión al morir, escarcha, perforación, invocación de espíritu y tomos de jefe).
+   - **Meta-progresión:** oro/almas persistentes entre partidas, Runas/Power-Ups permanentes comprables y **reembolsables al 100% gratis**.
+3. **Validación Anti-Cheat obligatoria en `Domain`:**
+   - Toda partida (`Run`) enviada al backend debe validarse contra reglas de coherencia (duración vs nivel alcanzado, enemigos derrotados y oro obtenido) antes de acreditar oro o publicar en el Leaderboard global.
+4. **Roles del sistema:**
+   - `Jugador`: jugar, guardar partidas, comprar/reembolsar Power-Ups, consultar su historial y el Leaderboard.
+   - `Admin`: acceso total + endpoints administrativos (auditoría de partidas marcadas por anti-cheat, balance de catálogo).
+5. **Sin dependencia de Docker en desarrollo local:**
+   - En desarrollo local, la persistencia soporta `SqliteInMemory` (por defecto para pruebas rápidas) y SQL Server LocalDB (`MSSQLLocalDB`).

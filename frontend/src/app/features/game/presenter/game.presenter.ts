@@ -1,0 +1,549 @@
+import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
+import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
+import { UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
+import { GameEngine } from '../engine/game-engine';
+import { TouchController } from '../engine/touch-controls';
+import {
+  ChestReward,
+  GamePhase,
+  InputState,
+  PrimaryWeaponId,
+  UpgradeId,
+  UpgradeOption
+} from '../models/game.models';
+import { renderDawnFrame } from '../rendering/canvas-renderer';
+
+export interface ActiveUpgradeChip {
+  tag: string;
+  name: string;
+  level: number;
+  accent: 'cream' | 'sage' | 'crimson';
+}
+
+@Injectable()
+export class GamePresenter {
+  private readonly sound = inject(ChiptuneSoundService);
+  private readonly ngZone = inject(NgZone);
+  private readonly engine = new GameEngine();
+  private readonly touchController = new TouchController();
+
+  private readonly input: InputState = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    aimAngle: 0,
+    firing: false,
+    reloadRequested: false,
+    analogX: 0,
+    analogY: 0,
+    autoAim: false
+  };
+
+  private mousePressed = false;
+  private mouseX = 480;
+  private mouseY = 300;
+  private viewportWidth = 960;
+  private viewportHeight = 600;
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private rafId: number | null = null;
+  private lastTimestamp = 0;
+  private lastHudSignature = '';
+  private renderedFrozenFrame = false;
+  private fpsFrames = 0;
+  private fpsWindowStart = 0;
+  private cleanupListeners: (() => void)[] = [];
+
+  readonly phase = signal<GamePhase>('playing');
+  readonly remainingSeconds = signal(20 * 60);
+  readonly hearts = signal(4);
+  readonly maxHearts = signal(4);
+  readonly ammo = signal(6);
+  readonly maxAmmo = signal(6);
+  readonly isReloading = signal(false);
+  readonly weaponName = signal('Revólver');
+  readonly xp = signal(0);
+  readonly xpToNext = signal(14);
+  readonly level = signal(1);
+  readonly kills = signal(0);
+  readonly gold = signal(0);
+  readonly autoFire = signal(false);
+  readonly isTouchMode = signal(false);
+  readonly fps = signal(60);
+  readonly showFps = signal(false);
+  readonly activeUpgrades = signal<ActiveUpgradeChip[]>([]);
+  readonly pendingUpgrades = signal<UpgradeOption[]>([]);
+  readonly lastChestReward = signal<ChestReward | null>(null);
+  readonly synergyBanner = signal<string | null>(null);
+  readonly muted = this.sound.muted;
+
+  readonly formattedCountdown = computed(() => {
+    const total = Math.ceil(this.remainingSeconds());
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  });
+
+  readonly xpPercent = computed(() => {
+    const max = Math.max(1, this.xpToNext());
+    return Math.min(100, Math.round((this.xp() / max) * 100));
+  });
+
+  readonly heartIcons = computed(() => {
+    const max = this.maxHearts();
+    const cur = this.hearts();
+    return Array.from({ length: max }, (_, idx) => idx < cur);
+  });
+
+  readonly ammoPips = computed(() => {
+    const max = Math.min(12, this.maxAmmo());
+    const cur = this.ammo();
+    const ratio = this.maxAmmo() > 0 ? cur / this.maxAmmo() : 0;
+    const filled = Math.ceil(ratio * max);
+    return Array.from({ length: max }, (_, idx) => idx < filled);
+  });
+
+  start(canvas: HTMLCanvasElement, weaponId: PrimaryWeaponId = 'revolver'): void {
+    this.stop();
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.resize(window.innerWidth || 960, window.innerHeight || 600);
+    this.mouseX = this.viewportWidth / 2 + 120;
+    this.mouseY = this.viewportHeight / 2;
+
+    if (this.detectCoarseTouchDevice()) {
+      this.enableTouchMode();
+    }
+
+    this.engine.reset(weaponId);
+    this.clearAllInput();
+    this.lastHudSignature = '';
+    this.renderedFrozenFrame = false;
+    this.syncSignalsIfChanged(true);
+    this.renderCurrentFrame();
+
+    this.lastTimestamp = performance.now();
+    this.fpsWindowStart = this.lastTimestamp;
+    this.fpsFrames = 0;
+
+    // Listeners nativos y RAF fuera de Angular para 60-120 FPS fluidos en PC y móvil
+    this.ngZone.runOutsideAngular(() => {
+      this.attachNativeListeners(canvas);
+      this.scheduleNextFrame();
+    });
+  }
+
+  resize(width: number, height: number): void {
+    this.viewportWidth = Math.max(320, width);
+    this.viewportHeight = Math.max(240, height);
+
+    if (this.canvas) {
+      this.canvas.width = Math.round(this.viewportWidth);
+      this.canvas.height = Math.round(this.viewportHeight);
+    }
+    this.renderedFrozenFrame = false;
+  }
+
+  stop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    for (const dispose of this.cleanupListeners) {
+      dispose();
+    }
+    this.cleanupListeners = [];
+    this.clearAllInput();
+  }
+
+  restart(weaponId: PrimaryWeaponId = 'revolver'): void {
+    this.engine.reset(weaponId);
+    this.clearAllInput();
+    this.lastHudSignature = '';
+    this.renderedFrozenFrame = false;
+    this.syncSignalsIfChanged(true);
+    this.renderCurrentFrame();
+  }
+
+  togglePause(): void {
+    this.engine.togglePause();
+    this.clearAllInput();
+    this.renderedFrozenFrame = false;
+    this.syncSignalsIfChanged(true);
+  }
+
+  toggleAutoFire(): void {
+    this.autoFire.update((v) => !v);
+    this.input.firing = this.mousePressed || this.autoFire();
+  }
+
+  toggleMute(): void {
+    this.sound.toggleMute();
+  }
+
+  requestReload(): void {
+    if (this.phase() === 'playing') {
+      this.input.reloadRequested = true;
+    }
+  }
+
+  chooseUpgrade(optionId: string): void {
+    if (this.engine.chooseUpgrade(optionId)) {
+      this.mousePressed = false;
+      this.touchController.reset();
+      this.input.firing = this.autoFire();
+      this.input.reloadRequested = false;
+      this.renderedFrozenFrame = false;
+      this.lastTimestamp = performance.now();
+      this.syncSignalsIfChanged(true);
+    }
+  }
+
+  closeChestModal(): void {
+    this.engine.closeChestModal();
+    this.mousePressed = false;
+    this.touchController.reset();
+    this.input.firing = this.autoFire();
+    this.input.reloadRequested = false;
+    this.renderedFrozenFrame = false;
+    this.lastTimestamp = performance.now();
+    this.syncSignalsIfChanged(true);
+  }
+
+  handleMouseMove(clientX: number, clientY: number): void {
+    this.mouseX = clientX;
+    this.mouseY = clientY;
+    this.recomputeAimAngle();
+  }
+
+  handleMouseDown(button: number): void {
+    if (button !== 0) return;
+    this.mousePressed = true;
+    this.input.firing = true;
+  }
+
+  handleMouseUp(button: number): void {
+    if (button !== 0) return;
+    this.mousePressed = false;
+    this.input.firing = this.autoFire();
+  }
+
+  handleTouchStart(pointerId: number, clientX: number, clientY: number): void {
+    if (!this.isTouchMode()) {
+      this.ngZone.run(() => this.enableTouchMode());
+    }
+    this.touchController.onTouchStart(pointerId, clientX, clientY, this.viewportWidth);
+  }
+
+  handleTouchMove(pointerId: number, clientX: number, clientY: number): void {
+    this.touchController.onTouchMove(pointerId, clientX, clientY);
+  }
+
+  handleTouchEnd(pointerId: number): void {
+    this.touchController.onTouchEnd(pointerId);
+  }
+
+  handleBlur(): void {
+    this.clearAllInput();
+  }
+
+  handleKeyDown(key: string): void {
+    const k = key.toLowerCase();
+
+    if (k === 'escape' || k === 'p') {
+      this.togglePause();
+      return;
+    }
+
+    if (k === 'f3') {
+      this.ngZone.run(() => this.showFps.update((v) => !v));
+      return;
+    }
+
+    if (k === 'f' && this.phase() === 'playing') {
+      this.toggleAutoFire();
+      return;
+    }
+
+    if (k === 'r' && this.phase() === 'playing') {
+      this.input.reloadRequested = true;
+      return;
+    }
+
+    if (this.phase() === 'level_up') {
+      const idx = Number(k) - 1;
+      const option = this.pendingUpgrades()[idx];
+      if (option) {
+        this.chooseUpgrade(option.id);
+      }
+      return;
+    }
+
+    if (this.phase() === 'chest' && (k === 'enter' || k === ' ')) {
+      this.closeChestModal();
+      return;
+    }
+
+    this.setDirectionKey(k, true);
+  }
+
+  handleKeyUp(key: string): void {
+    this.setDirectionKey(key.toLowerCase(), false);
+  }
+
+  stepOnceForTesting(dt: number): void {
+    this.syncInputForFrame();
+    const sounds = this.engine.step(dt, this.input);
+    this.input.reloadRequested = false;
+    for (const s of sounds) {
+      this.sound.play(s);
+    }
+    this.syncSignalsIfChanged(true);
+  }
+
+  private enableTouchMode(): void {
+    this.isTouchMode.set(true);
+    this.autoFire.set(true);
+  }
+
+  private detectCoarseTouchDevice(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(pointer: coarse)').matches;
+  }
+
+  private attachNativeListeners(canvas: HTMLCanvasElement): void {
+    if (typeof window === 'undefined' || typeof canvas.addEventListener !== 'function') {
+      return;
+    }
+
+    const onMove = (e: MouseEvent) => this.handleMouseMove(e.clientX, e.clientY);
+    const onDown = (e: MouseEvent) => this.handleMouseDown(e.button);
+    const onUp = (e: MouseEvent) => this.handleMouseUp(e.button);
+    const onContext = (e: MouseEvent) => e.preventDefault();
+
+    const onTouchStart = (e: TouchEvent) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        this.handleTouchStart(t.identifier, t.clientX, t.clientY);
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        this.handleTouchMove(t.identifier, t.clientX, t.clientY);
+      }
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        this.handleTouchEnd(e.changedTouches[i].identifier);
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+      }
+      this.handleKeyDown(e.key);
+    };
+    const onKeyUp = (e: KeyboardEvent) => this.handleKeyUp(e.key);
+    const onBlur = () => this.handleBlur();
+    const onResize = () => this.resize(window.innerWidth || 960, window.innerHeight || 600);
+
+    canvas.addEventListener('mousemove', onMove, { passive: true });
+    canvas.addEventListener('mousedown', onDown);
+    window.addEventListener('mouseup', onUp, { passive: true });
+    canvas.addEventListener('contextmenu', onContext);
+    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp, { passive: true });
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', onResize, { passive: true });
+
+    this.cleanupListeners.push(
+      () => canvas.removeEventListener('mousemove', onMove),
+      () => canvas.removeEventListener('mousedown', onDown),
+      () => window.removeEventListener('mouseup', onUp),
+      () => canvas.removeEventListener('contextmenu', onContext),
+      () => canvas.removeEventListener('touchstart', onTouchStart),
+      () => canvas.removeEventListener('touchmove', onTouchMove),
+      () => window.removeEventListener('touchend', onTouchEnd),
+      () => window.removeEventListener('touchcancel', onTouchEnd),
+      () => window.removeEventListener('keydown', onKeyDown),
+      () => window.removeEventListener('keyup', onKeyUp),
+      () => window.removeEventListener('blur', onBlur),
+      () => window.removeEventListener('resize', onResize)
+    );
+  }
+
+  private scheduleNextFrame(): void {
+    this.rafId = requestAnimationFrame((now) => {
+      const dt = Math.min(0.05, Math.max(0, (now - this.lastTimestamp) / 1000));
+      this.lastTimestamp = now;
+
+      const currentPhase = this.engine.getState().phase;
+      if (currentPhase === 'playing') {
+        this.renderedFrozenFrame = false;
+        this.syncInputForFrame();
+
+        const sounds = this.engine.step(dt, this.input);
+        this.input.reloadRequested = false;
+
+        for (let i = 0; i < sounds.length; i++) {
+          this.sound.play(sounds[i]);
+        }
+
+        this.renderCurrentFrame();
+        this.syncSignalsIfChanged(false);
+
+        this.fpsFrames += 1;
+        if (now - this.fpsWindowStart >= 1000) {
+          const measured = Math.round((this.fpsFrames * 1000) / (now - this.fpsWindowStart));
+          this.fpsFrames = 0;
+          this.fpsWindowStart = now;
+          if (measured !== this.fps()) {
+            this.ngZone.run(() => this.fps.set(measured));
+          }
+        }
+      } else if (!this.renderedFrozenFrame) {
+        this.renderCurrentFrame();
+        this.renderedFrozenFrame = true;
+      }
+
+      this.scheduleNextFrame();
+    });
+  }
+
+  private syncInputForFrame(): void {
+    const move = this.touchController.getMoveVector();
+    this.input.analogX = move.x;
+    this.input.analogY = move.y;
+
+    if (this.isTouchMode()) {
+      const manualAim = this.touchController.getManualAimAngle();
+      if (manualAim !== null) {
+        this.input.autoAim = false;
+        this.input.aimAngle = manualAim;
+      } else {
+        this.input.autoAim = true;
+      }
+      this.input.firing = this.autoFire() || this.touchController.isManualAimFiring();
+    } else {
+      this.input.autoAim = false;
+      this.recomputeAimAngle();
+      this.input.firing = this.mousePressed || this.autoFire();
+    }
+  }
+
+  private renderCurrentFrame(): void {
+    if (!this.ctx) return;
+    const stats = this.engine.getCombatStats();
+    renderDawnFrame(
+      this.ctx,
+      {
+        width: this.viewportWidth,
+        height: this.viewportHeight,
+        mouseX: this.mouseX,
+        mouseY: this.mouseY,
+        lightRadius: stats.lightRadius,
+        isTouchMode: this.isTouchMode(),
+        touchOverlay: this.touchController.getOverlayState()
+      },
+      this.engine.getState()
+    );
+  }
+
+  private syncSignalsIfChanged(force: boolean): void {
+    const state = this.engine.getState();
+    const p = state.player;
+    const sec = Math.ceil(state.remainingSeconds);
+
+    const signature = [
+      state.phase,
+      sec,
+      p.hearts,
+      p.maxHearts,
+      p.ammo,
+      p.maxAmmo,
+      p.isReloading ? 1 : 0,
+      p.xp,
+      p.level,
+      p.kills,
+      p.gold,
+      state.lastSynergyBanner ?? ''
+    ].join('|');
+
+    if (!force && signature === this.lastHudSignature) {
+      return;
+    }
+
+    this.lastHudSignature = signature;
+
+    const apply = (): void => {
+      this.phase.set(state.phase);
+      this.remainingSeconds.set(state.remainingSeconds);
+      this.hearts.set(p.hearts);
+      this.maxHearts.set(p.maxHearts);
+      this.ammo.set(p.ammo);
+      this.maxAmmo.set(p.maxAmmo);
+      this.isReloading.set(p.isReloading);
+      this.weaponName.set(WEAPON_CATALOG[p.weaponId].name);
+      this.xp.set(p.xp);
+      this.xpToNext.set(p.xpToNext);
+      this.level.set(p.level);
+      this.kills.set(p.kills);
+      this.gold.set(p.gold);
+      this.pendingUpgrades.set(state.pendingUpgrades);
+      this.lastChestReward.set(state.lastChestReward);
+      this.synergyBanner.set(state.lastSynergyBanner);
+
+      const chips: ActiveUpgradeChip[] = [];
+      for (const [id, lvl] of Object.entries(p.upgrades) as [UpgradeId, number][]) {
+        if (!lvl) continue;
+        const def = UPGRADE_CATALOG[id];
+        chips.push({ tag: def.tag, name: def.name, level: lvl, accent: def.accent });
+      }
+      this.activeUpgrades.set(chips);
+    };
+
+    if (NgZone.isInAngularZone()) {
+      apply();
+    } else {
+      this.ngZone.run(apply);
+    }
+  }
+
+  private recomputeAimAngle(): void {
+    const state = this.engine.getState();
+    const heroScreenX = state.player.x - (state.cameraX - this.viewportWidth / 2);
+    const heroScreenY = state.player.y - (state.cameraY - this.viewportHeight / 2);
+    this.input.aimAngle = Math.atan2(this.mouseY - heroScreenY, this.mouseX - heroScreenX);
+  }
+
+  private setDirectionKey(k: string, pressed: boolean): void {
+    if (k === 'w' || k === 'arrowup') this.input.up = pressed;
+    if (k === 's' || k === 'arrowdown') this.input.down = pressed;
+    if (k === 'a' || k === 'arrowleft') this.input.left = pressed;
+    if (k === 'd' || k === 'arrowright') this.input.right = pressed;
+  }
+
+  private clearAllInput(): void {
+    this.input.up = false;
+    this.input.down = false;
+    this.input.left = false;
+    this.input.right = false;
+    this.input.analogX = 0;
+    this.input.analogY = 0;
+    this.mousePressed = false;
+    this.touchController.reset();
+    this.input.firing = this.autoFire();
+    this.input.reloadRequested = false;
+  }
+}

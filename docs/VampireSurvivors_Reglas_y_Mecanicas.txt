@@ -1,0 +1,116 @@
+================================================================================
+VAMPIRE SURVIVORS — REGLAS DEL JUEGO Y CÓMO FUNCIONA (GUÍA DE DISEÑO)
+================================================================================
+
+1. CONCEPTO GENERAL Y OBJETIVO
+--------------------------------------------------------------------------------
+- Género: Roguelite "auto-shooter" / "reverse bullet-hell" (bullet-heaven).
+- Control: El jugador SOLO controla el movimiento del personaje (WASD / flechas).
+  Todas las armas atacan automáticamente según su propio tiempo de recarga (cooldown)
+  y patrón de disparo.
+- Objetivo principal: Sobrevivir durante el tiempo límite del escenario (en partidas
+  estándar son 30 minutos; en modo reducido/arcade puede ser 10-15 min) enfrentando
+  oleadas cada vez más densas y fuertes de enemigos.
+- Condición de derrota: Si los puntos de vida (HP) llegan a 0, la partida termina
+  (salvo que el jugador tenga resurrecciones / Revivals).
+- Condición de fin por tiempo (Minuto 30:00): El reloj se detiene y aparece la
+  Parca (Reaper / Death), un jefe con daño y vida extremos diseñado para finalizar
+  la partida (aunque con builds avanzadas específicas puede derrotarse).
+
+2. BUCLE DE JUEGO (CORE LOOP)
+--------------------------------------------------------------------------------
+1) Moverse y esquivar enemigos mientras las armas disparan automáticamente.
+2) Los enemigos derrotados sueltan Gemas de Experiencia (XP) en el suelo.
+3) El jugador camina cerca de las gemas para atraerlas y llenar la barra de XP.
+4) Al subir de nivel: el juego se PAUSA y ofrece 3 (o 4 con Suerte) opciones al azar:
+   - Conseguir un arma nueva.
+   - Conseguir un ítem pasivo nuevo.
+   - Subir de nivel un arma o pasivo ya equipado.
+5) Cada ciertos minutos aparecen mini-jefes / jefes que sueltan Cofres del Tesoro.
+6) Al abrir un cofre se obtienen monedas de oro, mejoras automáticas (1, 3 o 5 ítems
+   según la Suerte) y, si se cumplen las condiciones, EVOLUCIONES de armas.
+7) Al terminar la partida (por victoria o derrota), el oro acumulado se conserva
+   para comprar mejoras permanentes (Power-Ups) y desbloquear nuevos personajes.
+
+3. INVENTARIO Y LÍMITE DE SLOTS
+--------------------------------------------------------------------------------
+- Por defecto, el personaje tiene un límite estricto de:
+  * 6 slots de ARMAS ACTIVAS (normalmente suben hasta Nivel 8).
+  * 6 slots de ÍTEMS PASIVOS / ACCESORIOS (normalmente suben hasta Nivel 5).
+- Cuando todos los slots están llenos y al máximo nivel, al subir de nivel se ofrece
+  oro o comida (pollo para curar HP), o mejoras infinitas si está activo Limit Break.
+
+4. SISTEMA DE ARMAS Y EVOLUCIONES (REGLA CLAVE)
+--------------------------------------------------------------------------------
+- Cada arma tiene un patrón distinto:
+  * Proyectiles dirigidos al enemigo más cercano (ej. Magic Wand).
+  * Ataques direccionales según hacia dónde mirás (ej. Whip / Knife).
+  * Áreas orbitales alrededor del personaje (ej. King Bible).
+  * Aura constante alrededor del personaje (ej. Garlic).
+  * Zonas de daño en el suelo o rebotes en pantalla (ej. Santa Water, Runetracer).
+
+- REGLAS DE EVOLUCIÓN DE ARMAS:
+  Para evolucionar un arma base a su versión definitiva se deben cumplir 3 requisitos:
+  1) Tener el arma base al nivel máximo (Nivel 8).
+  2) Tener en el inventario el ítem pasivo emparejado correspondiente (al menos Nivel 1).
+  3) Abrir un Cofre del Tesoro soltado por un jefe (en mapas clásicos, a partir del
+     minuto 10:00).
+
+- Ejemplos clásicos de evolución:
+  * Whip (Nvl 8) + Hollow Heart         -> Bloody Tear (críticos + robo de vida).
+  * Magic Wand (Nvl 8) + Empty Tome     -> Holy Wand (disparo continuo sin cooldown).
+  * King Bible (Nvl 8) + Spellbinder    -> Unholy Vespers (órbitas permanentes).
+  * Garlic (Nvl 8) + Pummarola          -> Soul Eater (área mayor + drena vida).
+
+5. GEMAS DE XP, OBJETOS DEL MAPA Y COFRES
+--------------------------------------------------------------------------------
+- Gemas de XP: Tienen distintos colores según el valor (azul/verde = poco XP,
+  roja = mucho XP). Si se acumulan demasiadas gemas fuera de pantalla, el juego
+  las consolida en una sola gema roja para mantener el rendimiento.
+- Objetos destructibles (antorchas/candelabros): Aparecen en el mapa y al romperse
+  pueden soltar:
+  * Monedas y bolsas de oro.
+  * Comida (recupera HP).
+  * Imán / Vacuum (atrae todas las gemas de XP del mapa al instante).
+  * Rosario (elimina a todos los enemigos normales visibles en pantalla).
+  * Reloj / Freeze (congela enemigos temporalmente).
+
+6. OLEADAS, ESCALADO Y JEFES
+--------------------------------------------------------------------------------
+- Las oleadas están sincronizadas con el temporizador de la partida:
+  * Minutos iniciales: enemigos lentos con poca vida en baja densidad.
+  * Minutos intermedios: aparecen eventos de enjambre (swarms) desde todos los
+    bordes y enemigos más rápidos/resistentes.
+  * Jefes de etapa: aparecen en hitos clave (ej. cada 3 o 5 minutos), tienen más
+    vida, rodean o persiguen al jugador y garantizan un Cofre del Tesoro al morir.
+  * Escalado tardío: en los últimos minutos la vida de los enemigos escala también
+    según el nivel del jugador, exigiendo armas evolucionadas para sobrevivir.
+
+7. ESTADÍSTICAS DEL PERSONAJE (STATS)
+--------------------------------------------------------------------------------
+- Max Health (HP): Vida máxima.
+- Recovery: Regeneración de vida por segundo.
+- Armor: Reduce el daño recibido por golpe.
+- MoveSpeed: Velocidad de desplazamiento.
+- Might: Multiplicador de daño de las armas.
+- Area: Tamaño/radio de los ataques y proyectiles.
+- Speed: Velocidad de desplazamiento de los proyectiles.
+- Duration: Duración de efectos persistentes (órbitas, zonas en el suelo).
+- Amount: Cantidad extra de proyectiles por ataque (+1 proyectil es de los más fuertes).
+- Cooldown: Reduce el tiempo entre disparos de las armas.
+- Magnet: Radio de atracción de gemas de XP y monedas.
+- Luck (Suerte): Mejora probabilidad de críticos, mejores cofres y drops del mapa.
+- Growth: Multiplicador de experiencia ganada.
+- Greed: Multiplicador de oro ganado.
+- Revival: Cantidad de resurrecciones disponibles en la partida.
+
+8. META-PROGRESIÓN (ENTRE PARTIDAS)
+--------------------------------------------------------------------------------
+- Oro: Se acumula partida tras partida y nunca se pierde al morir.
+- Power-Ups permanentes: Mejoras comprables en el menú principal que se aplican a
+  todos los personajes (Might, Armor, Max Health, Cooldown, MoveSpeed, Magnet, etc.).
+  Regla clave: se pueden reembolsar al 100% gratis en cualquier momento para probar
+  otras combinaciones.
+- Desbloqueos: Personajes con arma inicial y bonus único por nivel, nuevos mapas y
+  logros/colección.
+================================================================================

@@ -1,0 +1,201 @@
+.screen {
+  min-height: 100vh;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.hero {
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.15rem;
+}
+
+.hero-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  letter-spacing: 0.14em;
+  color: var(--dawn-cream);
+  text-shadow: 4px 4px 0 var(--dawn-crimson);
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--dawn-crimson);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.weapon-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.weapon-card {
+  text-align: left;
+  background-color: var(--dawn-void);
+  border: 2px solid var(--dawn-sage);
+  border-radius: 5px;
+  padding: 0.85rem;
+  color: var(--dawn-cream);
+  font-family: var(--dawn-font-mono);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  transition: transform 0.08s ease, border-color 0.12s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: var(--dawn-cream);
+  }
+
+  &--active {
+    border-color: var(--dawn-crimson);
+    box-shadow: 0 0 0 2px var(--dawn-crimson);
+  }
+}
+
+.weapon-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.weapon-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.12rem 0.4rem;
+  background-color: var(--dawn-crimson);
+  color: var(--dawn-void);
+  border-radius: 2px;
+}
+
+.weapon-desc {
+  margin: 0;
+  font-size: 0.74rem;
+  opacity: 0.85;
+  line-height: 1.4;
+  flex: 1;
+}
+
+.weapon-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--dawn-sage);
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--dawn-slate);
+}
+
+.actions {
+  margin-top: 0.4rem;
+}
+
+.play-btn {
+  padding: 0.9rem 2rem;
+  font-size: 1rem;
+}
+
+.grid-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.card {
+  padding: 1.5rem;
+
+  h2 {
+    margin: 0 0 1rem;
+    font-size: 0.95rem;
+    color: var(--dawn-crimson);
+    letter-spacing: 0.08em;
+  }
+}
+
+.rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+
+  .bullet {
+    color: var(--dawn-crimson);
+    margin-right: 0.35rem;
+  }
+}
+
+.synergy-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.synergy-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.8rem;
+  background-color: var(--dawn-void);
+  border: 1.5px solid var(--dawn-sage);
+  border-radius: 4px;
+
+  strong {
+    font-size: 0.82rem;
+    color: var(--dawn-crimson);
+  }
+
+  span {
+    font-size: 0.74rem;
+    color: var(--dawn-cream);
+    opacity: 0.88;
+    line-height: 1.4;
+  }
+}
+
+@media (max-width: 600px) {
+  .screen {
+    padding: 1rem 0.85rem;
+    gap: 1rem;
+  }
+
+  .hero {
+    padding: 1.25rem 1rem;
+  }
+
+  .weapon-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+  }
+
+  .weapon-card {
+    padding: 0.65rem;
+  }
+
+  .weapon-desc {
+    font-size: 0.68rem;
+  }
+}
