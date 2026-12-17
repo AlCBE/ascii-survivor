@@ -29,8 +29,8 @@ Todo el juego (Canvas 2D, iluminación nocturna, enemigos, partículas, joystick
 | :--- | :--- | :--- |
 | `--dawn-void` | `#252130` | Oscuridad nocturna, velo del halo de luz, contornos y fondo profundo |
 | `--dawn-slate` | `#2B3346` | Suelo del mapa, tarjetas y superficies de paneles/modales |
-| `--dawn-sage` | `#57705D` | Bosque/vegetación, gemas de XP, barra de XP, invocación de espíritu y badges secundarios |
-| `--dawn-cream` | `#F3D7BF` | Héroe, balas, luz cálida del halo, barra de recarga, textos y joystick de movimiento |
+| `--dawn-sage` | `#57705D` | Bosque/vegetación, barra de XP, invocación de espíritu y badges secundarios |
+| `--dawn-cream` | `#F3D7BF` | Héroe, balas, gemas de XP (rombos luminosos), luz cálida del halo, barra de recarga, textos y joystick de movimiento |
 | `--dawn-crimson` | `#F2506E` | Corazones (`♥`), ojos brillantes enemigos, proyectiles enemigos, telegrafiado de jefes, sinergias y joystick de apuntado |
 
 ---

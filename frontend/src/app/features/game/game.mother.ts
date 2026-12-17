@@ -4,7 +4,8 @@ import {
   GameConfig,
   InputState,
   PlayerState,
-  Rng
+  Rng,
+  XpGemState
 } from './models/game.models';
 import { TouchControlSettings, createDefaultTouchSettings } from './models/touch-config.models';
 
@@ -103,6 +104,18 @@ export class GameMother {
       ...base,
       ...overrides,
       layouts: overrides.layouts ?? base.layouts
+    };
+  }
+
+  static crearXpGem(overrides: Partial<XpGemState> = {}): XpGemState {
+    return {
+      id: 1,
+      x: 40,
+      y: 20,
+      value: 10,
+      large: false,
+      magnetized: false,
+      ...overrides
     };
   }
 }

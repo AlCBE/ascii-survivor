@@ -19,6 +19,7 @@ export interface RenderViewport {
 
 const FLOOR_TILE_SIZE = 288;
 const CELL_SIZE = 72;
+export const XP_GEM_FILL_COLOR = DAWN_PALETTE.cream;
 
 /**
  * Caché de texturas pre-renderizadas para dibujar a 60-120 FPS con drawImage/pattern
@@ -28,6 +29,8 @@ class DawnRenderCache {
   private floorCanvas: HTMLCanvasElement | null = null;
   private floorPattern: CanvasPattern | null = null;
   private haloCanvas: HTMLCanvasElement | null = null;
+  private smallGemCanvas: HTMLCanvasElement | null = null;
+  private largeGemCanvas: HTMLCanvasElement | null = null;
   private enemySprites = new Map<string, HTMLCanvasElement>();
 
   getFloorPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
@@ -222,6 +225,58 @@ class DawnRenderCache {
     this.enemySprites.set(key, c);
     return c;
   }
+
+  getGemSprite(large: boolean): HTMLCanvasElement | null {
+    const cached = large ? this.largeGemCanvas : this.smallGemCanvas;
+    if (cached) return cached;
+    if (typeof document === 'undefined') return null;
+
+    const size = large ? 22 : 16;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const gctx = c.getContext('2d');
+    if (!gctx) return null;
+
+    const half = size / 2;
+    const rx = large ? 5.8 : 4.2;
+    const ry = large ? 7.6 : 5.5;
+
+    // Halo sutil en el color más claro de la paleta (#F3D7BF) para destacar en la oscuridad
+    gctx.fillStyle = large ? 'rgba(243, 215, 191, 0.30)' : 'rgba(243, 215, 191, 0.22)';
+    gctx.beginPath();
+    gctx.arc(half, half, large ? 9.5 : 6.8, 0, Math.PI * 2);
+    gctx.fill();
+
+    // Cristal de experiencia en rombo: relleno #F3D7BF (color más claro) y borde #252130
+    gctx.fillStyle = XP_GEM_FILL_COLOR;
+    gctx.strokeStyle = DAWN_PALETTE.void;
+    gctx.lineWidth = large ? 1.8 : 1.5;
+    gctx.beginPath();
+    gctx.moveTo(half, half - ry);
+    gctx.lineTo(half + rx, half);
+    gctx.lineTo(half, half + ry);
+    gctx.lineTo(half - rx, half);
+    gctx.closePath();
+    gctx.fill();
+    gctx.stroke();
+
+    // Destellos exteriores en gemas grandes para diferenciarlas manteniendo #F3D7BF
+    if (large) {
+      gctx.fillStyle = XP_GEM_FILL_COLOR;
+      gctx.fillRect(half - 1, 1, 2, 2);
+      gctx.fillRect(half - 1, size - 3, 2, 2);
+      gctx.fillRect(1, half - 1, 2, 2);
+      gctx.fillRect(size - 3, half - 1, 2, 2);
+    }
+
+    if (large) {
+      this.largeGemCanvas = c;
+    } else {
+      this.smallGemCanvas = c;
+    }
+    return c;
+  }
 }
 
 const renderCache = new DawnRenderCache();
@@ -332,25 +387,47 @@ function drawGems(
   const gems = state.gems;
   if (gems.length === 0) return;
 
-  // Dos pasadas por color para minimizar cambios de estado
-  ctx.fillStyle = DAWN_PALETTE.sage;
-  for (let i = 0; i < gems.length; i++) {
-    const g = gems[i];
-    if (g.large) continue;
-    const sx = g.x - camX;
-    const sy = g.y - camY;
-    if (sx < -12 || sx > width + 12 || sy < -12 || sy > height + 12) continue;
-    ctx.fillRect(sx - 3.5, sy - 3.5, 7, 7);
+  const smallSprite = renderCache.getGemSprite(false);
+  const largeSprite = renderCache.getGemSprite(true);
+
+  if (smallSprite && largeSprite) {
+    const smallHalf = smallSprite.width / 2;
+    const largeHalf = largeSprite.width / 2;
+
+    for (let i = 0; i < gems.length; i++) {
+      const g = gems[i];
+      const sx = g.x - camX;
+      const sy = g.y - camY;
+      if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
+
+      if (g.large) {
+        ctx.drawImage(largeSprite, sx - largeHalf, sy - largeHalf);
+      } else {
+        ctx.drawImage(smallSprite, sx - smallHalf, sy - smallHalf);
+      }
+    }
+    return;
   }
 
-  ctx.fillStyle = DAWN_PALETTE.cream;
+  // Fallback batched (entornos sin contexto 2D offscreen) usando borde #252130 y relleno #F3D7BF
+  ctx.fillStyle = DAWN_PALETTE.void;
   for (let i = 0; i < gems.length; i++) {
     const g = gems[i];
-    if (!g.large) continue;
     const sx = g.x - camX;
     const sy = g.y - camY;
     if (sx < -14 || sx > width + 14 || sy < -14 || sy > height + 14) continue;
-    ctx.fillRect(sx - 5, sy - 5, 10, 10);
+    const half = g.large ? 6 : 4.5;
+    ctx.fillRect(sx - half, sy - half, half * 2, half * 2);
+  }
+
+  ctx.fillStyle = XP_GEM_FILL_COLOR;
+  for (let i = 0; i < gems.length; i++) {
+    const g = gems[i];
+    const sx = g.x - camX;
+    const sy = g.y - camY;
+    if (sx < -14 || sx > width + 14 || sy < -14 || sy > height + 14) continue;
+    const half = g.large ? 5 : 3.5;
+    ctx.fillRect(sx - half, sy - half, half * 2, half * 2);
   }
 }
 
