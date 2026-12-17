@@ -154,6 +154,27 @@ describe('GameEngine (Till Dawn)', () => {
     expect(engine.getState().phase).toBe('playing');
   });
 
+  it('step_ImpactoDeBalaEnemigaConOtrasBalasEnPantalla_LimpiaSinDejarUndefined', () => {
+    // Arrange: regresión de mutación concurrente en updateEnemyBullets -> damagePlayer -> clearNearbyThreatsOnHit
+    const engine = new GameEngine({ startingHearts: 4 }, GameMother.crearRng([0.5]), 'revolver');
+    const mutable = engine.getState() as { enemyBullets: unknown[] };
+    mutable.enemyBullets.push(
+      { id: 1, x: 40, y: 0, vx: 0, vy: 0, radius: 6, life: 3, fromBoss: false },
+      { id: 2, x: 0, y: 0, vx: 0, vy: 0, radius: 6, life: 3, fromBoss: false },
+      { id: 3, x: 260, y: 0, vx: 0, vy: 0, radius: 6, life: 3, fromBoss: false }
+    );
+
+    // Act: avanza 2 frames seguidos (el 2do fallaría si hubiera huecos undefined)
+    engine.step(0.02, GameMother.crearInput());
+    engine.step(0.02, GameMother.crearInput());
+
+    // Assert
+    const remaining = engine.getState().enemyBullets;
+    expect(engine.getState().player.hearts).toBe(3);
+    expect(remaining.length).toBe(1);
+    expect(remaining[0].id).toBe(3);
+  });
+
   it('step_DanoConUltimoCorazon_ActivaGameOver', () => {
     // Arrange
     const engine = new GameEngine({ startingHearts: 1 }, GameMother.crearRng([0.5]));

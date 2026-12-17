@@ -1284,6 +1284,7 @@ export class GameEngine {
     const p = this.state.player;
     const list = this.state.enemyBullets;
     let writeIdx = 0;
+    let hitPlayer = false;
 
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
@@ -1298,7 +1299,7 @@ export class GameEngine {
       // Hitbox bullet-hell justa (GAME_BALANCE_GUIDE §2.2)
       const hitDist = BALANCE_LIMITS.PLAYER_HURT_HITBOX_RADIUS + b.radius * 0.75;
       if (dx * dx + dy * dy <= hitDist * hitDist) {
-        this.damagePlayer(sounds);
+        hitPlayer = true;
         continue;
       }
 
@@ -1306,6 +1307,11 @@ export class GameEngine {
     }
 
     list.length = writeIdx;
+
+    // Diferir damagePlayer tras compactar enemyBullets para evitar mutación concurrente del array
+    if (hitPlayer) {
+      this.damagePlayer(sounds);
+    }
   }
 
   private damagePlayer(sounds: GameSoundEvent[]): void {
