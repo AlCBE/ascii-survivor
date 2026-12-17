@@ -154,3 +154,6 @@ Todo contenido nuevo de jugabilidad (armas, mejoras, sinergias, evoluciones, ene
 4. **Límites Duros (*Hard Caps*) e Invariantes Testeados:**
    - `reloadTime ≥ 0.28s`, ralentización por Escarcha `≤ 60%` (`≤ 30%` en jefes), daño `% HP máx.` en jefes `≤ 2%` con cooldown, recargas gratis / curaciones por proc siempre con cooldown interno, y velocidad jugador `≤ 390 px/s`.
    - Mantener **anti-RNG justo** (Rerolls limitados + pool inteligente sin dilución) y cubrir todo nuevo ítem del catálogo con **tests unitarios deterministas de invariantes de balance** en `engine/`.
+5. **Variedad Progresiva de Enemigos y Jefes Memorables:**
+   - Los enemigos deben escalar en **variedad por Acto** (nuevos arquetipos con contrajugadas claras y formaciones espaciales, nunca repetir los mismos 4 toda la partida).
+   - Los **Jefes** deben ser únicos por Acto (`04:00`, `09:00`, `14:00`, `18:30`), con barra de vida fija en HUD, **2 Fases (`<50% HP`)** de patrones telegrafiados, reducción temporal de enemigos comunes durante el duelo, y **muerte satisfactoria** (hit-stop breve, onda limpia-pantalla, lluvia de XP `#F3D7BF`, Tomo elegible y valle de respiro de `10s`).

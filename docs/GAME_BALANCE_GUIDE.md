@@ -144,11 +144,60 @@ Para evitar la frustración típica de los roguelites (no encontrar piezas de tu
 
 ---
 
-## 5. Checklist Obligatoria al Agregar Contenido Nuevo
+## 5. Bestiario Progresivo por Actos (Variedad Real de Enemigos)
+
+Para que la partida se sienta viva del minuto 0 al 20 (en lugar de ver los mismos 4 enemigos desde el minuto 2), cada Acto introduce arquetipos con **silueta única en la paleta de 5 colores**, **rol táctico propio** y **contrajugada clara**:
+
+| Acto (Minutos) | Enemigo | Rol Táctico | Contrajugada / Decisión del Jugador |
+| :--- | :--- | :--- | :--- |
+| **I (`00:00–04:00`)** | **Sombra** | Perseguidor base en grupo | Mantener distancia y farmear XP inicial |
+| **I (`00:00–04:00`)** | **Ojo Errante** | Tirador de orbe único `#F2506E` | Movimiento lateral constante |
+| **I (`02:00+`)** | **Acechador Nocturno** | Enjambre rápido de baja vida en grupos de 3–4 | Cubrir flancos; castiga quedarse quieto disparando |
+| **II (`04:00+`)** | **Cultista** | Mantiene rango y dispara abanico de 3 orbes telegrafiados | Esquivar entre huecos y priorizarlo antes de que se acumulen |
+| **II (`04:00+`)** | **Bruto** | Tanque lento que absorbe balas y escuda tiradores detrás | Perforación, explosiones o rodearlo |
+| **II (`06:00+`)** | **Espectro Volátil** | Corre hacia vos; al morir telegrafía explosión (`0.75s` en `#F2506E`) | **Riesgo/recompensa:** matarlo en medio de la horda daña monstruos cercanos si salís del radio a tiempo |
+| **III (`09:00+`)** | **Bastión (Escudado)** | Resistente frontalmente (`-50%` daño directo de frente) | Usar Rayos, Explosiones, Perforación, Invocaciones o flanquearlo |
+| **III (`10:30+`)** | **Acólito de Aura (Élite Soporte)** | Emite anillo `#57705D` que acelera `+25%` a enemigos cercanos | Objetivo prioritario inmediato dentro de la horda |
+| **IV (`14:30+`)** | **Lancero del Eclipse** | Apunta una línea láser telegrafiada (`0.70s`) y dispara virote veloz | Desplazamiento perpendicular rápido |
+
+### Eventos de Formación Espacial (sin aumentar HP injustamente)
+Cada `2–3` minutos se intercalan eventos breves que rompen la rutina de "caminar en círculo":
+- **Cerco de Sombras:** anillo circular que se cierra lentamente alrededor del jugador (te obliga a concentrar fuego en un sector para abrir brecha).
+- **Pinza de Acechadores:** dos grupos rápidos desde flancos opuestos.
+- **Mini-Élites intermedios** (`06:30`, `11:30`, `16:00`): versión potenciada con aura visible que suelta lluvia de gemas `#F3D7BF` sin robarle protagonismo a los 4 Jefes.
+
+---
+
+## 6. Arquitectura de Jefes Épicos (Sentirse como un Boss y Recompensa Satisfactoria)
+
+En lugar de repetir el mismo enemigo gigante cada 90 segundos, cada Acto culmina con **1 Jefe Único con identidad propia, barra de HP dedicada en el HUD y 2 Fases de combate** (`Fase 1` y `Fase Furiosa < 50% HP`):
+
+| Minuto | Jefe | Identidad y Patrones (todos telegrafiados `≥ 0.60s` en `#F2506E`) | Cambio de Fase (`< 50% HP`) |
+| :--- | :--- | :--- | :--- |
+| **`04:00`** | **El Vigía Abisal** | Flota a media distancia; alterna **abanico de 5 orbes** + **embestida lineal veloz** | Invoca 4 Ojos Errantes y dispara doble abanico cruzado |
+| **`09:00`** | **El Coloso de Espinas** | **Salto sísmico** con círculo de impacto + onda expansiva, y **embestida pesada** que suelta proyectiles laterales | Encadena 2 embestidas seguidas con pausa corta telegrafiada |
+| **`14:00`** | **La Tejedora del Eclipse** | Invoca **anillo de Sombras** + coloca **3 zonas de maldición** en el suelo (`0.85s` de aviso) + teletransporte corto | Acelera zonas de maldición y emite espiral lenta con huecos esquivables |
+| **`18:30`** | **Heraldo de la Noche Eterna** *(Jefe Final)* | Combina **patrón en cruz**, **embestida doble** y **anillo expansivo con brechas claras** | Modo *Eclipse*: ritmo intenso pero limpio hasta la victoria final |
+
+### Reglas Obligatorias de Experiencia de Jefe (Antes, Durante y Después)
+1. **Entrada con presencia:**
+   - Banner dramático (`⚠ JEFE: <NOMBRE>`) + sonido grave chiptune + **barra de vida del jefe fija arriba del HUD** (con marca visible en el `50%` de cambio de fase).
+   - Durante el duelo, bajar un `35%` el spawn de enemigos comunes para que el combate sea **claro, táctico y justo** (que pierdas contra el jefe, no por basura aleatoria).
+2. **Muerte memorable (*Game Juice* de victoria):**
+   - **Micro hit-stop / cámara lenta (`0.22s`)** al golpe de gracia + **onda expansiva luminosa (`#F3D7BF` / `#F2506E`)** que limpia/empuja enemigos cercanos y borra proyectiles enemigos en pantalla.
+   - **Fanfarria de triunfo** + banner `★ JEFE DERROTADO`.
+3. **Recompensa que se siente GANADA:**
+   - **Lluvia física de cristales de XP (`#F3D7BF`)** alrededor del cuerpo del jefe.
+   - **Tomo del Jefe con elección real:** el cofre no da solo 1 premio pasivo al azar; ofrece elegir entre **2 recompensas poderosas** (ej. una Reliquia/Sinergia instantánea vs. mejora doble + recuperación de `1 ♥` si estás herido) + bonus grande de Almas.
+   - **Valle de respiro (`10s`):** tasa de spawn reducida un `25%` justo al vencerlo para recoger las gemas y disfrutar el salto de poder.
+
+---
+
+## 7. Checklist Obligatoria al Agregar Contenido Nuevo
 
 Antes de aprobar un PR/commit que agregue un arma, mejora, sinergia o enemigo:
 - [ ] **Arma nueva:** `DPS_sostenido` dentro de su corredor (§3.1), pasiva activa desde el segundo 0, debilidad clara y 2 evoluciones equilibradas.
 - [ ] **Mejora / Sinergia nueva:** cumple presupuesto del Tier (§3.3), respeta todos los *Hard Caps* (§3.4), descripción clara sin ambigüedades y no penaliza armas lentas/escopeta (§3.2).
-- [ ] **Enemigo / Jefe nuevo:** respeta la fórmula de escalado y TTK (§2.1, §3.5), tiene telegrafiado `≥ 0.55s` en `#F2506E` y aporta una decisión espacial nueva.
+- [ ] **Enemigo / Jefe nuevo:** respeta la fórmula de escalado y TTK (§2.1, §3.5), tiene rol/contrajugada única (§5), telegrafiado `≥ 0.55s` en `#F2506E`; si es Jefe, cumple 2 fases + barra HUD + muerte satisfactoria + Tomo elegible (§6).
 - [ ] **Rendimiento y Estética:** usa estrictamente la paleta de 5 colores (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E`) y respeta los caps de renderizado (`DawnRenderCache` / 60–120 FPS).
 - [ ] **Tests de Invariantes de Balance:** agregar/actualizar tests unitarios deterministas en `engine/*.spec.ts` verificando límites duros, DPS y reglas de sinergia.
