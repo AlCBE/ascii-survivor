@@ -117,8 +117,11 @@ Ninguna combinación de mejoras, sinergias o runas permanentes puede cruzar esto
 | `reloadTime` mínimo | `≥ 0.28s` | Evita bucles infinitos de efectos de recarga por frame |
 | Ralentización por Escarcha (comunes) | `≤ 60%` | Permite controlar hordas sin anular el juego |
 | Ralentización por Escarcha (Jefes) | `≤ 30%` *(duración `≤ 0.8s`)* | Evita congelar jefes permanentemente |
-| Daño por `% HP máximo` a Jefes | `≤ 2%` por activación *(con cooldown `≥ 1.5s`)* | Impide derretir jefes instantáneamente |
-| Recarga gratuita de balas / curación por proc | Cooldown interno obligatorio (`≥ 0.35s` balas / `≥ 25s` corazón) | Evita fuego o vida infinitos sin riesgo |
+| Daño por `% HP máximo` a Jefes | `≤ 2%` por activación *(cooldown `≥ 2.0s` por jefe)* | Impide derretir jefes instantáneamente |
+| Recarga gratuita de balas / curación por proc | Cooldown interno obligatorio (`≥ 0.45s` balas / `≥ 25s` corazón) | Evita fuego o vida infinitos sin riesgo |
+| Escudo Sagrado (cooldown mínimo tras reducciones) | `≥ 22s` | Evita invulnerabilidad casi permanente en Acto IV |
+| Pasivas de arma y procs por disparo (Vórtice, Chispa, Bola de Fuego) | Cooldown interno obligatorio (`Vórtice ≥ 4.5s`, `Chispa ≥ 0.22s`, `Bola ≥ 0.55s`, `Último Aliento ≥ 0.80s`) | Impide exploits con armas ultra rápidas o `Mini-Cargador` |
+| Daño plano en mejoras (`+X` por bala) | **Prohibido en mejoras globales** (usar `%` relativo) | Evita multiplicar desproporcionadamente a `SMG` / `Escopeta` |
 | Velocidad del jugador máxima | `≤ 390 px/s` | Mantiene legible el mapa, la cámara y el control táctil |
 | Enemigos / Gemas / Partículas / Textos simultáneos | Caps estrictos en `GameEngine` | Garantiza **60–120 FPS** constantes en navegador y móvil |
 
@@ -226,13 +229,16 @@ Al caer, suelta una **Reliquia del Eclipse (`#F3D7BF`)** que nunca rompe la curv
    - **Requisito:** el jugador **ya debe tener al menos 1 Sinergia desbloqueada** (premia haber planeado bien la build).
    - **Probabilidad:** `45%` en el 1er Bicho Especial (y garantizada en el 2do si todavía no ascendiste ninguna).
    - **Tope estricto:** **máximo `1` Sinergia Ascendida por partida** (se siente legendaria e irrepetible sin arruinar el desafío del Jefe Final).
-   - **Salto de poder:** **`+75% a +110%` de daño/espectáculo sobre esa Sinergia específica**, respetando todos los *Hard Caps* (§3.4) y 60–120 FPS:
-     - `Tormenta de Recarga` → **`★ Tempestad del Alba`** (`6` rayos al recargar, `+85%` daño base y micro-aturdimiento `0.35s`).
-     - `Estallido Glacial / Fuego Helado` → **`★ Cataclismo Criomántico`** (`+90%` daño explosivo en congelados + 1 explosión secundaria en cadena).
-     - `Descarga Espectral / Maestría de Invocación` → **`★ Legión del Eclipse`** (`+85%` daño de invocaciones + disparo perforante cada 5to tiro).
-     - `Sobrecarga` → **`★ Detonación Solar`** (`+100%` daño en doble anillo y propaga quemadura en área).
-     - `Mini-Cargador` → **`★ Calibre Absoluto`** (última bala hace `+90%` daño extra en abanico perforante).
-     - `Generador` → **`★ Núcleo Perpetuo`** (al recuperar balas ganás `+55%` cadencia y `+40%` daño por `2.5s`).
+   - **Regla de grafo simétrico de Sinergias:** cada una de las 8 ramas participa en exactamente **2 Sinergias** con ramas distintas y todas requieren solo nodos **`T1/T2`** (nunca `T3`) para poder desbloquearlas en Acto II–III y optar a ascenderlas:
+     1. **Mini-Cargador** (`Recarga T2a` + `Multiplicación T2a`) → **`★ Calibre Absoluto`**
+     2. **Tormenta de Recarga** (`Recarga T1` + `Rayo T2a`) → **`★ Tempestad del Alba`**
+     3. **Sobrecarga** (`Rayo T1` + `Fuego T2b`) → **`★ Detonación Solar`**
+     4. **Fuego Helado** (`Fuego T2a` + `Escarcha T2a`) → **`★ Cataclismo Criomántico`**
+     5. **Paso Glacial** (`Escarcha T2b` + `Supervivencia T1`) → **`★ Ventisca Eterna`**
+     6. **Fortaleza Espectral** (`Supervivencia T2a` + `Invocaciones T2a`) → **`★ Égida del Eclipse`**
+     7. **Prisma Perforante** (`Invocaciones T2b` + `Balística T2b`) → **`★ Haz Dimensional`**
+     8. **Lluvia de Astillas** (`Balística T2a` + `Multiplicación T2b`) → **`★ Tormenta de Esquirlas`**
+   - **Salto de poder:** **`+75% a +110%` de daño/espectáculo sobre esa Sinergia específica**, respetando todos los *Hard Caps* (§3.4) y 60–120 FPS.
 
 ---
 
