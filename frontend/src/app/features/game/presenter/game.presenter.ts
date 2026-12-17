@@ -1,4 +1,5 @@
 import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
+import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
 import { UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
 import { GameEngine } from '../engine/game-engine';
@@ -16,6 +17,12 @@ import {
   UpgradeId,
   UpgradeOption
 } from '../models/game.models';
+import {
+  TouchControlTarget,
+  TouchStickMode,
+  resolveCustomStorageWrite,
+  resolveEffectiveLayout
+} from '../models/touch-config.models';
 import { renderDawnFrame } from '../rendering/canvas-renderer';
 
 export interface ActiveUpgradeChip {
@@ -25,10 +32,13 @@ export interface ActiveUpgradeChip {
   accent: 'cream' | 'sage' | 'crimson';
 }
 
+export type PauseSubView = 'menu' | 'controls' | 'layout_editor';
+
 @Injectable()
 export class GamePresenter {
   private readonly sound = inject(ChiptuneSoundService);
   private readonly ngZone = inject(NgZone);
+  private readonly touchSettingsService = inject(TouchSettingsService);
   private readonly engine = new GameEngine();
   private readonly touchController = new TouchController();
   private readonly orientationController = new OrientationController();
@@ -62,6 +72,7 @@ export class GamePresenter {
   private cleanupListeners: (() => void)[] = [];
 
   readonly phase = signal<GamePhase>('playing');
+  readonly pauseSubView = signal<PauseSubView>('menu');
   readonly remainingSeconds = signal(20 * 60);
   readonly hearts = signal(4);
   readonly maxHearts = signal(4);
@@ -85,6 +96,11 @@ export class GamePresenter {
   readonly lastChestReward = signal<ChestReward | null>(null);
   readonly synergyBanner = signal<string | null>(null);
   readonly muted = this.sound.muted;
+  readonly touchSettings = this.touchSettingsService.settings;
+
+  readonly effectiveTouchLayout = computed(() =>
+    resolveEffectiveLayout(this.touchSettings(), this.orientationMode())
+  );
 
   readonly formattedCountdown = computed(() => {
     const total = Math.ceil(this.remainingSeconds());
@@ -133,6 +149,7 @@ export class GamePresenter {
     }
 
     this.engine.reset(weaponId);
+    this.pauseSubView.set('menu');
     this.clearAllInput();
     this.lastHudSignature = '';
     this.renderedFrozenFrame = false;
@@ -157,6 +174,7 @@ export class GamePresenter {
       this.canvas.width = Math.round(this.viewportWidth);
       this.canvas.height = Math.round(this.viewportHeight);
     }
+    this.syncTouchControllerConfig();
     this.renderedFrozenFrame = false;
   }
 
@@ -165,6 +183,46 @@ export class GamePresenter {
     this.touchController.reset();
     this.applyViewportMetrics(metrics);
     this.renderCurrentFrame();
+  }
+
+  setTouchMode(mode: TouchStickMode): void {
+    this.touchSettingsService.setMode(mode);
+    this.syncTouchControllerConfig();
+    this.renderedFrozenFrame = false;
+  }
+
+  toggleSwapTouchSides(): void {
+    this.touchSettingsService.toggleSwapped();
+    this.syncTouchControllerConfig();
+    this.renderedFrozenFrame = false;
+  }
+
+  openPauseSubView(view: PauseSubView): void {
+    this.pauseSubView.set(view);
+  }
+
+  moveCustomControlFromClientPoint(
+    visualTarget: TouchControlTarget,
+    clientX: number,
+    clientY: number
+  ): void {
+    const logical = this.orientationController.mapPoint(clientX, clientY);
+    const visualNormalized = {
+      x: logical.x / Math.max(1, this.viewportWidth),
+      y: logical.y / Math.max(1, this.viewportHeight)
+    };
+    const { target, point } = resolveCustomStorageWrite(
+      visualTarget,
+      visualNormalized,
+      this.touchSettings().swapped
+    );
+    this.touchSettingsService.updateCustomPosition(this.orientationMode(), target, point);
+    this.syncTouchControllerConfig();
+  }
+
+  resetCurrentOrientationLayout(): void {
+    this.touchSettingsService.resetLayoutForOrientation(this.orientationMode());
+    this.syncTouchControllerConfig();
   }
 
   stop(): void {
@@ -182,6 +240,7 @@ export class GamePresenter {
 
   restart(weaponId: PrimaryWeaponId = 'revolver'): void {
     this.engine.reset(weaponId);
+    this.pauseSubView.set('menu');
     this.clearAllInput();
     this.lastHudSignature = '';
     this.renderedFrozenFrame = false;
@@ -191,6 +250,7 @@ export class GamePresenter {
 
   togglePause(): void {
     this.engine.togglePause();
+    this.pauseSubView.set('menu');
     this.clearAllInput();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
@@ -257,6 +317,7 @@ export class GamePresenter {
     if (!this.isTouchMode()) {
       this.ngZone.run(() => this.enableTouchMode());
     }
+    this.syncTouchControllerConfig();
     const mapped = this.orientationController.mapPoint(clientX, clientY);
     this.touchController.onTouchStart(pointerId, mapped.x, mapped.y, this.viewportWidth);
   }
@@ -334,9 +395,19 @@ export class GamePresenter {
     this.resize(metrics.logicalWidth, metrics.logicalHeight);
   }
 
+  private syncTouchControllerConfig(): void {
+    this.touchController.configure(
+      this.touchSettings(),
+      this.orientationMode(),
+      this.viewportWidth,
+      this.viewportHeight
+    );
+  }
+
   private enableTouchMode(): void {
     this.isTouchMode.set(true);
     this.autoFire.set(true);
+    this.syncTouchControllerConfig();
   }
 
   private detectCoarseTouchDevice(): boolean {

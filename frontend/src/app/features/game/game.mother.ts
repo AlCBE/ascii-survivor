@@ -6,6 +6,7 @@ import {
   PlayerState,
   Rng
 } from './models/game.models';
+import { TouchControlSettings, createDefaultTouchSettings } from './models/touch-config.models';
 
 export class GameMother {
   static crearConfig(overrides: Partial<GameConfig> = {}): GameConfig {
@@ -93,6 +94,15 @@ export class GameMother {
       dashDirY: 0,
       isBoss: false,
       ...overrides
+    };
+  }
+
+  static crearTouchSettings(overrides: Partial<TouchControlSettings> = {}): TouchControlSettings {
+    const base = createDefaultTouchSettings();
+    return {
+      ...base,
+      ...overrides,
+      layouts: overrides.layouts ?? base.layouts
     };
   }
 }

@@ -4,11 +4,13 @@ import {
   ElementRef,
   OnDestroy,
   ViewChild,
-  inject
+  inject,
+  signal
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ALL_WEAPON_IDS } from './engine/catalog';
 import { PrimaryWeaponId } from './models/game.models';
+import { TouchControlTarget } from './models/touch-config.models';
 import { GamePresenter } from './presenter/game.presenter';
 
 @Component({
@@ -27,6 +29,7 @@ export class GamePage implements AfterViewInit, OnDestroy {
   private readonly canvasRef!: ElementRef<HTMLCanvasElement>;
 
   private startingWeapon: PrimaryWeaponId = 'revolver';
+  readonly draggingTarget = signal<TouchControlTarget | null>(null);
 
   ngAfterViewInit(): void {
     const paramWeapon = this.route.snapshot.queryParamMap.get('weapon') as PrimaryWeaponId | null;
@@ -39,6 +42,32 @@ export class GamePage implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.presenter.stop();
+  }
+
+  startDraggingControl(target: TouchControlTarget, event: PointerEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const el = event.currentTarget as HTMLElement | null;
+    if (el && typeof el.setPointerCapture === 'function') {
+      try {
+        el.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignorar en entornos sin soporte de pointer capture (ej. jsdom)
+      }
+    }
+    this.draggingTarget.set(target);
+    this.presenter.moveCustomControlFromClientPoint(target, event.clientX, event.clientY);
+  }
+
+  onEditorPointerMove(event: PointerEvent): void {
+    const target = this.draggingTarget();
+    if (!target) return;
+    event.preventDefault();
+    this.presenter.moveCustomControlFromClientPoint(target, event.clientX, event.clientY);
+  }
+
+  stopDraggingControl(): void {
+    this.draggingTarget.set(null);
   }
 
   restart(): void {

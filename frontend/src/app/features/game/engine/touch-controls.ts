@@ -1,33 +1,95 @@
 import { TouchOverlayState, VirtualStickState } from '../models/game.models';
+import {
+  TouchControlSettings,
+  createDefaultTouchSettings,
+  resolveEffectiveLayout
+} from '../models/touch-config.models';
+import { ScreenOrientationMode } from './orientation-controller';
 
-const STICK_RADIUS = 52;
+const STICK_RADIUS = 50;
 const DEADZONE = 0.12;
+const FIXED_CAPTURE_RADIUS = 115;
 
 interface InternalStick extends VirtualStickState {
   pointerId: number | null;
 }
 
 /**
- * Controlador puro de joysticks flotantes multi-touch (cero dependencias del DOM).
- * - Mitad izquierda: movimiento analógico 360° con origen flotante suave.
- * - Mitad derecha: apuntado manual 360° opcional (si no se toca, usa auto-apuntado).
+ * Controlador multi-touch puro (cero dependencias del DOM):
+ * - Modo 'floating': mitades de pantalla con origen flotante (respeta inversión izq/der).
+ * - Modo 'fixed' / 'custom': joysticks anclados en posición fija o personalizada (respeta inversión).
  */
 export class TouchController {
   private readonly moveStick: InternalStick = this.createEmptyStick();
   private readonly aimStick: InternalStick = this.createEmptyStick();
+  private settings: TouchControlSettings = createDefaultTouchSettings();
+  private orientation: ScreenOrientationMode = 'landscape';
+  private viewportWidth = 960;
+  private viewportHeight = 600;
 
-  onTouchStart(pointerId: number, x: number, y: number, viewportWidth: number): void {
-    const isLeftHalf = x < viewportWidth * 0.5;
-    if (isLeftHalf && !this.moveStick.active) {
-      this.activateStick(this.moveStick, pointerId, x, y);
-    } else if (!isLeftHalf && !this.aimStick.active) {
-      this.activateStick(this.aimStick, pointerId, x, y);
+  configure(
+    settings: TouchControlSettings,
+    orientation: ScreenOrientationMode,
+    viewportWidth: number,
+    viewportHeight: number
+  ): void {
+    this.settings = settings;
+    this.orientation = orientation;
+    this.viewportWidth = Math.max(320, viewportWidth);
+    this.viewportHeight = Math.max(240, viewportHeight);
+
+    if (this.settings.mode !== 'floating') {
+      this.syncFixedAnchors();
+    }
+  }
+
+  onTouchStart(pointerId: number, x: number, y: number, viewportWidth?: number): void {
+    if (viewportWidth !== undefined) {
+      this.viewportWidth = Math.max(320, viewportWidth);
+    }
+
+    if (this.settings.mode === 'floating') {
+      const isLeftHalf = x < this.viewportWidth * 0.5;
+      const wantsMove = this.settings.swapped ? !isLeftHalf : isLeftHalf;
+
+      if (wantsMove && !this.moveStick.active) {
+        this.activateFloatingStick(this.moveStick, pointerId, x, y);
+      } else if (!wantsMove && !this.aimStick.active) {
+        this.activateFloatingStick(this.aimStick, pointerId, x, y);
+      }
+      return;
+    }
+
+    this.syncFixedAnchors();
+    const dMove = Math.hypot(x - this.moveStick.originX, y - this.moveStick.originY);
+    const dAim = Math.hypot(x - this.aimStick.originX, y - this.aimStick.originY);
+
+    const canMove = !this.moveStick.active;
+    const canAim = !this.aimStick.active;
+
+    if (canMove && (!canAim || dMove <= dAim) && dMove <= FIXED_CAPTURE_RADIUS) {
+      this.activateFixedStick(this.moveStick, pointerId, x, y);
+      return;
+    }
+
+    if (canAim && dAim <= FIXED_CAPTURE_RADIUS) {
+      this.activateFixedStick(this.aimStick, pointerId, x, y);
+      return;
+    }
+
+    // Fallback amigable si toca fuera del radio exacto en modo fijo: asigna al stick más cercano libre
+    if (canMove && (!canAim || dMove <= dAim)) {
+      this.activateFixedStick(this.moveStick, pointerId, x, y);
+    } else if (canAim) {
+      this.activateFixedStick(this.aimStick, pointerId, x, y);
     }
   }
 
   onTouchMove(pointerId: number, x: number, y: number): void {
+    const allowOriginFollow = this.settings.mode === 'floating';
+
     if (this.moveStick.active && this.moveStick.pointerId === pointerId) {
-      this.updateStick(this.moveStick, x, y, true);
+      this.updateStick(this.moveStick, x, y, allowOriginFollow);
       return;
     }
 
@@ -48,6 +110,9 @@ export class TouchController {
   reset(): void {
     this.resetStick(this.moveStick);
     this.resetStick(this.aimStick);
+    if (this.settings.mode !== 'floating') {
+      this.syncFixedAnchors();
+    }
   }
 
   getMoveVector(): { x: number; y: number } {
@@ -65,13 +130,36 @@ export class TouchController {
   }
 
   getOverlayState(): TouchOverlayState {
+    const alwaysVisible = this.settings.mode !== 'floating';
+    if (alwaysVisible) {
+      this.syncFixedAnchors();
+    }
     return {
       moveStick: this.moveStick,
-      aimStick: this.aimStick
+      aimStick: this.aimStick,
+      alwaysVisible
     };
   }
 
-  private activateStick(stick: InternalStick, pointerId: number, x: number, y: number): void {
+  private syncFixedAnchors(): void {
+    const layout = resolveEffectiveLayout(this.settings, this.orientation);
+
+    this.moveStick.originX = layout.moveStick.x * this.viewportWidth;
+    this.moveStick.originY = layout.moveStick.y * this.viewportHeight;
+    if (!this.moveStick.active) {
+      this.moveStick.currentX = this.moveStick.originX;
+      this.moveStick.currentY = this.moveStick.originY;
+    }
+
+    this.aimStick.originX = layout.aimStick.x * this.viewportWidth;
+    this.aimStick.originY = layout.aimStick.y * this.viewportHeight;
+    if (!this.aimStick.active) {
+      this.aimStick.currentX = this.aimStick.originX;
+      this.aimStick.currentY = this.aimStick.originY;
+    }
+  }
+
+  private activateFloatingStick(stick: InternalStick, pointerId: number, x: number, y: number): void {
     stick.active = true;
     stick.pointerId = pointerId;
     stick.originX = x;
@@ -80,6 +168,12 @@ export class TouchController {
     stick.currentY = y;
     stick.dx = 0;
     stick.dy = 0;
+  }
+
+  private activateFixedStick(stick: InternalStick, pointerId: number, x: number, y: number): void {
+    stick.active = true;
+    stick.pointerId = pointerId;
+    this.updateStick(stick, x, y, false);
   }
 
   private updateStick(
@@ -92,7 +186,6 @@ export class TouchController {
     let rawDy = y - stick.originY;
     let dist = Math.hypot(rawDx, rawDy);
 
-    // Si el pulgar se estira más allá del radio, el origen acompaña suavemente para poder invertir dirección al instante
     if (dist > stick.maxRadius) {
       const nx = rawDx / dist;
       const ny = rawDy / dist;
@@ -125,6 +218,8 @@ export class TouchController {
     stick.pointerId = null;
     stick.dx = 0;
     stick.dy = 0;
+    stick.currentX = stick.originX;
+    stick.currentY = stick.originY;
   }
 
   private createEmptyStick(): InternalStick {

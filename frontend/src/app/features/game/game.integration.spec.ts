@@ -52,4 +52,41 @@ describe('GamePage (Integration)', () => {
     expect(fixture.componentInstance.presenter.phase()).toBe('playing');
     fixture.destroy();
   });
+
+  it('pausaYControlesTactiles_CambiarAFijoInvertirYAbrirEditor_FuncionaEnDom', () => {
+    // Arrange
+    localStorage.clear();
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+
+    // Act: abrir pausa -> Controles Táctiles -> Fijo -> Invertir -> Editor visual -> Listo
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const findBtn = (text: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
+
+    findBtn('CONTROLES TÁCTILES')?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('CONFIGURACIÓN MÓVIL');
+
+    findBtn('FIJO')?.click();
+    findBtn('IZQ: MOVER')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.presenter.touchSettings().mode).toBe('fixed');
+    expect(fixture.componentInstance.presenter.touchSettings().swapped).toBe(true);
+
+    findBtn('UBICAR EN PANTALLA')?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('ARRASTRÁ CADA CONTROL');
+
+    findBtn('LISTO')?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('CONFIGURACIÓN MÓVIL');
+
+    localStorage.clear();
+    fixture.destroy();
+  });
 });

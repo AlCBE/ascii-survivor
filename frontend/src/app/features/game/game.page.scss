@@ -272,8 +272,18 @@
     color: var(--dawn-crimson);
   }
 
+  &--positioned {
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+  }
+
   &:active {
     transform: scale(0.92);
+  }
+
+  &--positioned:active {
+    transform: translate(-50%, -50%) scale(0.92);
   }
 }
 
@@ -454,6 +464,110 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+}
+
+.control-group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.control-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--dawn-sage);
+}
+
+.mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+
+.mode-btn {
+  padding: 0.5rem 0.35rem;
+  font-size: 0.7rem;
+}
+
+/* Editor interactivo drag & drop de controles táctiles */
+.layout-editor-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(37, 33, 48, 0.78);
+  z-index: 35;
+  touch-action: none;
+}
+
+.editor-toolbar {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.5rem 0.9rem;
+  z-index: 40;
+  max-width: 94%;
+}
+
+.editor-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--dawn-cream);
+  white-space: nowrap;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.drag-handle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  font-family: var(--dawn-font-mono);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &--move {
+    width: 100px;
+    height: 100px;
+    background-color: rgba(37, 33, 48, 0.55);
+    border: 2.5px dashed var(--dawn-cream);
+    color: var(--dawn-cream);
+    font-size: 0.74rem;
+  }
+
+  &--aim {
+    width: 100px;
+    height: 100px;
+    background-color: rgba(37, 33, 48, 0.55);
+    border: 2.5px dashed var(--dawn-crimson);
+    color: var(--dawn-crimson);
+    font-size: 0.74rem;
+  }
+
+  &--reload {
+    width: 48px;
+    height: 48px;
+    background-color: rgba(43, 51, 70, 0.82);
+    border: 2.5px solid var(--dawn-cream);
+    color: var(--dawn-cream);
+    font-size: 0.92rem;
+  }
+
+  &--active {
+    cursor: grabbing;
+    box-shadow: 0 0 0 4px rgba(242, 80, 110, 0.4);
+  }
 }
 
 /* HUD compacto y limpio para teléfonos (no invasivo) */

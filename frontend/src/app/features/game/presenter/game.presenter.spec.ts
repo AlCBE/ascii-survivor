@@ -180,4 +180,25 @@ describe('GamePresenter', () => {
     // Assert
     expect(['landscape', 'portrait']).toContain(presenter.orientationMode());
   });
+
+  it('configuracionTactil_CambiarModoInvertirYPersonalizar_ActualizaSettings', () => {
+    // Arrange
+    localStorage.clear();
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    // Act
+    presenter.setTouchMode('fixed');
+    presenter.toggleSwapTouchSides();
+    presenter.openPauseSubView('layout_editor');
+    presenter.moveCustomControlFromClientPoint('moveStick', 240, 420);
+
+    // Assert
+    expect(presenter.touchSettings().mode).toBe('custom');
+    expect(presenter.touchSettings().swapped).toBe(true);
+    expect(presenter.pauseSubView()).toBe('layout_editor');
+
+    presenter.resetCurrentOrientationLayout();
+    localStorage.clear();
+  });
 });

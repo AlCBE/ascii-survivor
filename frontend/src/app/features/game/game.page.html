@@ -97,12 +97,15 @@
   <!-- Canvas 2D estilizado de alto rendimiento (listeners nativos en GamePresenter) -->
   <canvas #gameCanvas class="arena-canvas"></canvas>
 
-  <!-- Botón discreto de recarga solo en móvil/táctil (no invasivo) -->
+  <!-- Botón discreto de recarga solo en móvil/táctil (respeta posición personalizada o lado invertido) -->
   @if (presenter.isTouchMode() && presenter.phase() === 'playing') {
     <button
       type="button"
       class="touch-reload-btn"
       [class.touch-reload-btn--low]="presenter.ammo() <= 1 || presenter.isReloading()"
+      [class.touch-reload-btn--positioned]="presenter.touchSettings().mode !== 'floating' || presenter.touchSettings().swapped"
+      [style.left.%]="presenter.touchSettings().mode !== 'floating' || presenter.touchSettings().swapped ? presenter.effectiveTouchLayout().reloadBtn.x * 100 : null"
+      [style.top.%]="presenter.touchSettings().mode !== 'floating' || presenter.touchSettings().swapped ? presenter.effectiveTouchLayout().reloadBtn.y * 100 : null"
       aria-label="Recargar arma"
       (click)="presenter.requestReload()"
     >
@@ -166,24 +169,163 @@
     </div>
   }
 
-  <!-- Modal: PAUSA -->
+  <!-- Modal: PAUSA / CONFIGURACIÓN TÁCTIL / EDITOR VISUAL -->
   @if (presenter.phase() === 'paused') {
-    <div class="overlay" role="dialog" aria-label="Juego en pausa">
-      <div class="modal modal--compact dawn-panel">
-        <h2>PAUSA</h2>
-        <div class="modal-actions">
-          <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.togglePause()">
-            ▶ REANUDAR
-          </button>
-          <button type="button" class="dawn-btn dawn-btn--sage" (click)="restart()">
-            ↻ REINICIAR
-          </button>
-          <button type="button" class="dawn-btn" (click)="goHome()">
-            MENÚ PRINCIPAL
-          </button>
+    @if (presenter.pauseSubView() === 'layout_editor') {
+      <div
+        class="layout-editor-overlay"
+        role="dialog"
+        aria-label="Editor de controles táctiles"
+        (pointermove)="onEditorPointerMove($event)"
+        (pointerup)="stopDraggingControl()"
+        (pointercancel)="stopDraggingControl()"
+      >
+        <div class="editor-toolbar dawn-panel">
+          <span class="editor-title">
+            ARRASTRÁ CADA CONTROL ({{ presenter.orientationMode() === 'landscape' ? 'HORIZONTAL' : 'VERTICAL' }})
+          </span>
+          <div class="editor-actions">
+            <button type="button" class="dawn-btn hud-btn" (click)="presenter.resetCurrentOrientationLayout()">
+              RESTAURAR
+            </button>
+            <button
+              type="button"
+              class="dawn-btn dawn-btn--crimson hud-btn"
+              (click)="presenter.openPauseSubView('controls')"
+            >
+              LISTO
+            </button>
+          </div>
         </div>
+
+        <button
+          type="button"
+          class="drag-handle drag-handle--move"
+          [class.drag-handle--active]="draggingTarget() === 'moveStick'"
+          [style.left.%]="presenter.effectiveTouchLayout().moveStick.x * 100"
+          [style.top.%]="presenter.effectiveTouchLayout().moveStick.y * 100"
+          (pointerdown)="startDraggingControl('moveStick', $event)"
+        >
+          MOVER
+        </button>
+
+        <button
+          type="button"
+          class="drag-handle drag-handle--aim"
+          [class.drag-handle--active]="draggingTarget() === 'aimStick'"
+          [style.left.%]="presenter.effectiveTouchLayout().aimStick.x * 100"
+          [style.top.%]="presenter.effectiveTouchLayout().aimStick.y * 100"
+          (pointerdown)="startDraggingControl('aimStick', $event)"
+        >
+          APUNTAR
+        </button>
+
+        <button
+          type="button"
+          class="drag-handle drag-handle--reload"
+          [class.drag-handle--active]="draggingTarget() === 'reloadBtn'"
+          [style.left.%]="presenter.effectiveTouchLayout().reloadBtn.x * 100"
+          [style.top.%]="presenter.effectiveTouchLayout().reloadBtn.y * 100"
+          (pointerdown)="startDraggingControl('reloadBtn', $event)"
+        >
+          R
+        </button>
       </div>
-    </div>
+    } @else {
+      <div class="overlay" role="dialog" aria-label="Juego en pausa">
+        @if (presenter.pauseSubView() === 'controls') {
+          <div class="modal modal--compact dawn-panel">
+            <span class="dawn-badge dawn-badge--sage">CONTROLES TÁCTILES</span>
+            <h2>CONFIGURACIÓN MÓVIL</h2>
+
+            <div class="control-group">
+              <span class="control-label">MODO DE JOYSTICKS</span>
+              <div class="mode-row">
+                <button
+                  type="button"
+                  class="dawn-btn mode-btn"
+                  [class.dawn-btn--crimson]="presenter.touchSettings().mode === 'floating'"
+                  (click)="presenter.setTouchMode('floating')"
+                >
+                  FLOTANTE
+                </button>
+                <button
+                  type="button"
+                  class="dawn-btn mode-btn"
+                  [class.dawn-btn--crimson]="presenter.touchSettings().mode === 'fixed'"
+                  (click)="presenter.setTouchMode('fixed')"
+                >
+                  FIJO
+                </button>
+                <button
+                  type="button"
+                  class="dawn-btn mode-btn"
+                  [class.dawn-btn--crimson]="presenter.touchSettings().mode === 'custom'"
+                  (click)="presenter.setTouchMode('custom')"
+                >
+                  PROPIO
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">LADOS DE PANTALLA</span>
+              <button
+                type="button"
+                class="dawn-btn"
+                [class.dawn-btn--sage]="presenter.touchSettings().swapped"
+                (click)="presenter.toggleSwapTouchSides()"
+              >
+                {{
+                  presenter.touchSettings().swapped
+                    ? '⇄ IZQ: APUNTAR · DER: MOVER'
+                    : '⇄ IZQ: MOVER · DER: APUNTAR'
+                }}
+              </button>
+            </div>
+
+            <div class="modal-actions">
+              <button
+                type="button"
+                class="dawn-btn dawn-btn--sage"
+                (click)="presenter.openPauseSubView('layout_editor')"
+              >
+                ✥ UBICAR EN PANTALLA
+              </button>
+              <button
+                type="button"
+                class="dawn-btn dawn-btn--crimson"
+                (click)="presenter.openPauseSubView('menu')"
+              >
+                ← VOLVER A PAUSA
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="modal modal--compact dawn-panel">
+            <h2>PAUSA</h2>
+            <div class="modal-actions">
+              <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.togglePause()">
+                ▶ REANUDAR
+              </button>
+              <button
+                type="button"
+                class="dawn-btn dawn-btn--sage"
+                (click)="presenter.openPauseSubView('controls')"
+              >
+                ⚙ CONTROLES TÁCTILES
+              </button>
+              <button type="button" class="dawn-btn" (click)="restart()">
+                ↻ REINICIAR
+              </button>
+              <button type="button" class="dawn-btn" (click)="goHome()">
+                MENÚ PRINCIPAL
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
   }
 
   <!-- Modal: VICTORIA / GAME OVER -->

@@ -93,6 +93,15 @@ Este documento está dividido en dos partes:
 
 ---
 
+## 3.5 Reglas de Git y Documentación de Commits
+
+- **Commits atómicos y reversibles:** cada cambio lógico (feature, fix o refactor) debe ir en su propio commit limpio que compile y pase tests, permitiendo rollback seguro (`git revert` / `git checkout`).
+- **Formato obligatorio (Conventional Commits + cuerpo detallado):**
+  - Primera línea: `<tipo>(<alcance>): <resumen conciso>` (`feat`, `fix`, `refactor`, `test`, `chore`, `docs`).
+  - Cuerpo obligatorio con lista detallada (`- ...`) describiendo todos los cambios realizados, incluso arreglos pequeños de errores, y la verificación ejecutada (build/tests/coverage).
+
+---
+
 # PARTE B — REGLAS ESPECÍFICAS DEL PROYECTO (ASCII SURVIVOR)
 
 ## 4. Estructura y Stack de ASCII SURVIVOR

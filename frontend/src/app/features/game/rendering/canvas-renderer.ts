@@ -769,36 +769,56 @@ function drawTouchJoysticks(
 ): void {
   if (!overlay || state.phase !== 'playing') return;
 
-  drawSingleVirtualStick(ctx, overlay.moveStick, DAWN_PALETTE.cream);
-  drawSingleVirtualStick(ctx, overlay.aimStick, DAWN_PALETTE.crimson);
+  drawSingleVirtualStick(ctx, overlay.moveStick, DAWN_PALETTE.cream, overlay.alwaysVisible, 'move');
+  drawSingleVirtualStick(ctx, overlay.aimStick, DAWN_PALETTE.crimson, overlay.alwaysVisible, 'aim');
 }
 
 function drawSingleVirtualStick(
   ctx: CanvasRenderingContext2D,
   stick: VirtualStickState,
-  accentColor: string
+  accentColor: string,
+  alwaysVisible: boolean,
+  kind: 'move' | 'aim'
 ): void {
-  if (!stick.active) return;
+  if (!stick.active && !alwaysVisible) return;
+
+  const isIdleFixed = !stick.active && alwaysVisible;
 
   ctx.save();
-  // Aro exterior translúcido (no invasivo)
-  ctx.globalAlpha = 0.28;
+  // Aro exterior translúcido (muy discreto en reposo para no estorbar la visibilidad)
+  ctx.globalAlpha = isIdleFixed ? 0.2 : 0.34;
   ctx.strokeStyle = accentColor;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(stick.originX, stick.originY, stick.maxRadius, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Relleno sutil del pulgar
-  ctx.globalAlpha = 0.14;
+  ctx.globalAlpha = isIdleFixed ? 0.08 : 0.16;
   ctx.fillStyle = DAWN_PALETTE.void;
   ctx.fill();
 
-  // Botón interno que sigue el pulgar
-  ctx.globalAlpha = 0.52;
+  // Botón interno
+  ctx.globalAlpha = isIdleFixed ? 0.26 : 0.56;
   ctx.fillStyle = accentColor;
   ctx.beginPath();
-  ctx.arc(stick.currentX, stick.currentY, 18, 0, Math.PI * 2);
+  ctx.arc(stick.currentX, stick.currentY, 17, 0, Math.PI * 2);
   ctx.fill();
+
+  // Símbolo mínimo de orientación en reposo (cruz mover / punto mira)
+  if (isIdleFixed) {
+    ctx.globalAlpha = 0.65;
+    ctx.strokeStyle = DAWN_PALETTE.void;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    if (kind === 'move') {
+      ctx.moveTo(stick.originX - 6, stick.originY);
+      ctx.lineTo(stick.originX + 6, stick.originY);
+      ctx.moveTo(stick.originX, stick.originY - 6);
+      ctx.lineTo(stick.originX, stick.originY + 6);
+    } else {
+      ctx.arc(stick.originX, stick.originY, 4.5, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+  }
   ctx.restore();
 }

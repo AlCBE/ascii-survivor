@@ -53,6 +53,7 @@ export interface VirtualStickState {
 export interface TouchOverlayState {
   moveStick: VirtualStickState;
   aimStick: VirtualStickState;
+  alwaysVisible: boolean;
 }
 
 export interface Rng {
