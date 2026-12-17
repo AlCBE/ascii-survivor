@@ -52,11 +52,28 @@ Multiplicar la vida de enemigos sin cambiar su comportamiento vuelve el juego ab
    - **Velocidad enemiga acotada:** nunca superar el `72%` de la velocidad base del jugador en enemigos comunes (solo flanqueadores puntuales o embestidas telegrafiadas pueden igualarla temporalmente).
 
 ### 2.2 Reglas de Justicia Absoluta (Innegociables)
-- **Telegrafiado mínimo:** todo ataque rápido, embestida de jefe, disparo en abanico o explosión enemiga debe avisar visualmente en `#F2506E` (carmesí) al menos **`0.55s – 0.85s`** antes de golpear.
-- **Hitbox justa (regla *bullet hell*):** el radio de colisión de daño del jugador debe ser ligeramente menor (`~80%`) que su silueta visual; rozar un borde nunca debe sentirse como un golpe injusto.
-- **Cero muertes en 1 frame:** tras perder `1 ♥`, el jugador recibe **`≥ 1.0s` de invulnerabilidad** y una onda expansiva que despeja contacto inmediato.
+- **Telegrafiado mínimo:** todo ataque rápido, embestida de jefe, disparo en abanico o explosión enemiga debe avisar visualmente en `#F2506E` (carmesí) al menos **`0.55s – 0.85s`** antes de golpear (fijando su trayectoria antes del aviso para que un paso lateral siempre lo esquive).
+- **Hitbox justa (regla *bullet hell*):** el radio de colisión de daño del jugador debe ser ligeramente menor (`~75–80%`, ej. `~9.5 px` sobre sprite de `13 px`) que su silueta visual; rozar un borde nunca debe sentirse como un golpe injusto.
+- **Cero muertes en 1 frame:** tras perder `1 ♥`, el jugador recibe **`≥ 1.0s` de invulnerabilidad**, una onda expansiva que empuja enemigos cercanos y **limpia proyectiles enemigos en un radio de `140 px`** alrededor del héroe.
 - **Sin daño propio (*self-damage*):** las armas explosivas del jugador nunca lo dañan a sí mismo.
 - **Curación escasa pero ganada:** no regalar corazones todo el tiempo (mata la tensión), pero permitir recuperación táctica acotada (mejora de vitalidad, pasivas con cooldown largo `≥ 25s` o Tomos al maxear).
+
+### 2.2.1 Garantía de Proyectiles Esquivables (Cero "Sopa de Balas" Imposible de Caminar)
+Para que **nunca** ocurra que una build bien armada reciba daño inevitable por saturación de pantalla:
+1. **Tope de tiradores simultáneos:** los enemigos a distancia nunca superan **`25%`** de la composición de una oleada ni **`12` tiradores vivos a la vez** (y máx. `2–3` Lanceros simultáneos).
+2. **Tope global de proyectiles enemigos (`MAX_ENEMY_BULLETS`):**
+   - Máximo **`16`** proyectiles simultáneos provenientes de enemigos comunes.
+   - Hasta **`26`** proyectiles totales únicamente durante patrones ordenados de un Jefe (donde los huecos son geométricos y predecibles).
+3. **Director de Fuego Escalonado:** como máximo **`1` enemigo común puede iniciar un disparo cada `0.22s`** (impide que 8 enemigos disparen el mismo frame creando una pared cerrada desde todos los ángulos).
+4. **Distancia y Velocidad Justas:**
+   - Ningún enemigo común dispara a quemarropa (**distancia mínima `≥ 115 px`**) ni desde la oscuridad total (**máxima `≤ lightRadius + 95 px`**).
+   - Velocidad de orbes comunes: **`135 – 165 px/s`** (claramente esquivable frente a la velocidad de caminar `205 px/s` e incluso caminando mientras disparás `~139 px/s`).
+   - Telegrafiado de disparo obligatorio: `0.45s` orbe simple, `0.60s` abanico de 3, `0.75s` láser del Lancero (con mira fija durante los últimos `0.55s`).
+5. **Pasillos de Escape Matemáticos:**
+   - Todo abanico/anillo de proyectiles debe dejar un **hueco transitable `≥ 48 px`** (`> 2.5×` la hitbox del jugador).
+   - Las zonas de maldición en el suelo (`0.90s` de aviso, radio `≤ 55 px`) nunca cierran los 360° alrededor del jugador (siempre dejan un sector libre `≥ 120°`).
+   - La explosión del Espectro Volátil (`0.80s` de aviso, radio `≤ 62 px`) siempre da tiempo de salir caminando incluso mientras disparás.
+6. **Duelo Limpio contra Jefes:** mientras hay un Jefe activo, la cadencia de disparo de los tiradores comunes se reduce un **`70%`** para que las balas aleatorias no arruinen los huecos limpios del patrón del Jefe.
 
 ### 2.3 Ritmo en 4 Actos ("Tensión y Alivio")
 | Acto | Ventana | Objetivo de Pacing | Qué introduce |
@@ -239,7 +256,7 @@ Al caer, suelta una **Reliquia del Eclipse (`#F3D7BF`)** que nunca rompe la curv
      6. **Fortaleza Espectral** (`Supervivencia T2a` + `Invocaciones T2a`) → **`★ Égida del Eclipse`**
      7. **Prisma Perforante** (`Invocaciones T2b` + `Balística T2b`) → **`★ Haz Dimensional`**
      8. **Lluvia de Astillas** (`Balística T2a` + `Multiplicación T2b`) → **`★ Tormenta de Esquirlas`**
-   - **Salto de poder (*Permiso de God Run*):** **`+75% a +120%` de daño/espectáculo sobre esa Sinergia específica** para que conectar Arma + Sinergia + Evolución Nvl 15 + ★ Ascensión se sienta genuinamente como **"romper la run"**; los *Hard Caps* en este nivel protegen únicamente los **60–120 FPS** y evitan inmortalidad AFK, sin apagar el clímax ofensivo del combo.
+   - **Salto de poder (*Permiso de God Run*):** **`+65% a +95%` de daño/espectáculo sobre esa Sinergia específica** para que conectar Arma + Sinergia + Evolución Nvl 15 + ★ Ascensión se sienta genuinamente como **"romper la run"** sin derretir al Jefe Final en 1 segundo; los *Hard Caps* en este nivel protegen únicamente los **60–120 FPS** y evitan inmortalidad AFK, sin apagar el clímax ofensivo del combo.
 
 ---
 
