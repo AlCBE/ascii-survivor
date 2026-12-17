@@ -193,11 +193,54 @@ En lugar de repetir el mismo enemigo gigante cada 90 segundos, cada Acto culmina
 
 ---
 
-## 7. Checklist Obligatoria al Agregar Contenido Nuevo
+## 7. Bichos Especiales Raros (Sub-Jefes de Reliquia) y Ascensiones de Sinergia
+
+Sistema diseñado para dar **esperanza real mientras limpiás oleadas**, generar momentos épicos muy poco frecuentes y premiar al jugador que construyó su build con intención:
+
+### 7.1 Aparición, Rareza y Presencia
+- **Frecuencia estricta (muy rara, nunca rutinaria):**
+  - **Bloqueado antes del min `02:30`** (primero se establece el ritmo base).
+  - **Máximo `1–2` apariciones por partida completa de 20 min** (promedio `~1.3`, con *pity* justo antes del min `14:00` si el jugador limpió activamente).
+  - **Vínculo con limpieza activa:** matar enemigos carga un umbral interno (*Eco Nocturno*); limpiar agresivamente aumenta la probabilidad de invocar uno en la siguiente ventana (`12%–18%` por chequeo cada 45s), recompensando jugar activo y no solo correr.
+- **Presencia inconfundible (Paleta de 5 colores):**
+  - Sonido distintivo + aviso `✦ PRESENCIA RARA DETECTADA` + flecha direccional discreta en el borde de pantalla (`#F3D7BF`) si está fuera de vista.
+  - Silueta única con corona/cristal en `#F3D7BF` y destellos `#F2506E`.
+
+### 7.2 Dificultad de Sub-Jefe (Complicado pero Justo)
+- **Vida:** `35%–45%` de un Jefe del mismo minuto (**TTK objetivo: `6s – 11s`** de fuego concentrado).
+- **2 Variantes Tácticas:**
+  1. **Portador Carmesí (Agresivo):** alterna micro-embestida telegrafiada (`0.65s`) + anillo de 6 orbes lentos con huecos amplios.
+  2. **Relicario Errante (Táctico):** se reposiciona cada `3.5s` con aviso visual e invoca 2 guardias Sombras; si pasa `35s` sin ser derrotado empieza a desvanecerse con aviso claro los últimos `8s` (riesgo/recompensa: decidir si romper la horda para cazarlo).
+- **Reglas de justicia:** telegrafiado `≥ 0.60s` en `#F2506E`, Escarcha acotada (`≤ 35%`), y al morir libera una pequeña onda limpia-proyectiles `#F3D7BF` + fanfarria especial.
+
+### 7.3 Recompensas Exclusivas (Alivio Táctico vs. Ascensión de Sinergia)
+Al caer, suelta una **Reliquia del Eclipse (`#F3D7BF`)** que nunca rompe la curva por sí sola, pero premia enormemente el riesgo:
+
+1. **Reliquias Únicas de Alivio (siempre disponibles, impacto acotado en oleada):**
+   No multiplican desmedidamente el DPS general; hacen las oleadas más llevaderas y tácticas (a elegir 1 de 2):
+   - *Eco del Farol:* `+28%` luz/imán + cada `25` gemas recogidas emite una onda de empuje defensiva.
+   - *Sello de Respiro:* recupera `1 ♥` al instante y reduce `20%` cooldowns defensivos (escudo/invulnerabilidad).
+   - *Pólvora Espectral:* bajas cercanas tienen `15%` de devolver 1 bala directa al cargador (con cooldown interno `≥ 0.35s`).
+   - *Marca del Cazador:* `+20%` daño exclusivo contra Élites, Sub-Jefes y Jefes (ayuda en picos sin trivializar la horda).
+2. **★ Ascensión de Sinergia (Drop Mítico EXCLUSIVO de Bichos Especiales):**
+   - **Requisito:** el jugador **ya debe tener al menos 1 Sinergia desbloqueada** (premia haber planeado bien la build).
+   - **Probabilidad:** `45%` en el 1er Bicho Especial (y garantizada en el 2do si todavía no ascendiste ninguna).
+   - **Tope estricto:** **máximo `1` Sinergia Ascendida por partida** (se siente legendaria e irrepetible sin arruinar el desafío del Jefe Final).
+   - **Salto de poder:** **`+75% a +110%` de daño/espectáculo sobre esa Sinergia específica**, respetando todos los *Hard Caps* (§3.4) y 60–120 FPS:
+     - `Tormenta de Recarga` → **`★ Tempestad del Alba`** (`6` rayos al recargar, `+85%` daño base y micro-aturdimiento `0.35s`).
+     - `Estallido Glacial / Fuego Helado` → **`★ Cataclismo Criomántico`** (`+90%` daño explosivo en congelados + 1 explosión secundaria en cadena).
+     - `Descarga Espectral / Maestría de Invocación` → **`★ Legión del Eclipse`** (`+85%` daño de invocaciones + disparo perforante cada 5to tiro).
+     - `Sobrecarga` → **`★ Detonación Solar`** (`+100%` daño en doble anillo y propaga quemadura en área).
+     - `Mini-Cargador` → **`★ Calibre Absoluto`** (última bala hace `+90%` daño extra en abanico perforante).
+     - `Generador` → **`★ Núcleo Perpetuo`** (al recuperar balas ganás `+55%` cadencia y `+40%` daño por `2.5s`).
+
+---
+
+## 8. Checklist Obligatoria al Agregar Contenido Nuevo
 
 Antes de aprobar un PR/commit que agregue un arma, mejora, sinergia o enemigo:
 - [ ] **Arma nueva:** `DPS_sostenido` dentro de su corredor (§3.1), pasiva activa desde el segundo 0, debilidad clara y 2 evoluciones equilibradas.
-- [ ] **Mejora / Sinergia nueva:** cumple presupuesto del Tier (§3.3), respeta todos los *Hard Caps* (§3.4), descripción clara sin ambigüedades y no penaliza armas lentas/escopeta (§3.2).
-- [ ] **Enemigo / Jefe nuevo:** respeta la fórmula de escalado y TTK (§2.1, §3.5), tiene rol/contrajugada única (§5), telegrafiado `≥ 0.55s` en `#F2506E`; si es Jefe, cumple 2 fases + barra HUD + muerte satisfactoria + Tomo elegible (§6).
+- [ ] **Mejora / Sinergia nueva:** cumple presupuesto del Tier (§3.3), respeta todos los *Hard Caps* (§3.4), descripción clara sin ambigüedades y no penaliza armas lentas/escopeta (§3.2); si es Sinergia, definir su variante **★ Ascendida** exclusiva de Bichos Especiales (§7.3).
+- [ ] **Enemigo / Sub-Jefe / Jefe nuevo:** respeta la fórmula de escalado y TTK (§2.1, §3.5), tiene rol/contrajugada única (§5), telegrafiado `≥ 0.55s` en `#F2506E`; si es Jefe, cumple 2 fases + barra HUD + muerte satisfactoria + Tomo elegible (§6); si es Bicho Especial, respeta tope `1–2`/run y `TTK 6–11s` (§7).
 - [ ] **Rendimiento y Estética:** usa estrictamente la paleta de 5 colores (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E`) y respeta los caps de renderizado (`DawnRenderCache` / 60–120 FPS).
 - [ ] **Tests de Invariantes de Balance:** agregar/actualizar tests unitarios deterministas en `engine/*.spec.ts` verificando límites duros, DPS y reglas de sinergia.

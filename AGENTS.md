@@ -157,3 +157,6 @@ Todo contenido nuevo de jugabilidad (armas, mejoras, sinergias, evoluciones, ene
 5. **Variedad Progresiva de Enemigos y Jefes Memorables:**
    - Los enemigos deben escalar en **variedad por Acto** (nuevos arquetipos con contrajugadas claras y formaciones espaciales, nunca repetir los mismos 4 toda la partida).
    - Los **Jefes** deben ser únicos por Acto (`04:00`, `09:00`, `14:00`, `18:30`), con barra de vida fija en HUD, **2 Fases (`<50% HP`)** de patrones telegrafiados, reducción temporal de enemigos comunes durante el duelo, y **muerte satisfactoria** (hit-stop breve, onda limpia-pantalla, lluvia de XP `#F3D7BF`, Tomo elegible y valle de respiro de `10s`).
+6. **Bichos Especiales Raros (Sub-Jefes de Reliquia) y Ascensiones de Sinergia:**
+   - Aparición muy rara (`1–2` máx. por partida de 20 min, nunca antes de `02:30`, incentivada por limpieza activa) con dificultad justa de Sub-Jefe (`35–45%` HP de Jefe, `TTK 6–11s`, aviso visual + flecha direccional en `#F3D7BF` y patrones telegrafiados).
+   - Sus drops normales son **Reliquias Únicas de alivio táctico** (hacen más llevadera la oleada sin romper el balance global); además, si el jugador ya desbloqueó una Sinergia, pueden otorgar el drop mítico exclusivo **★ Sinergia Ascendida** (máx. `1` por partida, salto notable `+75–110%` en esa sinergia respetando *Hard Caps* y 60–120 FPS).
