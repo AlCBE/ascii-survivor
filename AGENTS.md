@@ -144,6 +144,8 @@ Todo contenido nuevo de jugabilidad (armas, mejoras, sinergias, evoluciones, ene
 1. **Principio Rector (Divertido, Desafiante, Justo, No Tedioso y Satisfactorio):**
    - Arranque ágil desde el segundo 0 (pasiva del arma activa de inicio, primer Level-Up rápido) y curva de pacing en 4 actos con breves valles de respiro tras jefes/cercos.
    - **Escalar dificultad por comportamiento y decisiones, NO por "esponjas de HP":** usar patrones espaciales (cercos, flanqueo, tiradores, élites prioritarios) y obligar a equilibrar el Triángulo de Build (Limpieza de horda, Daño a Jefes y Control/Movilidad).
+   - **Piso exigente + Permiso para "Romper la Run" (*God Run*):** evitar exploits de 1 sola carta, pero permitir que un combo completo (Arma + Sinergia + Evolución Nvl 15 + ★ Ascensión) desate un pico ofensivo glorioso en late-game manteniendo 60–120 FPS.
+   - **Postura Firme con Brecha Segura:** quedarse quieto sosteniendo posición debe ser viable si tu build limpia/empuja a tiempo creando un margen respirable para esquivar ataques telegrafiados cuando haga falta.
 2. **Justicia Absoluta en Combate:**
    - Todo ataque rápido, disparo en abanico o embestida debe telegrafiarse en `#F2506E` al menos **`0.55s – 0.85s`** antes del impacto.
    - Hitbox de daño del jugador más pequeña que su sprite visual (`~80%`), invulnerabilidad post-golpe (`≥ 1.0s`) + onda defensiva, y **cero daño propio (*self-damage*)** en armas explosivas.

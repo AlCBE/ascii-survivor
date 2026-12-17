@@ -14,7 +14,8 @@ Toda decisión de balance se evalúa contra estos 5 criterios — si un cambio r
 2. **Desafiante (pensar build y posicionamiento):** el jugador no debe poder ganar eligiendo al azar ni quedándose quieto; cada elección debe tener peso real.
 3. **No tedioso:** prohibido convertir enemigos normales en "esponjas de HP" que tardan 5 segundos en morir o agregar mecánicas que tarden minutos sin hacer nada.
 4. **No injusto:** todo peligro fuerte se telegrafía antes de golpear; ningún RNG malo debe destruir una partida sin margen de respuesta del jugador.
-5. **Satisfactorio:** alternar picos de tensión (cercos, élites, jefes) con recompensas explosivas (sinergias, Tomos, evolución de arma y breves valles de respiro).
+5. **Satisfactorio (con "Permiso para Romper la Run"):** alternar picos de tensión (cercos, élites, jefes) con recompensas explosivas (sinergias, Tomos, evolución de arma y breves valles de respiro). **Piso exigente, techo alto:** ninguna carta aislada debe ganar sola al minuto 3, pero conectar un combo completo (**Arma + Rama + Sinergia + Evolución Nvl 15 + ★ Sinergia Ascendida**) SÍ debe permitir **romper la run (*God Run*)** en los últimos minutos manteniendo 60–120 FPS.
+6. **Estilo "Postura Firme con Brecha Segura" viable:** quedarse quieto por momentos defendiendo una posición debe ser posible y satisfactorio cuando tu build tiene buena limpieza, control o empuje (*knockback*). Los enemigos pueden acercarse hasta el borde generando tensión real, mientras tu build los disipa a tiempo creando una **pequeña brecha respirable** que te deja espacio limpio para moverte y esquivar cuando llega un ataque telegrafiado (proyectil, zona de maldición o embestida de jefe).
 
 ---
 
@@ -24,8 +25,8 @@ Toda decisión de balance se evalúa contra estos 5 criterios — si un cambio r
 Multiplicar la vida de enemigos sin cambiar su comportamiento vuelve el juego aburrido. La dificultad debe crecer combinando 4 palancas en orden de prioridad:
 
 1. **Patrones y Formaciones:** introducir enemigos que obliguen a tomar decisiones espaciales:
-   - *Enjambres rápidos* → exigen limpieza de área / retroceso.
-   - *Tiradores con ráfaga telegrafiada* → prohíben quedarse quieto.
+   - *Enjambres rápidos* → exigen limpieza de área / retroceso para sostener tu brecha segura.
+   - *Tiradores con ráfaga telegrafiada* → obligan a usar el espacio que limpiaste para esquivar lateralmente.
    - *Brutos / Tanques* → bloquean pasillos y protegen tiradores detrás.
    - *Anillos envolventes* → obligan a decidir por qué flanco abrir brecha en lugar de caminar en círculos infinitos.
    - *Élites con aura* (ej. aceleran monstruos cercanos) → obligan a priorizar un objetivo específico dentro de la horda.
@@ -238,7 +239,7 @@ Al caer, suelta una **Reliquia del Eclipse (`#F3D7BF`)** que nunca rompe la curv
      6. **Fortaleza Espectral** (`Supervivencia T2a` + `Invocaciones T2a`) → **`★ Égida del Eclipse`**
      7. **Prisma Perforante** (`Invocaciones T2b` + `Balística T2b`) → **`★ Haz Dimensional`**
      8. **Lluvia de Astillas** (`Balística T2a` + `Multiplicación T2b`) → **`★ Tormenta de Esquirlas`**
-   - **Salto de poder:** **`+75% a +110%` de daño/espectáculo sobre esa Sinergia específica**, respetando todos los *Hard Caps* (§3.4) y 60–120 FPS.
+   - **Salto de poder (*Permiso de God Run*):** **`+75% a +120%` de daño/espectáculo sobre esa Sinergia específica** para que conectar Arma + Sinergia + Evolución Nvl 15 + ★ Ascensión se sienta genuinamente como **"romper la run"**; los *Hard Caps* en este nivel protegen únicamente los **60–120 FPS** y evitan inmortalidad AFK, sin apagar el clímax ofensivo del combo.
 
 ---
 
