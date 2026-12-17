@@ -79,7 +79,10 @@ export class GamePresenter {
   readonly ammo = signal(6);
   readonly maxAmmo = signal(6);
   readonly isReloading = signal(false);
-  readonly weaponName = signal('Revólver');
+  readonly weaponName = signal('Revólver del Errante');
+  readonly rerollsLeft = signal(4);
+  readonly holyShieldReady = signal(false);
+  readonly empoweredMagShots = signal(0);
   readonly xp = signal(0);
   readonly xpToNext = signal(14);
   readonly level = signal(1);
@@ -271,6 +274,12 @@ export class GamePresenter {
     }
   }
 
+  rerollUpgrades(): void {
+    if (this.engine.rerollUpgrades()) {
+      this.syncSignalsIfChanged(true);
+    }
+  }
+
   chooseUpgrade(optionId: string): void {
     if (this.engine.chooseUpgrade(optionId)) {
       this.mousePressed = false;
@@ -359,6 +368,10 @@ export class GamePresenter {
     }
 
     if (this.phase() === 'level_up') {
+      if (k === 'r') {
+        this.rerollUpgrades();
+        return;
+      }
       const idx = Number(k) - 1;
       const option = this.pendingUpgrades()[idx];
       if (option) {
@@ -586,7 +599,11 @@ export class GamePresenter {
       p.level,
       p.kills,
       p.gold,
-      state.lastSynergyBanner ?? ''
+      p.rerollsLeft,
+      p.holyShieldReady ? 1 : 0,
+      p.empoweredMagShots > 0 ? 1 : 0,
+      state.lastSynergyBanner ?? '',
+      state.pendingUpgrades.map((u) => u.id).join(',')
     ].join('|');
 
     if (!force && signature === this.lastHudSignature) {
@@ -604,6 +621,9 @@ export class GamePresenter {
       this.maxAmmo.set(p.maxAmmo);
       this.isReloading.set(p.isReloading);
       this.weaponName.set(WEAPON_CATALOG[p.weaponId].name);
+      this.rerollsLeft.set(p.rerollsLeft);
+      this.holyShieldReady.set(p.holyShieldReady);
+      this.empoweredMagShots.set(p.empoweredMagShots);
       this.xp.set(p.xp);
       this.xpToNext.set(p.xpToNext);
       this.level.set(p.level);

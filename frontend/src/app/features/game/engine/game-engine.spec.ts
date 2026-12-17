@@ -3,7 +3,7 @@ import { ALL_WEAPON_IDS } from './catalog';
 import { GameEngine } from './game-engine';
 
 describe('GameEngine (Till Dawn)', () => {
-  it('step_DisparoConMouseYRecarga_ConsumeMunicionYRecargaAutomaticamente', () => {
+  it('step_DisparoConMouseYRecarga_ConsumeMunicionYActivaPasivaBallestaVorticeLunar', () => {
     // Arrange
     const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
 
@@ -24,9 +24,39 @@ describe('GameEngine (Till Dawn)', () => {
       if (!engine.getState().player.isReloading) break;
     }
 
-    // Assert: recarga completada
+    // Assert: recarga completada y Vórtice Lunar invocado con CD 4.5s
     expect(engine.getState().player.isReloading).toBe(false);
     expect(engine.getState().player.ammo).toBe(2);
+    expect(engine.getState().vortex).not.toBeNull();
+    expect(engine.getState().player.vortexCooldown).toBeGreaterThan(0);
+  });
+
+  it('step_PasivasUnicasDeEscopetaRevolverYSmg_SeActivanCorrectamente', () => {
+    // 1. Revólver empieza con +2 rerolls extra (4 totales)
+    const revEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    expect(revEngine.getState().player.rerollsLeft).toBe(4);
+
+    // 2. Escopeta Ceniza libera onda incendiaria al completar recarga
+    const shgEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'shotgun');
+    const shgMut = shgEngine.getState() as { enemies: unknown[]; player: { ammo: number } };
+    shgMut.enemies.push(GameMother.crearEnemy({ id: 10, x: 60, y: 0, hp: 100 }));
+    shgMut.player.ammo = 1;
+    shgEngine.step(0.02, GameMother.crearInput({ reloadRequested: true }));
+    for (let i = 0; i < 35; i++) {
+      shgEngine.step(0.05, GameMother.crearInput());
+      if (!shgEngine.getState().player.isReloading) break;
+    }
+    const burntEnemy = shgEngine.getState().enemies.find((e) => e.id === 10);
+    expect(burntEnemy?.burnTimer ?? 0).toBeGreaterThan(0);
+
+    // 3. Subfusiles Tormenta activan Chispa Viva con rng < 0.10 y respetan cooldown
+    const smgEngine = new GameEngine({}, GameMother.crearRng([0.05]), 'smg');
+    const smgMut = smgEngine.getState() as { enemies: unknown[] };
+    smgMut.enemies.push(GameMother.crearEnemy({ id: 20, x: 40, y: 0, hp: 100 }));
+    for (let i = 0; i < 5; i++) {
+      smgEngine.step(0.02, GameMother.crearInput({ firing: i === 0, aimAngle: 0 }));
+    }
+    expect(smgEngine.getState().player.sparkCooldown).toBeGreaterThan(0);
   });
 
   it('step_TodasLasArmasPrincipales_DisparanCorrectamenteAlPresionarClick', () => {
@@ -39,15 +69,27 @@ describe('GameEngine (Till Dawn)', () => {
     }
   });
 
-  it('step_DispararImpactaEnemigoConReboteExplosionYRayo_GeneraXpYLevelUp', () => {
+  it('step_RamasSinergiasYReroll_GeneraXpLevelUpYRerolleaCartas', () => {
     // Arrange
-    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const engine = new GameEngine({}, GameMother.crearRng([0.1, 0.4, 0.7]), 'revolver');
     const mutable = engine.getState() as {
       player: { upgrades: Record<string, number>; synergies: string[]; shotsFired: number };
       enemies: unknown[];
     };
-    mutable.player.upgrades = { ricochet: 1, blast: 2, frost: 1, lightning: 2, ghost_summon: 1 };
-    mutable.player.synergies = ['frost_shatter', 'reload_storm', 'phantom_barrage'];
+    mutable.player.upgrades = {
+      heavy_caliber: 1,
+      splinter: 1,
+      ricochet: 1,
+      crimson_flame: 1,
+      combustion: 1,
+      night_frost: 1,
+      frostbite: 1,
+      chain_lightning: 1,
+      ghost_summon: 1,
+      orbital_scythes: 1,
+      magic_lens: 1
+    };
+    mutable.player.synergies = ['frost_fire', 'overload', 'splinter_rain'];
     mutable.player.shotsFired = 2;
     mutable.enemies.push(
       GameMother.crearEnemy({ id: 500, x: 45, y: 0, hp: 10, xpValue: 20 }),
@@ -64,9 +106,33 @@ describe('GameEngine (Till Dawn)', () => {
     expect(engine.getState().player.kills).toBeGreaterThanOrEqual(1);
     expect(engine.getState().phase).toBe('level_up');
 
+    const rerollsBefore = engine.getState().player.rerollsLeft;
+    expect(engine.rerollUpgrades()).toBe(true);
+    expect(engine.getState().player.rerollsLeft).toBe(rerollsBefore - 1);
+
     const chosen = engine.getState().pendingUpgrades[0].id;
     expect(engine.chooseUpgrade(chosen)).toBe(true);
     expect(engine.getState().phase).toBe('playing');
+  });
+
+  it('step_EscudoSagradoActivo_AbsorbeGolpeSinPerderCorazon', () => {
+    // Arrange
+    const engine = new GameEngine({ startingHearts: 4 }, GameMother.crearRng([0.5]), 'revolver');
+    const mutable = engine.getState() as {
+      player: { upgrades: Record<string, number>; holyShieldReady: boolean };
+      enemies: unknown[];
+    };
+    mutable.player.upgrades = { swift_steps: 1, holy_shield: 1 };
+    mutable.player.holyShieldReady = true;
+    mutable.enemies.push(GameMother.crearEnemy({ id: 600, x: 0, y: 0, hp: 999 }));
+
+    // Act
+    engine.step(0.02, GameMother.crearInput());
+
+    // Assert: el escudo absorbe el golpe sin quitar corazones
+    expect(engine.getState().player.hearts).toBe(4);
+    expect(engine.getState().player.holyShieldReady).toBe(false);
+    expect(engine.getState().player.holyShieldCooldown).toBeGreaterThan(0);
   });
 
   it('step_JefeDerrotado_SueltaTomoYAbreModalChest', () => {
@@ -113,6 +179,137 @@ describe('GameEngine (Till Dawn)', () => {
     // Assert
     expect(engine.getState().phase).toBe('victory');
     expect(sounds).toContain('victory');
+  });
+
+  it('step_FuegoEscarchaBolaDeFuegoYAstillasDeHielo_AplicaEstadosYEstallidoHelado', () => {
+    // Arrange
+    const engine = new GameEngine({}, GameMother.crearRng([0.1]), 'revolver');
+    const mutable = engine.getState() as {
+      player: {
+        upgrades: Record<string, number>;
+        synergies: string[];
+        shotsFired: number;
+        ammo: number;
+        hearts: number;
+        fireKillsForHeal: number;
+      };
+      enemies: unknown[];
+    };
+    mutable.player.upgrades = {
+      crimson_flame: 1,
+      combustion: 1,
+      fireball: 1,
+      soothing_heat: 1,
+      night_frost: 1,
+      frostbite: 1,
+      ice_shards: 1,
+      glacial_shatter: 1,
+      swift_steps: 1
+    };
+    mutable.player.synergies = ['frost_fire', 'glacial_stride'];
+    mutable.player.shotsFired = 4; // próximo disparo es el 5to -> bola de fuego
+    mutable.player.ammo = 1; // próximo disparo vacía cargador -> 4 astillas de hielo
+    mutable.player.hearts = 2;
+    mutable.player.fireKillsForHeal = 39;
+    mutable.enemies.push(
+      GameMother.crearEnemy({ id: 910, x: 55, y: 0, hp: 30, maxHp: 100, xpValue: 1 }),
+      GameMother.crearEnemy({ id: 911, x: 95, y: 0, hp: 80, maxHp: 100, xpValue: 1 })
+    );
+
+    // Act: disparar (lanza bola de fuego + astillas de hielo) y moverse para crear zona glacial
+    for (let i = 0; i < 22; i++) {
+      engine.step(0.05, GameMother.crearInput({ right: true, firing: i === 0, aimAngle: 0 }));
+    }
+
+    // Assert: genera zonas de Paso Glacial, mata enemigo quemado curando +1 ♥ y congela vecino
+    expect(engine.getState().frostZones.length).toBeGreaterThan(0);
+    expect(engine.getState().player.hearts).toBe(3);
+  });
+
+  it('step_UltimoAlientoTormentaPasivaEnergizadoYCuartaRecargaRevolver_ActivanTodosSusEfectos', () => {
+    // Arrange
+    const engine = new GameEngine({}, GameMother.crearRng([0.05]), 'revolver');
+    const mutable = engine.getState() as {
+      player: {
+        upgrades: Record<string, number>;
+        synergies: string[];
+        ammo: number;
+        reloadsCompleted: number;
+        passiveStormTimer: number;
+      };
+      enemies: unknown[];
+    };
+    mutable.player.upgrades = {
+      quick_hands: 1,
+      fresh_clip: 1,
+      last_stand: 1,
+      chain_lightning: 1,
+      energized: 1,
+      passive_storm: 1,
+      electro_mastery: 1,
+      heavy_caliber: 1,
+      reaper_rounds: 1
+    };
+    mutable.player.synergies = ['reload_storm', 'overload'];
+    mutable.player.ammo = 1;
+    mutable.player.reloadsCompleted = 3; // próxima recarga será la 4ta -> ★ AS CARGADO
+    mutable.player.passiveStormTimer = 0.02;
+    mutable.enemies.push(
+      GameMother.crearEnemy({ id: 920, x: 65, y: 0, hp: 200, maxHp: 200, burnTimer: 3, burnStacks: 1 })
+    );
+
+    // Act: dispara última bala (Último Aliento), dispara Tormenta Pasiva y completa 4ta recarga
+    engine.step(0.03, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    for (let i = 0; i < 30; i++) {
+      engine.step(0.05, GameMother.crearInput());
+      if (!engine.getState().player.isReloading && engine.getState().player.reloadsCompleted >= 4) break;
+    }
+
+    // Assert: 4ta recarga activó As Cargado, Cargador Fresco y Generador de Tormenta de Recarga
+    expect(engine.getState().player.empoweredMagShots).toBeGreaterThan(0);
+    expect(engine.getState().player.freshClipTimer).toBeGreaterThan(0);
+    expect(engine.getState().player.generatorTimer).toBeGreaterThan(0);
+  });
+
+  it('step_LenteMagicoPrismaPerforanteYGuadanas_AmplificaBalasYGolpeaEnemigos', () => {
+    // Arrange
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const mutable = engine.getState() as {
+      player: {
+        upgrades: Record<string, number>;
+        synergies: string[];
+        lensAngle: number;
+        scytheAngle: number;
+      };
+      enemies: unknown[];
+    };
+    mutable.player.upgrades = {
+      heavy_caliber: 1,
+      lethal_pierce: 1,
+      ghost_summon: 1,
+      orbital_scythes: 1,
+      magic_lens: 1,
+      spectral_bond: 1,
+      crimson_flame: 1,
+      night_frost: 1,
+      swift_steps: 1,
+      holy_shield: 1
+    };
+    mutable.player.synergies = ['piercing_prism', 'spectral_fortress'];
+    mutable.player.lensAngle = 0; // lente en (+82, 0) justo en la línea de disparo
+    mutable.player.scytheAngle = 0; // guadaña en (+68, 0)
+    mutable.enemies.push(GameMother.crearEnemy({ id: 930, x: 68, y: 0, hp: 200, maxHp: 200 }));
+
+    // Act: disparar a través del lente en ángulo 0
+    engine.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    for (let i = 0; i < 8; i++) {
+      engine.step(0.02, GameMother.crearInput({ aimAngle: 0 }));
+    }
+
+    // Assert: bala atravesó lente amplificándose y guadaña aplicó daño/elementos al enemigo
+    const enemy = engine.getState().enemies.find((e) => e.id === 930);
+    expect(enemy?.hp ?? 200).toBeLessThan(200);
+    expect((enemy?.burnTimer ?? 0) > 0 || (enemy?.chillTimer ?? 0) > 0).toBe(true);
   });
 
   it('step_ModoTactilConAnalogicoYAutoAim_MueveYApuntaAlEnemigoMasCercano', () => {

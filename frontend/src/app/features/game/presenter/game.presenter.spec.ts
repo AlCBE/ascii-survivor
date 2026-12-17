@@ -59,7 +59,7 @@ describe('GamePresenter', () => {
     expect(autoOn).toBe(true);
     expect(pausedPhase).toBe('paused');
     expect(presenter.phase()).toBe('playing');
-    expect(presenter.weaponName()).toBe('Escopeta');
+    expect(presenter.weaponName()).toBe('Escopeta Ceniza');
   });
 
   it('toggleMuteYRestart_ActualizaAudioYReiniciaEstado', () => {
@@ -73,7 +73,7 @@ describe('GamePresenter', () => {
 
     // Assert
     expect(soundService.muted()).toBe(true);
-    expect(presenter.weaponName()).toBe('Ballesta');
+    expect(presenter.weaponName()).toBe('Ballesta del Vacío');
     expect(presenter.maxAmmo()).toBe(2);
   });
 
@@ -87,19 +87,23 @@ describe('GamePresenter', () => {
     state.phase = 'level_up';
     state.pendingUpgrades = [
       {
-        id: 'upgrade:lightning',
+        id: 'upgrade:chain_lightning',
         kind: 'upgrade',
-        upgradeId: 'lightning',
+        upgradeId: 'chain_lightning',
         title: 'Rayo en Cadena',
         tag: 'RAYO',
-        levelLabel: 'NUEVA',
+        levelLabel: 'T1 · RAYO',
         description: '',
         accent: 'cream'
       }
     ];
     presenter.stepOnceForTesting(0);
 
-    // Act
+    // Act: probar reroll con tecla R y luego elegir opción 1
+    const rerollsBefore = presenter.rerollsLeft();
+    presenter.handleKeyDown('r');
+    expect(presenter.rerollsLeft()).toBe(rerollsBefore - 1);
+
     presenter.handleKeyDown('1');
     const activeCount = presenter.activeUpgrades().length;
 
@@ -127,12 +131,12 @@ describe('GamePresenter', () => {
     state.phase = 'level_up';
     state.pendingUpgrades = [
       {
-        id: 'upgrade:swiftness',
+        id: 'upgrade:swift_steps',
         kind: 'upgrade',
-        upgradeId: 'swiftness',
+        upgradeId: 'swift_steps',
         title: 'Pasos de Sombra',
         tag: 'VEL+',
-        levelLabel: 'NUEVA',
+        levelLabel: 'T1 · SUPERVIVENCIA',
         description: '',
         accent: 'sage'
       }
@@ -140,7 +144,7 @@ describe('GamePresenter', () => {
     presenter.stepOnceForTesting(0);
 
     // Act
-    presenter.chooseUpgrade('upgrade:swiftness');
+    presenter.chooseUpgrade('upgrade:swift_steps');
     presenter.stepOnceForTesting(0.05);
 
     // Assert: el héroe sigue avanzando hacia la derecha sin trabarse

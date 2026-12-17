@@ -8,19 +8,71 @@ export const DAWN_PALETTE = {
 
 export type PrimaryWeaponId = 'revolver' | 'shotgun' | 'crossbow' | 'smg';
 
-export type UpgradeId =
-  | 'double_shot'
-  | 'ricochet'
-  | 'lightning'
-  | 'blast'
-  | 'frost'
-  | 'quick_reload'
-  | 'pierce'
-  | 'ghost_summon'
-  | 'vitality'
-  | 'swiftness';
+export type WeaponRoleProfile = 'balanced' | 'close_burst' | 'piercing_slow' | 'rapid_proc';
 
-export type SynergyId = 'reload_storm' | 'frost_shatter' | 'phantom_barrage';
+export type UpgradeBranchId =
+  | 'ballistics'
+  | 'multishot'
+  | 'reload'
+  | 'lightning'
+  | 'fire'
+  | 'frost'
+  | 'summons'
+  | 'survival';
+
+export type UpgradeTier = 1 | 2 | 3;
+
+export type UpgradeId =
+  // 1. Balística
+  | 'heavy_caliber'
+  | 'splinter'
+  | 'lethal_pierce'
+  | 'reaper_rounds'
+  // 2. Multiplicación
+  | 'double_shot'
+  | 'fan_fire'
+  | 'ricochet'
+  | 'full_barrage'
+  // 3. Recarga
+  | 'quick_hands'
+  | 'fresh_clip'
+  | 'extended_mag'
+  | 'last_stand'
+  // 4. Rayo
+  | 'chain_lightning'
+  | 'energized'
+  | 'passive_storm'
+  | 'electro_mastery'
+  // 5. Fuego
+  | 'crimson_flame'
+  | 'combustion'
+  | 'fireball'
+  | 'soothing_heat'
+  // 6. Escarcha
+  | 'night_frost'
+  | 'frostbite'
+  | 'ice_shards'
+  | 'glacial_shatter'
+  // 7. Invocaciones
+  | 'ghost_summon'
+  | 'orbital_scythes'
+  | 'magic_lens'
+  | 'spectral_bond'
+  // 8. Supervivencia
+  | 'swift_steps'
+  | 'holy_shield'
+  | 'dark_heart'
+  | 'run_and_gun';
+
+export type SynergyId =
+  | 'mini_clip'
+  | 'reload_storm'
+  | 'overload'
+  | 'frost_fire'
+  | 'glacial_stride'
+  | 'spectral_fortress'
+  | 'piercing_prism'
+  | 'splinter_rain';
 
 export type EnemyKind = 'shadow' | 'eyebat' | 'cultist' | 'brute' | 'boss';
 
@@ -64,7 +116,11 @@ export interface PrimaryWeaponDefinition {
   id: PrimaryWeaponId;
   name: string;
   tag: string;
+  role: WeaponRoleProfile;
   description: string;
+  passiveName: string;
+  passiveDescription: string;
+  startingRerollsBonus: number;
   damage: number;
   fireRate: number;
   magazineSize: number;
@@ -80,6 +136,10 @@ export interface PrimaryWeaponDefinition {
 
 export interface UpgradeDefinition {
   id: UpgradeId;
+  branch: UpgradeBranchId;
+  branchLabel: string;
+  tier: UpgradeTier;
+  requiresAny?: readonly UpgradeId[];
   name: string;
   tag: string;
   description: string;
@@ -99,6 +159,7 @@ export interface EffectiveCombatStats {
   moveSpeed: number;
   firingMoveFactor: number;
   damage: number;
+  totalShotDamage: number;
   fireInterval: number;
   magazineSize: number;
   reloadTime: number;
@@ -111,10 +172,15 @@ export interface EffectiveCombatStats {
   knockback: number;
   magnetRadius: number;
   lightRadius: number;
-  lightningLevel: number;
-  blastLevel: number;
-  frostLevel: number;
-  ghostLevel: number;
+  shieldMaxCooldown: number;
+  summonDamageMultiplier: number;
+  summonFireRateMultiplier: number;
+  hasLightning: boolean;
+  hasFire: boolean;
+  hasFrost: boolean;
+  hasGhost: boolean;
+  hasScythes: boolean;
+  hasMagicLens: boolean;
 }
 
 export interface PlayerState {
@@ -137,6 +203,22 @@ export interface PlayerState {
   reloadDuration: number;
   fireCooldown: number;
   shotsFired: number;
+  reloadsCompleted: number;
+  empoweredMagShots: number;
+  rerollsLeft: number;
+  freshClipTimer: number;
+  generatorTimer: number;
+  holyShieldReady: boolean;
+  holyShieldCooldown: number;
+  fireKillsForHeal: number;
+  fireHealCooldown: number;
+  vortexCooldown: number;
+  sparkCooldown: number;
+  energizedCooldown: number;
+  fireballCooldown: number;
+  lastStandCooldown: number;
+  passiveStormTimer: number;
+  glacialStepTimer: number;
   xp: number;
   xpToNext: number;
   level: number;
@@ -146,6 +228,8 @@ export interface PlayerState {
   synergies: SynergyId[];
   ghostAngle: number;
   ghostCooldown: number;
+  scytheAngle: number;
+  lensAngle: number;
 }
 
 export interface EnemyState {
@@ -162,8 +246,16 @@ export interface EnemyState {
   xpValue: number;
   hitFlashTimer: number;
   chillTimer: number;
+  burnTimer: number;
+  burnStacks: number;
+  burnTickTimer: number;
+  frostbiteCooldown: number;
+  scytheHitCooldown: number;
   animPhase: number;
   shootTimer: number;
+  shootTelegraphTimer: number;
+  telegraphAimX: number;
+  telegraphAimY: number;
   dashTimer: number;
   telegraphTimer: number;
   dashDirX: number;
@@ -186,6 +278,10 @@ export interface BulletState {
   bouncesLeft: number;
   knockback: number;
   fromGhost: boolean;
+  amplifiedByLens: boolean;
+  isFireball: boolean;
+  isFrostShard: boolean;
+  isSplinter: boolean;
   hitEnemyIds: number[];
 }
 
@@ -197,6 +293,23 @@ export interface EnemyBulletState {
   vy: number;
   radius: number;
   life: number;
+  fromBoss: boolean;
+}
+
+export interface GravityVortexState {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface FrostZoneState {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
 }
 
 export interface LightningArcState {
@@ -259,6 +372,8 @@ export interface UpgradeOption {
   upgradeId?: UpgradeId;
   title: string;
   tag: string;
+  branchLabel?: string;
+  tierLabel?: string;
   levelLabel: string;
   description: string;
   accent: 'cream' | 'sage' | 'crimson';
@@ -289,6 +404,7 @@ export interface GameConfig {
   stageDurationSeconds: number;
   bossIntervalSeconds: number;
   startingHearts: number;
+  baseRerolls: number;
 }
 
 export interface GameState {
@@ -302,6 +418,8 @@ export interface GameState {
   enemies: EnemyState[];
   bullets: BulletState[];
   enemyBullets: EnemyBulletState[];
+  vortex: GravityVortexState | null;
+  frostZones: FrostZoneState[];
   lightningArcs: LightningArcState[];
   shockwaves: ShockwaveState[];
   gems: XpGemState[];
@@ -313,6 +431,7 @@ export interface GameState {
   lastSynergyBanner: string | null;
   synergyBannerTimer: number;
   spawnTimer: number;
+  enemyFireDirectorCooldown: number;
   nextBossAtSeconds: number;
   nextEntityId: number;
 }
@@ -320,5 +439,6 @@ export interface GameState {
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   stageDurationSeconds: 20 * 60,
   bossIntervalSeconds: 90,
-  startingHearts: 4
+  startingHearts: 4,
+  baseRerolls: 2
 };

@@ -17,6 +17,12 @@
         @for (filled of presenter.heartIcons(); track $index) {
           <span class="heart" [class.heart--empty]="!filled">{{ filled ? '♥' : '♡' }}</span>
         }
+        @if (presenter.holyShieldReady()) {
+          <span class="shield-badge" title="Escudo Sagrado activo">◈ ESCUDO</span>
+        }
+        @if (presenter.empoweredMagShots() > 0) {
+          <span class="empowered-badge" title="Cargador potenciado (+35% daño)">★ +35%</span>
+        }
       </div>
 
       <div class="ammo-box">
@@ -37,7 +43,7 @@
         <div class="upgrade-chips">
           @for (chip of presenter.activeUpgrades(); track chip.name) {
             <span class="up-chip" [class]="'up-chip up-chip--' + chip.accent" [title]="chip.name">
-              {{ chip.tag }} {{ chip.level }}
+              {{ chip.tag }}
             </span>
           }
         </div>
@@ -124,7 +130,17 @@
   @if (presenter.phase() === 'level_up') {
     <div class="overlay" role="dialog" aria-label="Subiste de nivel">
       <div class="modal dawn-panel">
-        <span class="dawn-badge dawn-badge--cream">NVL {{ presenter.level() }}</span>
+        <div class="level-modal-head">
+          <span class="dawn-badge dawn-badge--cream">NVL {{ presenter.level() }}</span>
+          <button
+            type="button"
+            class="dawn-btn hud-btn reroll-btn"
+            [disabled]="presenter.rerollsLeft() <= 0"
+            (click)="presenter.rerollUpgrades()"
+          >
+            ↻ REROLL ({{ presenter.rerollsLeft() }})
+          </button>
+        </div>
         <h2>ELEGÍ UNA MEJORA</h2>
 
         <div class="upgrade-list">

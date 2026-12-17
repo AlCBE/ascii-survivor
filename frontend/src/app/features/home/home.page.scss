@@ -93,7 +93,31 @@
   font-size: 0.74rem;
   opacity: 0.85;
   line-height: 1.4;
+}
+
+.weapon-passive {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.4rem 0.5rem;
+  background-color: var(--dawn-slate);
+  border-left: 3px solid var(--dawn-crimson);
+  border-radius: 3px;
   flex: 1;
+}
+
+.weapon-passive-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--dawn-cream);
+  letter-spacing: 0.05em;
+}
+
+.weapon-passive-desc {
+  font-size: 0.66rem;
+  color: var(--dawn-cream);
+  opacity: 0.85;
+  line-height: 1.35;
 }
 
 .weapon-meta {
@@ -149,9 +173,9 @@
 }
 
 .synergy-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.55rem;
 }
 
 .synergy-item {

@@ -1,0 +1,122 @@
+import { PrimaryWeaponDefinition, WeaponRoleProfile } from '../models/game.models';
+
+/**
+ * Límites duros (Hard Caps) y fórmulas matemáticas auditadas según docs/GAME_BALANCE_GUIDE.md.
+ * Ninguna combinación de mejoras o enemigos puede violar estos límites.
+ */
+export const BALANCE_LIMITS = {
+  // Movimiento y combate del jugador
+  BASE_MOVE_SPEED: 205,
+  MAX_PLAYER_MOVE_SPEED: 390,
+  FIRING_MOVE_FACTOR: 0.68,
+  MIN_RELOAD_TIME_SECONDS: 0.28,
+  PLAYER_VISUAL_RADIUS: 13,
+  PLAYER_HURT_HITBOX_RADIUS: 9.5,
+  PLAYER_INVULNERABLE_SECONDS: 1.15,
+  PLAYER_HIT_BULLET_CLEAR_RADIUS: 140,
+
+  // Escarcha y % HP en Jefes
+  BASE_COMMON_CHILL_SLOW: 0.45,
+  MAX_COMMON_CHILL_SLOW: 0.6,
+  MAX_BOSS_CHILL_SLOW: 0.3,
+  BOSS_CHILL_MAX_DURATION: 0.8,
+  COMMON_FROSTBITE_HP_PCT: 0.12,
+  BOSS_FROSTBITE_HP_PCT: 0.02,
+  COMMON_FROSTBITE_COOLDOWN: 2.2,
+  BOSS_FROSTBITE_COOLDOWN: 2.0,
+
+  // Cooldowns internos de pasivas y procs
+  BASE_SHIELD_COOLDOWN: 50,
+  MIN_SHIELD_COOLDOWN: 22,
+  VORTEX_COOLDOWN: 4.5,
+  VORTEX_DURATION: 2.0,
+  VORTEX_RADIUS: 115,
+  SMG_SPARK_COOLDOWN: 0.22,
+  ENERGIZED_COOLDOWN: 0.45,
+  FIREBALL_COOLDOWN: 0.55,
+  LAST_STAND_COOLDOWN: 0.8,
+  FIRE_HEAL_COOLDOWN: 25,
+  SCYTHE_HIT_COOLDOWN: 0.45,
+  PASSIVE_STORM_INTERVAL: 1.4,
+
+  // Reglas anti-"Sopa de Balas" (proyectiles enemigos esquivables)
+  MAX_COMMON_RANGED_ENEMIES: 12,
+  MAX_COMMON_ENEMY_BULLETS: 16,
+  MAX_BOSS_ENEMY_BULLETS: 26,
+  ENEMY_FIRE_DIRECTOR_INTERVAL: 0.22,
+  ENEMY_MIN_SHOOT_DISTANCE: 115,
+  ENEMY_SHOOT_LIGHT_MARGIN: 95,
+  EYEBAT_ORB_SPEED: 155,
+  CULTIST_ORB_SPEED: 142,
+  EYEBAT_TELEGRAPH_SECONDS: 0.45,
+  CULTIST_TELEGRAPH_SECONDS: 0.6,
+  CULTIST_FAN_HALF_SPREAD_RAD: 0.28,
+  BOSS_ACTIVE_COMMON_SHOOT_RATE_FACTOR: 0.3,
+
+  // Topes de entidades para 60-120 FPS
+  MAX_ENEMIES: 110,
+  MAX_GEMS: 95,
+  MAX_PARTICLES: 90,
+  MAX_FLOATING_TEXTS: 14,
+  MAX_FROST_ZONES: 6
+} as const;
+
+export const WEAPON_DPS_CORRIDORS: Record<WeaponRoleProfile, { min: number; max: number }> = {
+  balanced: { min: 55, max: 68 },
+  close_burst: { min: 70, max: 85 },
+  piercing_slow: { min: 45, max: 58 },
+  rapid_proc: { min: 62, max: 74 }
+};
+
+/**
+ * Calcula el DPS sostenido de un arma incluyendo su tiempo de recarga.
+ */
+export function calculateSustainedWeaponDps(weapon: PrimaryWeaponDefinition): number {
+  const dmgPerMag = weapon.damage * weapon.projectilesPerShot * weapon.magazineSize;
+  const firingWindow = Math.max(0, weapon.magazineSize - 1) / Math.max(0.01, weapon.fireRate);
+  const cycleSeconds = firingWindow + weapon.reloadTime;
+  return dmgPerMag / Math.max(0.01, cycleSeconds);
+}
+
+/**
+ * Regla antipenalización elemental (GAME_BALANCE_GUIDE §3.2):
+ * combina daño base propio de la rama + porcentaje acotado del daño total por disparo.
+ */
+export function calculateElementalDamage(
+  baseDamage: number,
+  totalShotDamage: number,
+  scaleFactor: number,
+  maxBonus: number
+): number {
+  const scaledBonus = Math.min(maxBonus, Math.max(0, totalShotDamage * scaleFactor));
+  return Math.round(baseDamage + scaledBonus);
+}
+
+/**
+ * Curva polinómica suave de HP por minuto: baseHp * (1 + 0.22*m + 0.018*m²).
+ * Evita tanto el escalado lineal demasiado fácil como el muro exponencial injusto.
+ */
+export function calculateEnemyHpScale(elapsedSeconds: number): number {
+  const minutes = Math.max(0, elapsedSeconds) / 60;
+  return 1 + 0.22 * minutes + 0.018 * minutes * minutes;
+}
+
+/**
+ * Retorna el factor multiplicador de velocidad (0..1) aplicando los topes duros de Escarcha.
+ */
+export function resolveChillSpeedFactor(
+  chillTimer: number,
+  isBoss: boolean,
+  hasGlacialShatter: boolean
+): number {
+  if (chillTimer <= 0) {
+    return 1;
+  }
+  const desiredSlow = hasGlacialShatter
+    ? BALANCE_LIMITS.MAX_COMMON_CHILL_SLOW
+    : BALANCE_LIMITS.BASE_COMMON_CHILL_SLOW;
+  const cappedSlow = isBoss
+    ? Math.min(BALANCE_LIMITS.MAX_BOSS_CHILL_SLOW, desiredSlow)
+    : Math.min(BALANCE_LIMITS.MAX_COMMON_CHILL_SLOW, desiredSlow);
+  return 1 - cappedSlow;
+}

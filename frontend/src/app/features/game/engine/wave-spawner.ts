@@ -1,4 +1,5 @@
 import { EnemyKind, EnemyState, Rng } from '../models/game.models';
+import { BALANCE_LIMITS, calculateEnemyHpScale } from './combat-balance';
 
 interface EnemyBlueprint {
   kind: EnemyKind;
@@ -7,35 +8,96 @@ interface EnemyBlueprint {
   radius: number;
   xpValue: number;
   shootInterval: number;
+  isRanged: boolean;
 }
 
 const BLUEPRINTS: Record<EnemyKind, EnemyBlueprint> = {
-  shadow: { kind: 'shadow', baseHp: 22, speed: 94, radius: 14, xpValue: 5, shootInterval: 0 },
-  eyebat: { kind: 'eyebat', baseHp: 28, speed: 78, radius: 14, xpValue: 8, shootInterval: 3.6 },
-  cultist: { kind: 'cultist', baseHp: 56, speed: 62, radius: 17, xpValue: 13, shootInterval: 2.9 },
-  brute: { kind: 'brute', baseHp: 135, speed: 52, radius: 22, xpValue: 26, shootInterval: 0 },
-  boss: { kind: 'boss', baseHp: 480, speed: 74, radius: 30, xpValue: 65, shootInterval: 0 }
+  shadow: {
+    kind: 'shadow',
+    baseHp: 22,
+    speed: 94,
+    radius: 14,
+    xpValue: 5,
+    shootInterval: 0,
+    isRanged: false
+  },
+  eyebat: {
+    kind: 'eyebat',
+    baseHp: 28,
+    speed: 78,
+    radius: 14,
+    xpValue: 8,
+    shootInterval: 3.8,
+    isRanged: true
+  },
+  cultist: {
+    kind: 'cultist',
+    baseHp: 56,
+    speed: 62,
+    radius: 17,
+    xpValue: 13,
+    shootInterval: 3.3,
+    isRanged: true
+  },
+  brute: {
+    kind: 'brute',
+    baseHp: 135,
+    speed: 52,
+    radius: 22,
+    xpValue: 26,
+    shootInterval: 0,
+    isRanged: false
+  },
+  boss: {
+    kind: 'boss',
+    baseHp: 480,
+    speed: 74,
+    radius: 30,
+    xpValue: 65,
+    shootInterval: 0,
+    isRanged: false
+  }
 };
+
+export function isRangedEnemyKind(kind: EnemyKind): boolean {
+  return BLUEPRINTS[kind].isRanged;
+}
 
 export function getSpawnIntervalSeconds(elapsedSeconds: number): number {
   const minutes = elapsedSeconds / 60;
-  return Math.max(0.26, 1.1 - minutes * 0.085);
+  return Math.max(0.26, 1.05 - minutes * 0.08);
 }
 
-export function chooseWaveEnemyKind(elapsedSeconds: number, rng: Rng): EnemyKind {
+/**
+ * Mantiene la proporción de tiradores acotada (<= 25% de la oleada y <= 12 vivos)
+ * para evitar saturación de proyectiles ("sopa de balas" — GAME_BALANCE_GUIDE §2.2.1).
+ */
+export function chooseWaveEnemyKind(
+  elapsedSeconds: number,
+  rng: Rng,
+  activeRangedCount = 0
+): EnemyKind {
   const roll = rng.next();
+  const canSpawnRanged = activeRangedCount < BALANCE_LIMITS.MAX_COMMON_RANGED_ENEMIES;
+
   if (elapsedSeconds < 40) {
-    return roll < 0.78 ? 'shadow' : 'eyebat';
+    if (canSpawnRanged && roll >= 0.82) {
+      return 'eyebat';
+    }
+    return 'shadow';
   }
+
   if (elapsedSeconds < 110) {
-    if (roll < 0.48) return 'shadow';
-    if (roll < 0.78) return 'eyebat';
-    return 'cultist';
+    if (canSpawnRanged && roll >= 0.78) {
+      return roll >= 0.9 ? 'cultist' : 'eyebat';
+    }
+    return 'shadow';
   }
-  if (roll < 0.35) return 'shadow';
-  if (roll < 0.58) return 'eyebat';
-  if (roll < 0.82) return 'cultist';
-  return 'brute';
+
+  if (canSpawnRanged && roll >= 0.76) {
+    return roll >= 0.88 ? 'cultist' : 'eyebat';
+  }
+  return roll >= 0.56 ? 'brute' : 'shadow';
 }
 
 export function createEnemyForWave(
@@ -45,16 +107,23 @@ export function createEnemyForWave(
   playerY: number,
   playerLevel: number,
   rng: Rng,
-  isBoss = false
+  isBoss = false,
+  activeRangedCount = 0
 ): EnemyState {
-  const kind: EnemyKind = isBoss ? 'boss' : chooseWaveEnemyKind(elapsedSeconds, rng);
+  const kind: EnemyKind = isBoss
+    ? 'boss'
+    : chooseWaveEnemyKind(elapsedSeconds, rng, activeRangedCount);
   const bp = BLUEPRINTS[kind];
 
   const angle = rng.next() * Math.PI * 2;
   const dist = 460 + rng.next() * 140;
-  const timeScale = 1 + (elapsedSeconds / 60) * 0.24;
-  const bossLevelScale = isBoss ? 1 + playerLevel * 0.14 : 1;
+  const timeScale = calculateEnemyHpScale(elapsedSeconds);
+  const bossLevelScale = isBoss ? 1 + playerLevel * 0.12 : 1;
   const maxHp = Math.round(bp.baseHp * timeScale * bossLevelScale);
+
+  // Velocidad enemiga acotada para garantizar esquiva y kiting justo
+  const maxCommonSpeed = BALANCE_LIMITS.BASE_MOVE_SPEED * 0.72;
+  const scaledSpeed = bp.speed * (1 + Math.min(0.32, elapsedSeconds / 1200));
 
   return {
     id,
@@ -65,13 +134,21 @@ export function createEnemyForWave(
     vy: 0,
     hp: maxHp,
     maxHp,
-    speed: bp.speed * (1 + Math.min(0.35, elapsedSeconds / 1200)),
+    speed: isBoss ? scaledSpeed : Math.min(maxCommonSpeed, scaledSpeed),
     radius: bp.radius,
     xpValue: bp.xpValue,
     hitFlashTimer: 0,
     chillTimer: 0,
+    burnTimer: 0,
+    burnStacks: 0,
+    burnTickTimer: 0,
+    frostbiteCooldown: 0,
+    scytheHitCooldown: 0,
     animPhase: rng.next() * Math.PI * 2,
-    shootTimer: bp.shootInterval > 0 ? bp.shootInterval * (0.5 + rng.next() * 0.5) : 0,
+    shootTimer: bp.shootInterval > 0 ? bp.shootInterval * (0.6 + rng.next() * 0.5) : 0,
+    shootTelegraphTimer: 0,
+    telegraphAimX: 0,
+    telegraphAimY: 0,
     dashTimer: isBoss ? 3.2 : 0,
     telegraphTimer: 0,
     dashDirX: 0,

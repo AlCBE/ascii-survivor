@@ -79,6 +79,7 @@
 
 .hearts-row {
   display: flex;
+  align-items: center;
   gap: 0.3rem;
 }
 
@@ -91,6 +92,38 @@
   &--empty {
     color: var(--dawn-slate);
   }
+}
+
+.shield-badge,
+.empowered-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.12rem 0.4rem;
+  border-radius: 3px;
+  letter-spacing: 0.06em;
+  margin-left: 0.25rem;
+}
+
+.shield-badge {
+  background-color: var(--dawn-cream);
+  color: var(--dawn-void);
+}
+
+.empowered-badge {
+  background-color: var(--dawn-crimson);
+  color: var(--dawn-void);
+}
+
+.level-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.reroll-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .ammo-box {

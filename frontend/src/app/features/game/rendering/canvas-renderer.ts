@@ -301,11 +301,13 @@ export function renderDawnFrame(
   const camY = state.cameraY - height / 2 + shakeY;
 
   drawGroundFast(ctx, width, height, camX, camY);
+  drawFrostZones(ctx, state, camX, camY);
+  drawVortex(ctx, state, camX, camY);
   drawShockwaves(ctx, state, camX, camY);
   drawGems(ctx, state, camX, camY, width, height);
   drawChests(ctx, state, camX, camY);
   drawEnemiesCached(ctx, state, camX, camY, width, height);
-  drawGhostSummon(ctx, state, camX, camY);
+  drawSummons(ctx, state, camX, camY);
   drawHero(ctx, state, camX, camY);
   drawBullets(ctx, state, camX, camY, width, height);
   drawParticles(ctx, state, camX, camY);
@@ -354,6 +356,66 @@ function drawGroundFast(
   ctx.fillStyle = pattern;
   ctx.fillRect(-offsetX, -offsetY, width, height);
   ctx.restore();
+}
+
+function drawFrostZones(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const zones = state.frostZones;
+  if (zones.length === 0) return;
+
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    const alpha = Math.max(0.1, (z.life / z.maxLife) * 0.35);
+    const sx = z.x - camX;
+    const sy = z.y - camY;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = DAWN_PALETTE.sage;
+    ctx.beginPath();
+    ctx.arc(sx, sy, z.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawVortex(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const v = state.vortex;
+  if (!v) return;
+
+  const sx = v.x - camX;
+  const sy = v.y - camY;
+  const spin = state.elapsedSeconds * 5;
+  const ratio = Math.max(0, v.life / v.maxLife);
+
+  ctx.globalAlpha = 0.28 + ratio * 0.35;
+  ctx.fillStyle = DAWN_PALETTE.void;
+  ctx.beginPath();
+  ctx.arc(sx, sy, v.radius * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = DAWN_PALETTE.cream;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(sx, sy, v.radius, spin, spin + Math.PI * 1.4);
+  ctx.stroke();
+
+  ctx.strokeStyle = DAWN_PALETTE.crimson;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(sx, sy, v.radius * 0.5, -spin * 1.4, -spin * 1.4 + Math.PI * 1.3);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 
 function drawShockwaves(
@@ -499,30 +561,72 @@ function drawBossHpBar(
   ctx.fillRect(sx - barW / 2, sy - boss.radius - 20, barW * ratio, 4);
 }
 
-function drawGhostSummon(
+function drawSummons(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
   camX: number,
   camY: number
 ): void {
   const p = state.player;
-  if ((p.upgrades.ghost_summon ?? 0) <= 0) return;
+  const px = p.x - camX;
+  const py = p.y - camY;
 
-  const gx = p.x + Math.cos(p.ghostAngle) * 52 - camX;
-  const gy = p.y + Math.sin(p.ghostAngle) * 52 - camY;
+  // Espíritu Nocturno (T1 Invocaciones)
+  if ((p.upgrades.ghost_summon ?? 0) > 0) {
+    const gx = px + Math.cos(p.ghostAngle) * 52;
+    const gy = py + Math.sin(p.ghostAngle) * 52;
 
-  ctx.fillStyle = DAWN_PALETTE.sage;
-  ctx.beginPath();
-  ctx.arc(gx, gy, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = DAWN_PALETTE.cream;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+    ctx.fillStyle = DAWN_PALETTE.sage;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  ctx.fillStyle = DAWN_PALETTE.cream;
-  ctx.beginPath();
-  ctx.arc(gx, gy, 3.5, 0, Math.PI * 2);
-  ctx.fill();
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Guadañas Orbitales (T2a Invocaciones)
+  if ((p.upgrades.orbital_scythes ?? 0) > 0) {
+    for (let i = 0; i < 2; i++) {
+      const a = p.scytheAngle + i * Math.PI;
+      const sx = px + Math.cos(a) * 68;
+      const sy = py + Math.sin(a) * 68;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.fillStyle = DAWN_PALETTE.cream;
+      ctx.strokeStyle = DAWN_PALETTE.crimson;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, -Math.PI * 0.65, Math.PI * 0.35);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Lente Mágico (T2b Invocaciones)
+  if ((p.upgrades.magic_lens ?? 0) > 0) {
+    const lx = px + Math.cos(p.lensAngle) * 82;
+    const ly = py + Math.sin(p.lensAngle) * 82;
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = DAWN_PALETTE.sage;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
 function drawHero(
@@ -542,6 +646,16 @@ function drawHero(
   ctx.beginPath();
   ctx.ellipse(sx, sy + 15, 13, 5, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (p.holyShieldReady) {
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 23, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   ctx.save();
   ctx.translate(sx, sy + bob);
@@ -630,14 +744,18 @@ function drawBullets(
     const sy = b.y - camY;
     if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
 
-    ctx.strokeStyle = b.fromGhost ? DAWN_PALETTE.sage : DAWN_PALETTE.cream;
+    ctx.strokeStyle = b.isFireball
+      ? DAWN_PALETTE.crimson
+      : b.fromGhost || b.isFrostShard
+        ? DAWN_PALETTE.sage
+        : DAWN_PALETTE.cream;
     ctx.lineWidth = b.radius * 1.15;
     ctx.beginPath();
     ctx.moveTo(b.prevX - camX, b.prevY - camY);
     ctx.lineTo(sx, sy);
     ctx.stroke();
 
-    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillStyle = b.isFireball ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream;
     ctx.fillRect(sx - b.radius * 0.7, sy - b.radius * 0.7, b.radius * 1.4, b.radius * 1.4);
   }
 }
@@ -710,6 +828,29 @@ function drawGlowingEnemyEyesAndTelegraphs(
       const eyeSize = e.isBoss ? 6 : 4;
       ctx.fillRect(sx - eyeOffset - eyeSize / 2, sy + bob - 5, eyeSize, eyeSize);
       ctx.fillRect(sx + eyeOffset - eyeSize / 2, sy + bob - 5, eyeSize, eyeSize);
+    }
+
+    if (e.burnTimer > 0) {
+      ctx.fillStyle = DAWN_PALETTE.crimson;
+      ctx.fillRect(sx - 3, sy - e.radius - 9, 6, 4);
+      ctx.fillStyle = DAWN_PALETTE.cream;
+      ctx.fillRect(sx - 1.5, sy - e.radius - 8, 3, 2);
+      ctx.fillStyle = DAWN_PALETTE.crimson;
+    }
+
+    if (e.shootTelegraphTimer > 0) {
+      ctx.strokeStyle = DAWN_PALETTE.crimson;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + e.telegraphAimX * 85, sy + e.telegraphAimY * 85);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(sx, sy, e.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     if (e.isBoss && e.telegraphTimer > 0) {

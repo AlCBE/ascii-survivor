@@ -3,41 +3,63 @@ import {
   PlayerState,
   Rng,
   SynergyId,
+  UpgradeBranchId,
   UpgradeId,
   UpgradeOption
 } from '../models/game.models';
 import { ALL_UPGRADE_IDS, SYNERGY_CATALOG, UPGRADE_CATALOG } from './catalog';
 import { calculateCombatStats } from './stats-calculator';
 
+export function isUpgradeEligible(player: PlayerState, id: UpgradeId): boolean {
+  const def = UPGRADE_CATALOG[id];
+  const current = player.upgrades[id] ?? 0;
+  if (current >= def.maxLevel) {
+    return false;
+  }
+
+  if (!def.requiresAny || def.requiresAny.length === 0) {
+    return true;
+  }
+
+  return def.requiresAny.some((req) => (player.upgrades[req] ?? 0) > 0);
+}
+
+/**
+ * Genera opciones de Level-Up con protección anti-dilución (GAME_BALANCE_GUIDE §4):
+ * si el jugador ya abrió ramas o tiene sinergias listas, prioriza al menos 1 opción
+ * que avance una rama activa o complete una Sinergia.
+ */
 export function generateUpgradeOptions(
   player: PlayerState,
   rng: Rng,
-  count = 3
+  count = 3,
+  excludeIds: readonly string[] = []
 ): UpgradeOption[] {
-  const candidates: UpgradeOption[] = [];
+  const allEligible: UpgradeOption[] = [];
 
   for (const id of ALL_UPGRADE_IDS) {
-    const def = UPGRADE_CATALOG[id];
-    const current = player.upgrades[id] ?? 0;
-    if (current >= def.maxLevel) {
+    if (!isUpgradeEligible(player, id)) {
       continue;
     }
 
+    const def = UPGRADE_CATALOG[id];
     const synergyHint = findPendingSynergyHint(player, id);
-    candidates.push({
+    allEligible.push({
       id: `upgrade:${id}`,
       kind: 'upgrade',
       upgradeId: id,
       title: def.name,
       tag: def.tag,
-      levelLabel: current === 0 ? 'NUEVA' : `NVL ${current + 1}/${def.maxLevel}`,
+      branchLabel: def.branchLabel,
+      tierLabel: `T${def.tier}`,
+      levelLabel: `T${def.tier} · ${def.branchLabel}`,
       description: def.description,
       accent: def.accent,
       synergyHint
     });
   }
 
-  if (candidates.length === 0) {
+  if (allEligible.length === 0) {
     return [
       {
         id: 'heal:heart',
@@ -60,7 +82,32 @@ export function generateUpgradeOptions(
     ];
   }
 
-  return pickDistinct(candidates, count, rng);
+  const freshPool =
+    excludeIds.length > 0
+      ? allEligible.filter((opt) => !excludeIds.includes(opt.id))
+      : allEligible;
+  const pool = freshPool.length >= Math.min(count, allEligible.length) ? freshPool : allEligible;
+
+  if (count >= pool.length) {
+    return pickDistinct(pool, count, rng);
+  }
+
+  const activeBranches = getActiveBranches(player);
+  const focused = pool.filter(
+    (opt) =>
+      opt.synergyHint !== undefined ||
+      (opt.upgradeId !== undefined && activeBranches.has(UPGRADE_CATALOG[opt.upgradeId].branch))
+  );
+
+  const selected: UpgradeOption[] = [];
+  if (focused.length > 0) {
+    const first = focused[Math.floor(rng.next() * focused.length)];
+    selected.push(first);
+  }
+
+  const remaining = pool.filter((opt) => !selected.some((s) => s.id === opt.id));
+  const rest = pickDistinct(remaining, count - selected.length, rng);
+  return [...selected, ...rest];
 }
 
 export function applyUpgradeOption(
@@ -86,16 +133,24 @@ export function applyUpgradeOption(
   const maxLvl = UPGRADE_CATALOG[id].maxLevel;
   player.upgrades[id] = Math.min(maxLvl, (player.upgrades[id] ?? 0) + 1);
 
-  const stats = calculateCombatStats(player.weaponId, player.upgrades, startingHearts);
+  const unlocked = unlockAvailableSynergy(player);
+
+  const stats = calculateCombatStats(player.weaponId, player.upgrades, startingHearts, {
+    synergies: player.synergies
+  });
   player.maxHearts = stats.maxHearts;
   player.maxAmmo = stats.magazineSize;
   player.ammo = Math.min(player.maxAmmo, player.ammo);
 
-  if (id === 'vitality') {
+  if (id === 'dark_heart') {
     player.hearts = Math.min(player.maxHearts, player.hearts + 1);
   }
+  if (id === 'holy_shield') {
+    player.holyShieldReady = true;
+    player.holyShieldCooldown = 0;
+  }
 
-  return unlockAvailableSynergy(player);
+  return unlocked;
 }
 
 export function unlockAvailableSynergy(player: PlayerState): SynergyId | null {
@@ -121,12 +176,12 @@ export function resolveTomeChestReward(
   const goldBonus = 40 + Math.floor(rng.next() * 35);
   player.gold += goldBonus;
 
-  const upgradable = ALL_UPGRADE_IDS.filter(
-    (id) => (player.upgrades[id] ?? 0) < UPGRADE_CATALOG[id].maxLevel
-  );
+  const eligible = ALL_UPGRADE_IDS.filter((id) => isUpgradeEligible(player, id));
 
-  if (upgradable.length > 0) {
-    const picked = upgradable[Math.floor(rng.next() * upgradable.length)];
+  if (eligible.length > 0) {
+    const synergyUnlockers = eligible.filter((id) => findPendingSynergyHint(player, id) !== undefined);
+    const source = synergyUnlockers.length > 0 ? synergyUnlockers : eligible;
+    const picked = source[Math.floor(rng.next() * source.length)];
     const def = UPGRADE_CATALOG[picked];
     const unlockedSynergy = applyUpgradeOption(
       player,
@@ -153,11 +208,10 @@ export function resolveTomeChestReward(
       };
     }
 
-    const newLevel = player.upgrades[picked] ?? 1;
     return {
       title: 'TOMO DE PODER',
       subtitle: def.description,
-      highlight: `${def.name} NVL ${newLevel}`,
+      highlight: `${def.name} (T${def.tier})`,
       goldBonus
     };
   }
@@ -165,10 +219,20 @@ export function resolveTomeChestReward(
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
   return {
     title: 'TOMO ANCESTRAL',
-    subtitle: 'Todas las mejoras al máximo. Recuperás 1 ♥ y almas extra.',
+    subtitle: 'Todas las mejoras completadas. Recuperás 1 ♥ y almas extra.',
     highlight: '+1 CORAZÓN',
     goldBonus: goldBonus + 60
   };
+}
+
+function getActiveBranches(player: PlayerState): Set<UpgradeBranchId> {
+  const branches = new Set<UpgradeBranchId>();
+  for (const id of ALL_UPGRADE_IDS) {
+    if ((player.upgrades[id] ?? 0) > 0) {
+      branches.add(UPGRADE_CATALOG[id].branch);
+    }
+  }
+  return branches;
 }
 
 function findPendingSynergyHint(player: PlayerState, candidate: UpgradeId): string | undefined {
