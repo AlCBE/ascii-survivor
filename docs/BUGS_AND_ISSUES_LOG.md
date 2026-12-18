@@ -6,26 +6,6 @@
 
 ## 1. Errores y Problemas Pendientes (NO Solucionados todavía)
 
-### [OPEN-01] Selección accidental de mejoras al subir de nivel (Misclick en PC y Móvil)
-- **Prioridad:** Alta (UX / Jugabilidad)
-- **Síntoma:** Cuando el jugador está disparando (click mantenido en PC o tap continuo en móvil) y sube de nivel justo en ese instante, aparece el modal de Level-Up debajo del cursor/dedo y el siguiente click/tap elige una mejora sin querer.
-- **Causa raíz:** Las tarjetas del modal de Level-Up (`game.page.html`) aceptan clicks y teclas `1/2/3` en el mismo milisegundo (`0ms`) en que cambia `phase === 'level_up'`, sin periodo de gracia ni verificación de que el jugador haya soltado el disparo previo.
-- **Soluciones propuestas:**
-  1. **Periodo de gracia anti-misclick (`400ms`) + exigir soltar el disparo previo** *(estándar de Hades / 20MTD / Vampire Survivors)*: bloquea clicks/taps y teclas `1/2/3` durante `0.40s` al abrir Level-Up/Cofre con una micro-animación visual de habilitación.
-  2. **Confirmación en 2 pasos:** 1er click/tap **preselecciona** la carta (resaltándola y mostrando sinergias) y un 2do click/tap sobre la misma carta (o botón `CONFIRMAR`) la aplica.
-  3. **Híbrido (Recomendado):** `350ms` de gracia automática siempre + opción configurable (o activo en móvil) de confirmación en 2 pasos.
-
-### [OPEN-02] Teclas de movimiento (`WASD` / Flechas) atascadas o ignoradas al elegir una mejora
-- **Prioridad:** Alta (UX / Control PC)
-- **Síntoma:** Al mantener presionadas teclas de movimiento mientras se elige una mejora en Level-Up (o al cambiar de dirección justo antes de elegir), el héroe queda quieto o "atascado" hasta soltar y volver a presionar la tecla.
-- **Causa raíz confirmada en código (`frontend/src/app/features/game/presenter/game.presenter.ts`, líneas 395–414):**
-  1. En `handleKeyDown()`, el bloque `if (this.phase() === 'level_up') { ... return; }` retorna **antes** de ejecutar `this.setDirectionKey(k, true)`. Cualquier tecla de movimiento presionada o repetida durante `level_up` (o `chest`) es ignorada, mientras que `handleKeyUp()` sí apaga teclas soltadas.
-  2. Al hacer click en un `<button>` del modal, el navegador mueve el foco del DOM al botón y, al desaparecer el modal, pueden perderse o desincronizarse eventos de teclado.
-- **Solución propuesta:**
-  - Reemplazar los flags mutables sueltos por un **`Set<string>` persistente de teclas físicas (`heldKeys` usando `event.code`: `KeyW`, `KeyA`, `KeyS`, `KeyD`, `ArrowUp`, etc.)** actualizado **siempre** en `keydown` y `keyup` **antes** de cualquier `if (phase === ...)` (y limpiado solo en `window.blur` / `visibilitychange`).
-  - En cada frame (`syncInputForFrame()`), derivar `input.up/down/left/right` directamente desde `heldKeys`.
-  - Ejecutar `(document.activeElement as HTMLElement)?.blur()` al cerrar modales de Level-Up/Cofre para evitar captura de foco en botones.
-
 ### [OPEN-03] Curva de XP demasiado acelerada y exceso de gemas (`MAX_GEMS`) directo al bolsillo
 - **Prioridad:** Media-Alta (Balance — detectado por simulacro de 48 partidas de 20 min)
 - **Síntoma:** En simulaciones de 20 minutos, incluso un bot eligiendo mejoras al azar alcanza **Nivel 54**, desbloquea **las 32 mejoras y las 8/8 sinergias** antes del minuto 9, y recibe `+20` corazones extra vía `Sangre Nocturna`, eliminando el peso de decidir una build.
@@ -42,6 +22,17 @@
 ---
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
+
+### [FIXED-10] Teclas de movimiento (`WASD` / Flechas) atascadas tras elegir una mejora *(antes `OPEN-02`)*
+- **Síntoma:** Al presionar o mantener teclas de movimiento mientras se elegía una mejora en Level-Up, el héroe quedaba detenido hasta soltar y volver a apretar la tecla.
+- **Causa raíz:** `handleKeyDown()` en `game.presenter.ts` hacía `return;` dentro de `if (phase === 'level_up')` antes de registrar teclas de dirección, y los `<button>` del modal podían retener el foco del teclado al cerrarse.
+- **Solución:** Implementado `heldDirectionKeys: Set<string>` normalizado por `event.code` (`KeyW/A/S/D`, `Arrow*`) actualizado **siempre** en `keydown`/`keyup` (con `{ capture: true }` y limpieza en `blur`/`visibilitychange`), sincronizado cada frame en `syncInputForFrame()` más `blurActiveElement()` al cerrar modales.
+- **Test de regresión:** `chooseUpgrade_TeclaPresionadaAntesODuranteLevelUp_MueveAlInstanteSinAtascarse` en `game.presenter.spec.ts`.
+
+### [FIXED-09] Selección accidental de mejoras al subir de nivel (Misclick) *(antes `OPEN-01`)*
+- **Síntoma:** Al disparar en PC o tocar en móvil, aparecer el modal de Level-Up o Cofre en `0ms` provocaba elegir una carta por accidente.
+- **Solución (Opción A):** Implementado periodo de gracia anti-misclick `MODAL_INPUT_GUARD_MS = 400ms` en `GamePresenter` (`modalInputLocked` + verificación en `chooseUpgrade`, `rerollUpgrades`, `closeChestModal` y atajos `1/2/3/R/Enter`) con indicador visual `.modal--guard` en `game.page.html/.scss`.
+- **Test de regresión:** `handleKeyDown_EnLevelUpYChest_BloqueaMisclickDurante400msYPermiteElegirDespues` en `game.presenter.spec.ts`.
 
 ### [FIXED-01] Escudo Sagrado bloqueado tras el primer uso con *Fortaleza Espectral*
 - **Síntoma:** El Escudo Sagrado (50s de cooldown) absorbía un golpe una sola vez y nunca volvía a reactivarse.

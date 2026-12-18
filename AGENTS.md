@@ -99,6 +99,7 @@ Este documento está dividido en dos partes:
 - **Formato obligatorio (Conventional Commits + cuerpo detallado):**
   - Primera línea: `<tipo>(<alcance>): <resumen conciso>` (`feat`, `fix`, `refactor`, `test`, `chore`, `docs`).
   - Cuerpo obligatorio con lista detallada (`- ...`) describiendo todos los cambios realizados, incluso arreglos pequeños de errores, y la verificación ejecutada (build/tests/coverage).
+- **Registro obligatorio de errores (`docs/BUGS_AND_ISSUES_LOG.md`):** todo bug detectado (en pruebas, simulacros o uso real) debe registrarse en `docs/BUGS_AND_ISSUES_LOG.md` (en la sección de pendientes al detectarse, y movido a solucionados con causa raíz, solución y test de regresión al corregirse).
 
 ---
 
@@ -114,6 +115,8 @@ Este documento está dividido en dos partes:
   - `tests/AsciiSurvivor.UnitTests` y `tests/AsciiSurvivor.IntegrationTests`.
 - **`frontend/`**: Angular 22 con **estética 2D estilizada nocturna (estilo *20 Minutes Till Dawn*)** usando estrictamente la paleta de 5 colores (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E` en `src/styles.scss`), Canvas 2D de alto rendimiento (60–120 FPS, `NgZone.runOutsideAngular`, iluminación nocturna radial, separación de hordas), sonido retro opcional con Web Audio API y `proxy.conf.json` hacia `/api` y `/hubs`.
 - **`docs/GAME_BALANCE_GUIDE.md`**: Biblia matemática de balanceo, presupuestos de poder (*Power Budgets*), curva de dificultad justa y checklist de validación para nuevo contenido.
+- **`docs/BUGS_AND_ISSUES_LOG.md`**: Registro vivo obligatorio de todos los errores detectados (solucionados y pendientes).
+- **`docs/GAME_REFERENCES.md`**: Referencias de diseño (*Vampire Survivors*, *20 Minutes Till Dawn* y *Disfigure*).
 - **`docs/PROJECT_MEMORY.md`**: Memoria técnica del proyecto para continuidad entre PCs.
 - **`docs/VampireSurvivors_Reglas_y_Mecanicas.txt`**: Referencia histórica de mecánicas de juego.
 - **`README.md`**: Documentación de portafolio, arquitectura e instrucciones.

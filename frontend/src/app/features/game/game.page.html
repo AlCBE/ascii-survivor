@@ -138,13 +138,13 @@
   <!-- Modal: SUBISTE DE NIVEL -->
   @if (presenter.phase() === 'level_up') {
     <div class="overlay" role="dialog" aria-label="Subiste de nivel">
-      <div class="modal dawn-panel">
+      <div class="modal dawn-panel" [class.modal--guard]="presenter.modalInputLocked()">
         <div class="level-modal-head">
           <span class="dawn-badge dawn-badge--cream">NVL {{ presenter.level() }}</span>
           <button
             type="button"
             class="dawn-btn hud-btn reroll-btn"
-            [disabled]="presenter.rerollsLeft() <= 0"
+            [disabled]="presenter.rerollsLeft() <= 0 || presenter.modalInputLocked()"
             (click)="presenter.rerollUpgrades()"
           >
             ↻ REROLL ({{ presenter.rerollsLeft() }})
@@ -158,6 +158,7 @@
               type="button"
               class="upgrade-card"
               [class]="'upgrade-card upgrade-card--' + option.accent"
+              [disabled]="presenter.modalInputLocked()"
               (click)="presenter.chooseUpgrade(option.id)"
             >
               <div class="upgrade-head">
@@ -180,14 +181,22 @@
   <!-- Modal: TOMO DE JEFE -->
   @if (presenter.phase() === 'chest' && presenter.lastChestReward(); as reward) {
     <div class="overlay" role="dialog" aria-label="Tomo de jefe">
-      <div class="modal modal--compact dawn-panel">
+      <div
+        class="modal modal--compact dawn-panel"
+        [class.modal--guard]="presenter.modalInputLocked()"
+      >
         <span class="dawn-badge dawn-badge--crimson">TOMO DE JEFE</span>
         <h2>{{ reward.title }}</h2>
         <div class="chest-highlight">{{ reward.highlight }}</div>
         <p class="modal-text">{{ reward.subtitle }}</p>
         <p class="souls-reward">+ {{ reward.goldBonus }} ALMAS</p>
 
-        <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.closeChestModal()">
+        <button
+          type="button"
+          class="dawn-btn dawn-btn--crimson"
+          [disabled]="presenter.modalInputLocked()"
+          (click)="presenter.closeChestModal()"
+        >
           CONTINUAR [ENTER]
         </button>
       </div>

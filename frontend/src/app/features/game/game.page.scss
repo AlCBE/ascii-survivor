@@ -194,6 +194,14 @@
   max-width: 780px;
 }
 
+.modal--guard {
+  .upgrade-card,
+  .dawn-btn {
+    opacity: 0.72;
+    cursor: default;
+  }
+}
+
 .modal-actions--row {
   flex-direction: row;
 

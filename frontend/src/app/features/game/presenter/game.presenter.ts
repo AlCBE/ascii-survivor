@@ -43,6 +43,19 @@ export interface ActiveUpgradeChip {
 
 export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex';
 
+export const MODAL_INPUT_GUARD_MS = 400;
+
+type DirectionAxis = 'up' | 'down' | 'left' | 'right';
+
+function normalizeDirectionKey(keyOrCode: string): DirectionAxis | null {
+  const k = keyOrCode.toLowerCase();
+  if (k === 'w' || k === 'keyw' || k === 'arrowup') return 'up';
+  if (k === 's' || k === 'keys' || k === 'arrowdown') return 'down';
+  if (k === 'a' || k === 'keya' || k === 'arrowleft') return 'left';
+  if (k === 'd' || k === 'keyd' || k === 'arrowright') return 'right';
+  return null;
+}
+
 @Injectable()
 export class GamePresenter {
   private readonly sound = inject(ChiptuneSoundService);
@@ -75,13 +88,17 @@ export class GamePresenter {
   private rafId: number | null = null;
   private lastTimestamp = 0;
   private lastHudSignature = '';
+  private lastObservedPhase: GamePhase = 'playing';
+  private modalUnlockAtMs = 0;
   private renderedFrozenFrame = false;
   private fpsFrames = 0;
   private fpsWindowStart = 0;
+  private readonly heldDirectionKeys = new Set<string>();
   private cleanupListeners: (() => void)[] = [];
 
   readonly phase = signal<GamePhase>('playing');
   readonly pauseSubView = signal<PauseSubView>('menu');
+  readonly modalInputLocked = signal(false);
   readonly remainingSeconds = signal(20 * 60);
   readonly hearts = signal(4);
   readonly maxHearts = signal(4);
@@ -168,6 +185,9 @@ export class GamePresenter {
 
     this.engine.reset(weaponId);
     this.pauseSubView.set('menu');
+    this.lastObservedPhase = 'playing';
+    this.modalUnlockAtMs = 0;
+    this.modalInputLocked.set(false);
     this.clearAllInput();
     this.lastHudSignature = '';
     this.renderedFrozenFrame = false;
@@ -269,6 +289,9 @@ export class GamePresenter {
   restart(weaponId: PrimaryWeaponId = 'revolver'): void {
     this.engine.reset(weaponId);
     this.pauseSubView.set('menu');
+    this.lastObservedPhase = 'playing';
+    this.modalUnlockAtMs = 0;
+    this.modalInputLocked.set(false);
     this.clearAllInput();
     this.lastHudSignature = '';
     this.renderedFrozenFrame = false;
@@ -279,7 +302,7 @@ export class GamePresenter {
   togglePause(): void {
     this.engine.togglePause();
     this.pauseSubView.set('menu');
-    this.clearAllInput();
+    this.clearTransientPointerInput();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
   }
@@ -300,17 +323,24 @@ export class GamePresenter {
   }
 
   rerollUpgrades(): void {
+    if (this.isModalInputBlocked()) {
+      return;
+    }
     if (this.engine.rerollUpgrades()) {
       this.syncSignalsIfChanged(true);
     }
   }
 
   chooseUpgrade(optionId: string): void {
+    if (this.isModalInputBlocked()) {
+      return;
+    }
     if (this.engine.chooseUpgrade(optionId)) {
-      this.mousePressed = false;
-      this.touchController.reset();
-      this.input.firing = this.autoFire();
-      this.input.reloadRequested = false;
+      this.clearTransientPointerInput();
+      this.syncDirectionalKeysFromHeld();
+      this.blurActiveElement();
+      this.modalUnlockAtMs = 0;
+      this.modalInputLocked.set(false);
       this.renderedFrozenFrame = false;
       this.lastTimestamp = performance.now();
       this.syncSignalsIfChanged(true);
@@ -318,11 +348,15 @@ export class GamePresenter {
   }
 
   closeChestModal(): void {
+    if (this.isModalInputBlocked()) {
+      return;
+    }
     this.engine.closeChestModal();
-    this.mousePressed = false;
-    this.touchController.reset();
-    this.input.firing = this.autoFire();
-    this.input.reloadRequested = false;
+    this.clearTransientPointerInput();
+    this.syncDirectionalKeysFromHeld();
+    this.blurActiveElement();
+    this.modalUnlockAtMs = 0;
+    this.modalInputLocked.set(false);
     this.renderedFrozenFrame = false;
     this.lastTimestamp = performance.now();
     this.syncSignalsIfChanged(true);
@@ -369,8 +403,15 @@ export class GamePresenter {
     this.clearAllInput();
   }
 
-  handleKeyDown(key: string): void {
+  handleKeyDown(key: string, code?: string): void {
     const k = key.toLowerCase();
+
+    // Siempre registrar teclas de movimiento físicas sin importar en qué fase/modal estemos (OPEN-02)
+    const dirAxis = normalizeDirectionKey(code ?? key) ?? normalizeDirectionKey(key);
+    if (dirAxis !== null) {
+      this.heldDirectionKeys.add(this.resolveHeldKeyToken(key, code));
+      this.syncDirectionalKeysFromHeld();
+    }
 
     if (k === 'escape' || k === 'p') {
       this.togglePause();
@@ -393,6 +434,9 @@ export class GamePresenter {
     }
 
     if (this.phase() === 'level_up') {
+      if (this.isModalInputBlocked()) {
+        return;
+      }
       if (k === 'r') {
         this.rerollUpgrades();
         return;
@@ -409,12 +453,16 @@ export class GamePresenter {
       this.closeChestModal();
       return;
     }
-
-    this.setDirectionKey(k, true);
   }
 
-  handleKeyUp(key: string): void {
-    this.setDirectionKey(key.toLowerCase(), false);
+  handleKeyUp(key: string, code?: string): void {
+    const token = this.resolveHeldKeyToken(key, code);
+    this.heldDirectionKeys.delete(token);
+    this.heldDirectionKeys.delete(key.toLowerCase());
+    if (code) {
+      this.heldDirectionKeys.delete(code.toLowerCase());
+    }
+    this.syncDirectionalKeysFromHeld();
   }
 
   stepOnceForTesting(dt: number): void {
@@ -489,10 +537,15 @@ export class GamePresenter {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
         e.preventDefault();
       }
-      this.handleKeyDown(e.key);
+      this.handleKeyDown(e.key, e.code);
     };
-    const onKeyUp = (e: KeyboardEvent) => this.handleKeyUp(e.key);
+    const onKeyUp = (e: KeyboardEvent) => this.handleKeyUp(e.key, e.code);
     const onBlur = () => this.handleBlur();
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.handleBlur();
+      }
+    };
     const onPhysicalChange = () => {
       const metrics = this.orientationController.onPhysicalResize();
       this.touchController.reset();
@@ -507,9 +560,12 @@ export class GamePresenter {
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('touchcancel', onTouchEnd, { passive: true });
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp, { passive: true });
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    window.addEventListener('keyup', onKeyUp, { capture: true, passive: true });
     window.addEventListener('blur', onBlur);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
     window.addEventListener('resize', onPhysicalChange, { passive: true });
     window.addEventListener('orientationchange', onPhysicalChange, { passive: true });
 
@@ -522,9 +578,14 @@ export class GamePresenter {
       () => canvas.removeEventListener('touchmove', onTouchMove),
       () => window.removeEventListener('touchend', onTouchEnd),
       () => window.removeEventListener('touchcancel', onTouchEnd),
-      () => window.removeEventListener('keydown', onKeyDown),
-      () => window.removeEventListener('keyup', onKeyUp),
+      () => window.removeEventListener('keydown', onKeyDown, { capture: true }),
+      () => window.removeEventListener('keyup', onKeyUp, { capture: true }),
       () => window.removeEventListener('blur', onBlur),
+      () => {
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVisibility);
+        }
+      },
       () => window.removeEventListener('resize', onPhysicalChange),
       () => window.removeEventListener('orientationchange', onPhysicalChange)
     );
@@ -559,9 +620,14 @@ export class GamePresenter {
             this.ngZone.run(() => this.fps.set(measured));
           }
         }
-      } else if (!this.renderedFrozenFrame) {
-        this.renderCurrentFrame();
-        this.renderedFrozenFrame = true;
+      } else {
+        if (!this.renderedFrozenFrame) {
+          this.renderCurrentFrame();
+          this.renderedFrozenFrame = true;
+        }
+        if (this.modalInputLocked() && performance.now() >= this.modalUnlockAtMs) {
+          this.ngZone.run(() => this.modalInputLocked.set(false));
+        }
       }
 
       this.scheduleNextFrame();
@@ -569,6 +635,7 @@ export class GamePresenter {
   }
 
   private syncInputForFrame(): void {
+    this.syncDirectionalKeysFromHeld();
     const move = this.touchController.getMoveVector();
     this.input.analogX = move.x;
     this.input.analogY = move.y;
@@ -639,8 +706,22 @@ export class GamePresenter {
 
     this.lastHudSignature = signature;
 
+    const enteringGuardedModal =
+      (state.phase === 'level_up' || state.phase === 'chest') &&
+      this.lastObservedPhase !== state.phase;
+    this.lastObservedPhase = state.phase;
+
+    if (enteringGuardedModal) {
+      this.modalUnlockAtMs = performance.now() + MODAL_INPUT_GUARD_MS;
+    }
+
+    const guardActive =
+      (state.phase === 'level_up' || state.phase === 'chest') &&
+      performance.now() < this.modalUnlockAtMs;
+
     const apply = (): void => {
       this.phase.set(state.phase);
+      this.modalInputLocked.set(guardActive);
       this.remainingSeconds.set(state.remainingSeconds);
       this.hearts.set(p.hearts);
       this.maxHearts.set(p.maxHearts);
@@ -690,23 +771,69 @@ export class GamePresenter {
     this.input.aimAngle = Math.atan2(this.mouseY - heroScreenY, this.mouseX - heroScreenX);
   }
 
-  private setDirectionKey(k: string, pressed: boolean): void {
-    if (k === 'w' || k === 'arrowup') this.input.up = pressed;
-    if (k === 's' || k === 'arrowdown') this.input.down = pressed;
-    if (k === 'a' || k === 'arrowleft') this.input.left = pressed;
-    if (k === 'd' || k === 'arrowright') this.input.right = pressed;
+  private isModalInputBlocked(): boolean {
+    if (this.modalUnlockAtMs <= 0) {
+      return false;
+    }
+    if (performance.now() < this.modalUnlockAtMs) {
+      return true;
+    }
+    if (this.modalInputLocked()) {
+      this.modalInputLocked.set(false);
+    }
+    return false;
   }
 
-  private clearAllInput(): void {
-    this.input.up = false;
-    this.input.down = false;
-    this.input.left = false;
-    this.input.right = false;
+  private resolveHeldKeyToken(key: string, code?: string): string {
+    if (code && normalizeDirectionKey(code) !== null) {
+      return code.toLowerCase();
+    }
+    return key.toLowerCase();
+  }
+
+  private syncDirectionalKeysFromHeld(): void {
+    let up = false;
+    let down = false;
+    let left = false;
+    let right = false;
+
+    for (const token of this.heldDirectionKeys) {
+      const axis = normalizeDirectionKey(token);
+      if (axis === 'up') up = true;
+      if (axis === 'down') down = true;
+      if (axis === 'left') left = true;
+      if (axis === 'right') right = true;
+    }
+
+    this.input.up = up;
+    this.input.down = down;
+    this.input.left = left;
+    this.input.right = right;
+  }
+
+  private blurActiveElement(): void {
+    if (typeof document === 'undefined') return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && typeof active.blur === 'function') {
+      active.blur();
+    }
+  }
+
+  private clearTransientPointerInput(): void {
     this.input.analogX = 0;
     this.input.analogY = 0;
     this.mousePressed = false;
     this.touchController.reset();
     this.input.firing = this.autoFire();
     this.input.reloadRequested = false;
+  }
+
+  private clearAllInput(): void {
+    this.heldDirectionKeys.clear();
+    this.input.up = false;
+    this.input.down = false;
+    this.input.left = false;
+    this.input.right = false;
+    this.clearTransientPointerInput();
   }
 }

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
-import { GamePresenter } from './game.presenter';
+import { GamePresenter, MODAL_INPUT_GUARD_MS } from './game.presenter';
 
 describe('GamePresenter', () => {
   let presenter: GamePresenter;
@@ -16,6 +17,7 @@ describe('GamePresenter', () => {
 
   afterEach(() => {
     presenter.stop();
+    vi.restoreAllMocks();
   });
 
   it('startYControlesMouse_DisparaYRecargaConTeclaR', () => {
@@ -77,8 +79,10 @@ describe('GamePresenter', () => {
     expect(presenter.maxAmmo()).toBe(2);
   });
 
-  it('handleKeyDown_EnLevelUpYChest_EligeMejoraYCierraModal', () => {
-    // Arrange
+  it('handleKeyDown_EnLevelUpYChest_BloqueaMisclickDurante400msYPermiteElegirDespues', () => {
+    // Arrange: reloj determinista (sin setTimeout)
+    let nowMs = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
     const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
     presenter.start(fakeCanvas, 'revolver');
     const engine = (presenter as unknown as { engine: { getState: () => { phase: string; pendingUpgrades: unknown[]; lastChestReward: unknown } } }).engine;
@@ -99,17 +103,32 @@ describe('GamePresenter', () => {
     ];
     presenter.stepOnceForTesting(0);
 
-    // Act: probar reroll con tecla R y luego elegir opción 1
+    // Act 1: intento accidental a los +150ms debe bloquearse (OPEN-01)
+    nowMs += 150;
     const rerollsBefore = presenter.rerollsLeft();
+    presenter.handleKeyDown('1');
+    presenter.handleKeyDown('r');
+    expect(presenter.phase()).toBe('level_up');
+    expect(presenter.modalInputLocked()).toBe(true);
+    expect(presenter.rerollsLeft()).toBe(rerollsBefore);
+
+    // Act 2: tras pasar 400ms se desbloquea reroll y selección
+    nowMs += MODAL_INPUT_GUARD_MS;
     presenter.handleKeyDown('r');
     expect(presenter.rerollsLeft()).toBe(rerollsBefore - 1);
 
     presenter.handleKeyDown('1');
     const activeCount = presenter.activeUpgrades().length;
 
+    // Act 3: mismo periodo de gracia en modal Chest
     state.phase = 'chest';
     state.lastChestReward = { title: 'TOMO', subtitle: 'Desc', highlight: 'RAYO', goldBonus: 40 };
     presenter.stepOnceForTesting(0);
+    nowMs += 100;
+    presenter.handleKeyDown('Enter');
+    expect(presenter.phase()).toBe('chest');
+
+    nowMs += MODAL_INPUT_GUARD_MS;
     presenter.handleKeyDown('Enter');
 
     // Assert
@@ -118,15 +137,16 @@ describe('GamePresenter', () => {
     expect(presenter.lastChestReward()).toBeNull();
   });
 
-  it('chooseUpgrade_ConTeclaMovimientoMantenida_NoFrenaAlJugadorYReanudaFluido', () => {
-    // Arrange
+  it('chooseUpgrade_TeclaPresionadaAntesODuranteLevelUp_MueveAlInstanteSinAtascarse', () => {
+    // Arrange: regresión de OPEN-02 (teclas presionadas durante level_up antes se descartaban)
+    let nowMs = 2000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
     const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
     presenter.start(fakeCanvas, 'revolver');
     const engine = (presenter as unknown as {
       engine: { getState: () => { phase: string; pendingUpgrades: unknown[]; player: { x: number } } };
     }).engine;
 
-    presenter.handleKeyDown('d');
     const state = engine.getState();
     state.phase = 'level_up';
     state.pendingUpgrades = [
@@ -143,11 +163,16 @@ describe('GamePresenter', () => {
     ];
     presenter.stepOnceForTesting(0);
 
-    // Act
+    // Act: presionar D + ArrowRight DURANTE el modal level_up, soltar ArrowRight manteniendo KeyD
+    presenter.handleKeyDown('d', 'KeyD');
+    presenter.handleKeyDown('ArrowRight', 'ArrowRight');
+    presenter.handleKeyUp('ArrowRight', 'ArrowRight');
+
+    nowMs += MODAL_INPUT_GUARD_MS + 10;
     presenter.chooseUpgrade('upgrade:swift_steps');
     presenter.stepOnceForTesting(0.05);
 
-    // Assert: el héroe sigue avanzando hacia la derecha sin trabarse
+    // Assert: el héroe avanza inmediatamente hacia +X porque KeyD sigue físicamente presionada
     expect(engine.getState().player.x).toBeGreaterThan(0);
   });
 
