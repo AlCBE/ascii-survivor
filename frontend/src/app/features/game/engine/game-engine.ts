@@ -31,6 +31,7 @@ export class GameEngine {
   private readonly rng: Rng;
   private state: GameState;
   private shieldKillsCounter = 0;
+  private shieldReductionUsed = 0;
 
   constructor(
     config: Partial<GameConfig> = {},
@@ -61,6 +62,7 @@ export class GameEngine {
 
   reset(startingWeapon: PrimaryWeaponId = 'revolver'): void {
     this.shieldKillsCounter = 0;
+    this.shieldReductionUsed = 0;
     this.state = this.createInitialState(startingWeapon);
   }
 
@@ -1088,6 +1090,13 @@ export class GameEngine {
       const toPy = p.y - enemy.y;
       const dist = Math.hypot(toPx, toPy) || 1;
 
+      // Reubicar enemigos que quedaron demasiado lejos detrás al caminar continuo en una dirección
+      if (dist > BALANCE_LIMITS.ENEMY_RELOCATE_DISTANCE) {
+        this.relocateFarEnemy(enemy);
+        enemies[writeIdx++] = enemy;
+        continue;
+      }
+
       if (enemy.isBoss) {
         this.updateBossBehavior(enemy, dt, toPx / dist, toPy / dist, chillFactor);
       } else {
@@ -1108,6 +1117,22 @@ export class GameEngine {
     }
 
     enemies.length = writeIdx;
+  }
+
+  private relocateFarEnemy(enemy: EnemyState): void {
+    const p = this.state.player;
+    const moving = Math.hypot(p.vx, p.vy) > 25;
+    const baseAngle = moving ? Math.atan2(p.vy, p.vx) : this.rng.next() * Math.PI * 2;
+    const spread = moving ? (this.rng.next() - 0.5) * Math.PI * 1.15 : 0;
+    const angle = baseAngle + spread;
+    const spawnDist = 460 + this.rng.next() * 200;
+
+    enemy.x = p.x + Math.cos(angle) * spawnDist;
+    enemy.y = p.y + Math.sin(angle) * spawnDist;
+    enemy.vx = 0;
+    enemy.vy = 0;
+    enemy.telegraphTimer = 0;
+    enemy.shootTelegraphTimer = 0;
   }
 
   private tickEnemyStatuses(enemy: EnemyState, dt: number): void {
@@ -1324,6 +1349,8 @@ export class GameEngine {
     if (p.holyShieldReady) {
       p.holyShieldReady = false;
       p.holyShieldCooldown = BALANCE_LIMITS.BASE_SHIELD_COOLDOWN;
+      this.shieldKillsCounter = 0;
+      this.shieldReductionUsed = 0;
       p.invulnerableTimer = 1.0;
       this.clearNearbyThreatsOnHit(DAWN_PALETTE.cream);
       this.spawnFloatingText(p.x, p.y - 24, 'ESCUDO', DAWN_PALETTE.cream);
@@ -1391,15 +1418,22 @@ export class GameEngine {
     p.kills += 1;
     p.gold += enemy.isBoss ? 30 : this.rng.next() < 0.3 ? 3 : 0;
 
-    // Sinergia Fortaleza Espectral: cada 25 bajas resta 3s al Escudo (mín. 22s)
+    // Sinergia Fortaleza Espectral: cada 25 bajas resta 3s al Escudo (reducción máx. 28s -> recarga mín. 22s)
     if (p.synergies.includes('spectral_fortress') && !p.holyShieldReady) {
       this.shieldKillsCounter += 1;
       if (this.shieldKillsCounter >= 25) {
         this.shieldKillsCounter = 0;
-        p.holyShieldCooldown = Math.max(
-          BALANCE_LIMITS.MIN_SHIELD_COOLDOWN,
-          p.holyShieldCooldown - 3
-        );
+        const maxReduction =
+          BALANCE_LIMITS.BASE_SHIELD_COOLDOWN - BALANCE_LIMITS.MIN_SHIELD_COOLDOWN;
+        const remainingAllowance = Math.max(0, maxReduction - this.shieldReductionUsed);
+        const reduction = Math.min(3, remainingAllowance);
+        if (reduction > 0) {
+          this.shieldReductionUsed += reduction;
+          p.holyShieldCooldown = Math.max(0, p.holyShieldCooldown - reduction);
+          if (p.holyShieldCooldown <= 0) {
+            p.holyShieldReady = true;
+          }
+        }
       }
     }
 

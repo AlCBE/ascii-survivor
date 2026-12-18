@@ -107,6 +107,12 @@
 .shield-badge {
   background-color: var(--dawn-cream);
   color: var(--dawn-void);
+
+  &--charging {
+    background-color: var(--dawn-slate);
+    color: var(--dawn-cream);
+    border: 1px solid var(--dawn-sage);
+  }
 }
 
 .empowered-badge {

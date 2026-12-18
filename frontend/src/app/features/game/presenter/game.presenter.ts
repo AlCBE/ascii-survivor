@@ -91,7 +91,9 @@ export class GamePresenter {
   readonly weaponName = signal('Revólver del Errante');
   readonly currentWeapon = signal<PrimaryWeaponDefinition>(WEAPON_CATALOG.revolver);
   readonly rerollsLeft = signal(4);
+  readonly hasHolyShield = signal(false);
   readonly holyShieldReady = signal(false);
+  readonly holyShieldCooldownSec = signal(0);
   readonly empoweredMagShots = signal(0);
   readonly ownedUpgradesDetail = signal<CodexUpgradeNode[]>([]);
   readonly branchTrees = signal<CodexBranchTree[]>(buildBranchTrees({}));
@@ -623,7 +625,9 @@ export class GamePresenter {
       p.kills,
       p.gold,
       p.rerollsLeft,
+      (p.upgrades.holy_shield ?? 0) > 0 ? 1 : 0,
       p.holyShieldReady ? 1 : 0,
+      Math.ceil(p.holyShieldCooldown),
       p.empoweredMagShots > 0 ? 1 : 0,
       state.lastSynergyBanner ?? '',
       state.pendingUpgrades.map((u) => u.id).join(',')
@@ -647,7 +651,9 @@ export class GamePresenter {
       this.weaponName.set(weaponDef.name);
       this.currentWeapon.set(weaponDef);
       this.rerollsLeft.set(p.rerollsLeft);
+      this.hasHolyShield.set((p.upgrades.holy_shield ?? 0) > 0);
       this.holyShieldReady.set(p.holyShieldReady);
+      this.holyShieldCooldownSec.set(Math.ceil(p.holyShieldCooldown));
       this.empoweredMagShots.set(p.empoweredMagShots);
       this.ownedUpgradesDetail.set(buildOwnedUpgradesList(p.upgrades));
       this.branchTrees.set(buildBranchTrees(p.upgrades));

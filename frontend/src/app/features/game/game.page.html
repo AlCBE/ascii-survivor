@@ -19,6 +19,10 @@
         }
         @if (presenter.holyShieldReady()) {
           <span class="shield-badge" title="Escudo Sagrado activo">◈ ESCUDO</span>
+        } @else if (presenter.hasHolyShield()) {
+          <span class="shield-badge shield-badge--charging" title="Recargando Escudo Sagrado">
+            ◈ {{ presenter.holyShieldCooldownSec() }}s
+          </span>
         }
         @if (presenter.empoweredMagShots() > 0) {
           <span class="empowered-badge" title="Cargador potenciado (+35% daño)">★ +35%</span>

@@ -53,8 +53,9 @@ export const BALANCE_LIMITS = {
   CULTIST_FAN_HALF_SPREAD_RAD: 0.28,
   BOSS_ACTIVE_COMMON_SHOOT_RATE_FACTOR: 0.3,
 
-  // Topes de entidades para 60-120 FPS
+  // Topes de entidades para 60-120 FPS y reubicación fuera de pantalla
   MAX_ENEMIES: 110,
+  ENEMY_RELOCATE_DISTANCE: 780,
   MAX_GEMS: 95,
   MAX_PARTICLES: 90,
   MAX_FLOATING_TEXTS: 14,

@@ -115,6 +115,108 @@ describe('GameEngine (Till Dawn)', () => {
     expect(engine.getState().phase).toBe('playing');
   });
 
+  it('step_EscudoSagradoConFortalezaEspectral_RecargaCompletamenteVariasVecesSinTrabarseEn22s', () => {
+    // Arrange: Escudo Sagrado + Fortaleza Espectral
+    const engine = new GameEngine({ startingHearts: 4 }, GameMother.crearRng([0.5]), 'revolver');
+    const mutable = engine.getState() as {
+      player: {
+        upgrades: Record<string, number>;
+        synergies: string[];
+        holyShieldReady: boolean;
+        holyShieldCooldown: number;
+        invulnerableTimer: number;
+      };
+      enemies: unknown[];
+    };
+    mutable.player.upgrades = {
+      swift_steps: 1,
+      holy_shield: 1,
+      ghost_summon: 1,
+      orbital_scythes: 1
+    };
+    mutable.player.synergies = ['spectral_fortress'];
+    mutable.player.holyShieldReady = true;
+    mutable.enemies.push(GameMother.crearEnemy({ id: 600, x: 0, y: 0, hp: 999 }));
+
+    // Act 1: golpe #1 rompe el escudo sin perder corazón
+    engine.step(0.02, GameMother.crearInput());
+    expect(engine.getState().player.hearts).toBe(4);
+    expect(engine.getState().player.holyShieldReady).toBe(false);
+
+    // Act 2: simular que quedan 5s de recarga y matar 25 enemigos (regresión: antes saltaba a 22s!)
+    mutable.enemies.length = 0;
+    mutable.player.holyShieldCooldown = 5;
+    for (let i = 0; i < 25; i++) {
+      mutable.enemies.push(GameMother.crearEnemy({ id: 610 + i, x: 300, y: 0, hp: 0, xpValue: 0 }));
+    }
+    engine.step(0.05, GameMother.crearInput());
+
+    // Assert 2: el cooldown BAJÓ por debajo de 3s en lugar de volver a subir a 22s
+    expect(engine.getState().player.holyShieldCooldown).toBeLessThan(3);
+
+    // Act 3: esperar 2.5s para que termine de recargar y recibir un 2do golpe
+    for (let i = 0; i < 60; i++) {
+      engine.step(0.05, GameMother.crearInput());
+    }
+    expect(engine.getState().player.holyShieldReady).toBe(true);
+
+    mutable.player.invulnerableTimer = 0;
+    mutable.enemies.push(GameMother.crearEnemy({ id: 699, x: 0, y: 0, hp: 999 }));
+    engine.step(0.02, GameMother.crearInput());
+
+    // Assert 3: el escudo volvió a absorber el 2do golpe sin perder corazones
+    expect(engine.getState().player.hearts).toBe(4);
+    expect(engine.getState().player.holyShieldReady).toBe(false);
+    expect(engine.getState().player.holyShieldCooldown).toBeGreaterThanOrEqual(49);
+
+    // Act 4: verificar que matar 300 enemigos justo tras romperse no baja de 22s (Hard Cap)
+    mutable.enemies.length = 0;
+    for (let i = 0; i < 300; i++) {
+      mutable.enemies.push(GameMother.crearEnemy({ id: 700 + i, x: 300, y: 0, hp: 0, xpValue: 0 }));
+    }
+    engine.step(0.02, GameMother.crearInput());
+    expect(engine.getState().player.holyShieldCooldown).toBeGreaterThanOrEqual(21.9);
+  });
+
+  it('step_CaminarSinPararEnUnaSolaDireccion_ReubicaEnemigosLejanosYMantienePresion', () => {
+    // Arrange: 110 enemigos (MAX_ENEMIES) rezagados lejos detrás del jugador (-1300px)
+    const engine = new GameEngine(
+      { startingHearts: 99 },
+      GameMother.crearRng([0.1, 0.35, 0.65, 0.9]),
+      'revolver'
+    );
+    const mutable = engine.getState() as { enemies: unknown[] };
+    for (let i = 0; i < 110; i++) {
+      mutable.enemies.push(
+        GameMother.crearEnemy({
+          id: 1000 + i,
+          x: -1300 - i * 5,
+          y: (i % 7 - 3) * 40,
+          hp: 50,
+          shootTelegraphTimer: 0.4
+        })
+      );
+    }
+
+    // Act: caminar continuamente hacia la derecha durante 10 segundos (> 1800 px recorridos)
+    let timesSeenAhead = 0;
+    for (let i = 0; i < 200; i++) {
+      engine.step(0.05, GameMother.crearInput({ right: true }));
+      const st = engine.getState();
+      if (st.enemies.some((e) => e.x > st.player.x + 100)) {
+        timesSeenAhead += 1;
+      }
+    }
+
+    // Assert: ningún enemigo quedó varado a más de 820px y los enemigos siguen apareciendo adelante
+    const state = engine.getState();
+    const { player } = state;
+    expect(player.x).toBeGreaterThan(1800);
+    const strandedFar = state.enemies.filter((e) => Math.hypot(e.x - player.x, e.y - player.y) > 820);
+    expect(strandedFar.length).toBe(0);
+    expect(timesSeenAhead).toBeGreaterThan(95);
+  });
+
   it('step_EscudoSagradoActivo_AbsorbeGolpeSinPerderCorazon', () => {
     // Arrange
     const engine = new GameEngine({ startingHearts: 4 }, GameMother.crearRng([0.5]), 'revolver');
