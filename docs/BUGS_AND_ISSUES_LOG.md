@@ -14,17 +14,12 @@
   - Recalibrar `xpToNext` para finalizar una run de 20 min en **Nivel `22–26`** (primer Level-Up en `~18s`, Nivel 15 cerca del min 10, `2–4` sinergias por partida).
   - Al llegar a `MAX_GEMS (95)`, **fusionar el valor** en una **Super-Gema concentrada** en el suelo (estilo *Vampire Survivors*) en lugar de acreditarlo gratis al bolsillo.
 
-### [OPEN-05] Curva de dificultad invertida (89% de muertes antes del min 4 y 0% tras min 8) + leve ventaja de `SMG`
-- **Prioridad:** Alta (Balance — detectado en simulacro masivo de **200 partidas**)
-- **Síntoma:** De `54` derrotas totales en 200 partidas, `48` (`89%`) ocurren entre el min `01:00` y `04:00`, mientras entre el min `08:00` y `20:00` no murió ninguna partida (`0` derrotas). Además, `SMG` logra `80%` de victorias totales (`90%` incluso en build random y `40%` corriendo en línea recta) frente a `68%` de `REV` y `XBW` (`76%` `SHG`).
-- **Causa raíz:**
-  1. El primer Jefe aparece demasiado pronto (`bossIntervalSeconds = 90s` → min `01:30`, cuando el jugador apenas es Nivel `3`) y los Brutos/Cultistas ya entran en el min `01:50` (`110s`), antes de que armas más pausadas (`REV`/`XBW`) tengan mejoras.
-  2. La curva de XP (`OPEN-03`) vuelve inmortal al jugador después del min `08:00`.
-  3. `SMG` combina alta cadencia (`9.5/s`) con `Chispa Viva` desde el segundo 0, dándole una pequeña ventaja temprana en limpieza de enjambres.
+### [OPEN-05] Curva de dificultad sin tensión en minutos 8–20 (0% de derrotas) y metodología de simulacros
+- **Prioridad:** Media-Alta (Balance — revisado tras analizar perfiles reales vs. bots de stress)
+- **Síntoma:** En partidas con comportamiento normal (`tactical`, `85–90%` victorias), el juego funciona bien al arranque, pero **entre el minuto `08:00` y el `20:00` no existe tensión real** (`0` derrotas en 146 partidas) porque la curva de XP (`OPEN-03`) entrega las 32 mejoras + 8/8 sinergias + ~20 corazones gratis antes de mitad de partida.
+- **Nota metodológica importante:** Los simulacros de balance **deben evaluar perfiles de jugador real** (esquivar amenazas, enfocar jefes, recoger XP con criterio y elegir ramas con sentido); los bots extremos (`straight_runner`, `random`) se reservan únicamente para **pruebas de estrés y detección de bugs**, nunca para decidir timing de jefes o nerfs.
 - **Solución propuesta:**
-  - Mover el 1er Jefe al hito diseñado de Acto I (**min `04:00`**, como define `GAME_BALANCE_GUIDE.md §6`) y escalonar Cultistas/Brutos a Acto II (`04:00+`).
-  - Combinarlo con la recalibración de XP (`OPEN-03`) y ajustar levemente la presión de Acto III–IV para que la tensión crezca progresivamente del min 4 al 20 (en vez de concentrarse en los primeros 3 minutos).
-  - Revisar `Chispa Viva` de `SMG` (`CD 0.22s → 0.28s` o `10% → 8%`) y re-simular 200 partidas para verificar que las 4 armas queden dentro de una banda pareja (`±5–8%`).
+  - Resolver primero `OPEN-03` (curva de XP a Nivel `22–26` + Super-Gema concentrada) y re-simular **exclusivamente con perfiles de jugador normal** para medir si los minutos `08:00–20:00` recuperan tensión justa y si las 4 armas quedan parejas sin necesidad de retrasar jefes artificialmente.
 
 ### [OPEN-04] Badge flotante "Powered by Netlify" en el hosting público gratuito
 - **Prioridad:** Baja (Estética de Deploy)
