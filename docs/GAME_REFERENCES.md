@@ -11,12 +11,13 @@
 ### Qué tomamos y aplicamos en ASCII SURVIVOR
 - **Loop roguelite de supervivencia continua:** mapa infinito en mosaicos sin cortes, oleadas crecientes, recolección de gemas de XP, elecciones de Level-Up y meta-progresión persistente entre partidas.
 - **Reubicación de enemigos lejanos (*Wrap / Relocation*):** cuando el jugador camina en una sola dirección, los enemigos que quedan demasiado atrás fuera de cámara se reubican en el anillo delantero (`relocateFarEnemy()` a `780 px`) para que el mapa nunca quede vacío ni se bloquee `MAX_ENEMIES`.
+- **Super-Gema concentrada al llegar a `MAX_GEMS` (`95`):** al alcanzar el tope de cristales en pantalla, el XP excedente se fusiona en una **Super-Gema carmesí/crema (`#F2506E` + `#F3D7BF`)** en el suelo en lugar de regalarse directo al bolsillo, manteniendo 60–120 FPS y recompensando ir a recogerla (y si queda a `> 900 px` atrás, se acerca a la zona de caída).
+- **Curva de XP en tramos (rápido al principio, rampa en mid/late):** arranque instantáneo (`Nivel 2` en `~15s` con `14 XP`), progresión ágil hasta Nivel 10 para armar la build base, y rampa progresiva a partir del Nivel 9 y 15 para terminar los 20 min en Nivel `~23–25`.
 - **Meta-progresión justa con reembolso 100% gratis:** el oro/almas persistentes compran mejoras permanentes que se pueden reembolsar al 100% sin penalización (planificado para Sprint 3 Backend).
 - **Cofres / Tomos de Jefes celebratorios:** derrotar jefes suelta un cofre con recompensa de alto impacto y evolución/sinergia.
 - **Concepto de "Romper la Run" (*God Run*):** permitir que conectar un combo completo de mejoras y sinergias se sienta explosivo en los últimos minutos sin sacrificar FPS.
 
 ### Qué tenemos pendiente adoptar de Vampire Survivors
-- **Super-Gema concentrada al llegar a `MAX_GEMS`:** en lugar de acreditar XP sobrante gratis al bolsillo, fusionar las gemas excedentes en una gema grande en el suelo para mantener 60–120 FPS y dar subidas explosivas al recogerla.
 - **Imán de Almas (drop raro de élite/jefe):** aspira todas las gemas del mapa hacia el héroe de golpe.
 - **Wave Timeline + Minimum Enemies + Estampidas en línea:** recetas de oleada minuto a minuto con piso mínimo de enemigos activos para que una build fuerte nunca camine en el vacío.
 
@@ -29,7 +30,7 @@
 
 ### Qué tomamos y aplicamos en ASCII SURVIVOR
 - **Identidad visual 2D nocturna de paleta reducida:** estrictamente **5 colores** (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E`), siluetas contrastadas, ojos brillantes carmesí y halo de luz alrededor del héroe.
-- **Estructura de partida:** cuenta regresiva **`20:00 → 00:00`** y vida en **Corazones discretos (`♥`)** con breve invulnerabilidad + onda defensiva al recibir daño.
+- **Estructura de partida y Reloj Exacto (`Fixed-Step 60 Hz`):** cuenta regresiva **`20:00 → 00:00`** (pausada limpiamente durante Level-Up, Cofres y Pausa, igual que *20MTD*, *VS* y *Disfigure*, y calibrada con acumulador de paso fijo `1/60s` para que `1s` real sea siempre `1s` de juego tanto en 10 FPS como en 144 FPS) y vida en **Corazones discretos (`♥`)** con breve invulnerabilidad + onda defensiva al recibir daño.
 - **Combate Twin-Stick con munición y recarga (`R`):** apuntado 360°, cargador limitado, recarga manual/automática y leve reducción de velocidad al disparar (`firingMoveFactor = 0.68`, eliminable con `Carrera sin Freno`).
 - **Árboles de mejoras `T1 → T2a/T2b → T3` y Sinergias:** 8 ramas especializadas (Balística, Multiplicación, Recarga, Rayo, Fuego, Escarcha, Invocaciones y Supervivencia) conectadas en un grafo simétrico de 8 Sinergias (`Mini-Cargador`, `Tormenta de Recarga`, `Sobrecarga`, `Fuego Helado`, `Paso Glacial`, `Fortaleza Espectral`, `Prisma Perforante`, `Lluvia de Astillas`).
 - **Inspiración de personajes volcada a las Armas (sin selector de personajes aparte):** en lugar de 12 personajes × 11 armas, cada arma integra desde el segundo 0 la pasiva icónica de un arquetipo (*Revólver → Shana / Rerolls*, *Escopeta → Scarlett / Onda Incendiaria*, *Ballesta → Luna / Vórtice Lunar*, *SMG → Spark / Chispa Viva*; y próximas: *Grimorio Murciélago → Lilith + Batgun*, *Lanzagranadas → Abby*, *Arco Escarcha → Yuki*, *Guadaña → Hina/Dasher*).

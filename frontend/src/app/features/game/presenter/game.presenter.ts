@@ -10,6 +10,7 @@ import {
   buildSynergyGuide
 } from '../engine/build-codex';
 import { UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
+import { BALANCE_LIMITS, calculateXpToNextLevel } from '../engine/combat-balance';
 import { GameEngine } from '../engine/game-engine';
 import {
   OrientationController,
@@ -86,13 +87,14 @@ export class GamePresenter {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private rafId: number | null = null;
-  private lastTimestamp = 0;
+  private lastTimestamp: number | null = null;
+  private simAccumulator = 0;
   private lastHudSignature = '';
   private lastObservedPhase: GamePhase = 'playing';
   private modalUnlockAtMs = 0;
   private renderedFrozenFrame = false;
   private fpsFrames = 0;
-  private fpsWindowStart = 0;
+  private fpsWindowStart: number | null = null;
   private readonly heldDirectionKeys = new Set<string>();
   private cleanupListeners: (() => void)[] = [];
 
@@ -116,7 +118,7 @@ export class GamePresenter {
   readonly branchTrees = signal<CodexBranchTree[]>(buildBranchTrees({}));
   readonly synergyGuide = signal<CodexSynergyEntry[]>(buildSynergyGuide({}, []));
   readonly xp = signal(0);
-  readonly xpToNext = signal(14);
+  readonly xpToNext = signal(calculateXpToNextLevel(1));
   readonly level = signal(1);
   readonly kills = signal(0);
   readonly gold = signal(0);
@@ -194,8 +196,9 @@ export class GamePresenter {
     this.syncSignalsIfChanged(true);
     this.renderCurrentFrame();
 
-    this.lastTimestamp = performance.now();
-    this.fpsWindowStart = this.lastTimestamp;
+    this.lastTimestamp = null;
+    this.simAccumulator = 0;
+    this.fpsWindowStart = null;
     this.fpsFrames = 0;
 
     this.ngZone.runOutsideAngular(() => {
@@ -292,6 +295,8 @@ export class GamePresenter {
     this.lastObservedPhase = 'playing';
     this.modalUnlockAtMs = 0;
     this.modalInputLocked.set(false);
+    this.lastTimestamp = null;
+    this.simAccumulator = 0;
     this.clearAllInput();
     this.lastHudSignature = '';
     this.renderedFrozenFrame = false;
@@ -302,6 +307,8 @@ export class GamePresenter {
   togglePause(): void {
     this.engine.togglePause();
     this.pauseSubView.set('menu');
+    this.lastTimestamp = null;
+    this.simAccumulator = 0;
     this.clearTransientPointerInput();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
@@ -341,8 +348,9 @@ export class GamePresenter {
       this.blurActiveElement();
       this.modalUnlockAtMs = 0;
       this.modalInputLocked.set(false);
+      this.lastTimestamp = null;
+      this.simAccumulator = 0;
       this.renderedFrozenFrame = false;
-      this.lastTimestamp = performance.now();
       this.syncSignalsIfChanged(true);
     }
   }
@@ -357,8 +365,9 @@ export class GamePresenter {
     this.blurActiveElement();
     this.modalUnlockAtMs = 0;
     this.modalInputLocked.set(false);
+    this.lastTimestamp = null;
+    this.simAccumulator = 0;
     this.renderedFrozenFrame = false;
-    this.lastTimestamp = performance.now();
     this.syncSignalsIfChanged(true);
   }
 
@@ -591,45 +600,78 @@ export class GamePresenter {
     );
   }
 
+  stepFrameForTesting(nowMs: number): void {
+    this.processAnimationFrame(nowMs);
+  }
+
+  private processAnimationFrame(now: number): void {
+    const currentPhase = this.engine.getState().phase;
+    if (currentPhase !== 'playing') {
+      // Congelar reloj y descartar tiempo acumulado mientras el juego está en pausa o modal
+      this.lastTimestamp = null;
+      this.simAccumulator = 0;
+      if (!this.renderedFrozenFrame) {
+        this.renderCurrentFrame();
+        this.renderedFrozenFrame = true;
+      }
+      if (this.modalInputLocked() && performance.now() >= this.modalUnlockAtMs) {
+        this.ngZone.run(() => this.modalInputLocked.set(false));
+      }
+      return;
+    }
+
+    if (this.lastTimestamp === null) {
+      this.lastTimestamp = now;
+      if (this.fpsWindowStart === null) {
+        this.fpsWindowStart = now;
+      }
+      return;
+    }
+
+    const frameDelta = Math.min(
+      BALANCE_LIMITS.MAX_FRAME_DELTA_SECONDS,
+      Math.max(0, (now - this.lastTimestamp) / 1000)
+    );
+    this.lastTimestamp = now;
+    this.simAccumulator += frameDelta;
+    this.renderedFrozenFrame = false;
+
+    const fixedStep = BALANCE_LIMITS.FIXED_SIM_STEP_SECONDS;
+    let stepped = false;
+    while (this.simAccumulator >= fixedStep && this.engine.getState().phase === 'playing') {
+      this.syncInputForFrame();
+      const sounds = this.engine.step(fixedStep, this.input);
+      this.input.reloadRequested = false;
+      this.simAccumulator -= fixedStep;
+      stepped = true;
+
+      for (let i = 0; i < sounds.length; i++) {
+        this.sound.play(sounds[i]);
+      }
+    }
+
+    if (stepped) {
+      this.renderCurrentFrame();
+      this.syncSignalsIfChanged(false);
+    }
+
+    if (this.fpsWindowStart === null) {
+      this.fpsWindowStart = now;
+    }
+    this.fpsFrames += 1;
+    if (now - this.fpsWindowStart >= 1000) {
+      const measured = Math.round((this.fpsFrames * 1000) / (now - this.fpsWindowStart));
+      this.fpsFrames = 0;
+      this.fpsWindowStart = now;
+      if (measured !== this.fps()) {
+        this.ngZone.run(() => this.fps.set(measured));
+      }
+    }
+  }
+
   private scheduleNextFrame(): void {
     this.rafId = requestAnimationFrame((now) => {
-      const dt = Math.min(0.05, Math.max(0, (now - this.lastTimestamp) / 1000));
-      this.lastTimestamp = now;
-
-      const currentPhase = this.engine.getState().phase;
-      if (currentPhase === 'playing') {
-        this.renderedFrozenFrame = false;
-        this.syncInputForFrame();
-
-        const sounds = this.engine.step(dt, this.input);
-        this.input.reloadRequested = false;
-
-        for (let i = 0; i < sounds.length; i++) {
-          this.sound.play(sounds[i]);
-        }
-
-        this.renderCurrentFrame();
-        this.syncSignalsIfChanged(false);
-
-        this.fpsFrames += 1;
-        if (now - this.fpsWindowStart >= 1000) {
-          const measured = Math.round((this.fpsFrames * 1000) / (now - this.fpsWindowStart));
-          this.fpsFrames = 0;
-          this.fpsWindowStart = now;
-          if (measured !== this.fps()) {
-            this.ngZone.run(() => this.fps.set(measured));
-          }
-        }
-      } else {
-        if (!this.renderedFrozenFrame) {
-          this.renderCurrentFrame();
-          this.renderedFrozenFrame = true;
-        }
-        if (this.modalInputLocked() && performance.now() >= this.modalUnlockAtMs) {
-          this.ngZone.run(() => this.modalInputLocked.set(false));
-        }
-      }
-
+      this.processAnimationFrame(now);
       this.scheduleNextFrame();
     });
   }

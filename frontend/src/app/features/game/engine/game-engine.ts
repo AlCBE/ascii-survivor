@@ -16,6 +16,7 @@ import { SYNERGY_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from './catalog';
 import {
   BALANCE_LIMITS,
   calculateElementalDamage,
+  calculateXpToNextLevel,
   resolveChillSpeedFactor
 } from './combat-balance';
 import { calculateCombatStats } from './stats-calculator';
@@ -208,7 +209,7 @@ export class GameEngine {
         passiveStormTimer: BALANCE_LIMITS.PASSIVE_STORM_INTERVAL,
         glacialStepTimer: 0.7,
         xp: 0,
-        xpToNext: 14,
+        xpToNext: calculateXpToNextLevel(1),
         level: 1,
         kills: 0,
         gold: 0,
@@ -1481,10 +1482,50 @@ export class GameEngine {
         y: enemy.y,
         value: enemy.xpValue,
         large: enemy.xpValue >= 13,
+        superGem: false,
         magnetized: false
       });
     } else {
-      p.xp += enemy.xpValue;
+      // Estilo Vampire Survivors: fusionar exceso en una Super-Gema en el suelo (nunca regalar XP al bolsillo)
+      this.mergeOverflowGem(enemy.xpValue, enemy.x, enemy.y);
+    }
+  }
+
+  private mergeOverflowGem(xpValue: number, dropX: number, dropY: number): void {
+    const p = this.state.player;
+    const gems = this.state.gems;
+    let target = gems.find((g) => g.superGem && !g.magnetized);
+
+    if (!target) {
+      let bestDistSq = Infinity;
+      for (let i = 0; i < gems.length; i++) {
+        const g = gems[i];
+        if (g.magnetized) continue;
+        const dx = g.x - p.x;
+        const dy = g.y - p.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          target = g;
+        }
+      }
+    }
+
+    if (!target) {
+      target = gems[0];
+    }
+
+    if (target) {
+      target.value += xpValue;
+      target.large = true;
+      target.superGem = true;
+      // Si la Super-Gema quedó demasiado lejos atrás, acercarla al borde visible para que sea recuperable
+      const dx = target.x - p.x;
+      const dy = target.y - p.y;
+      if (dx * dx + dy * dy > 900 * 900) {
+        target.x = dropX;
+        target.y = dropY;
+      }
     }
   }
 
@@ -1693,7 +1734,7 @@ export class GameEngine {
     if (p.xp >= p.xpToNext && this.state.phase === 'playing') {
       p.xp -= p.xpToNext;
       p.level += 1;
-      p.xpToNext = Math.round(14 + p.level * 12 + p.level * p.level * 1.5);
+      p.xpToNext = calculateXpToNextLevel(p.level);
       this.state.pendingUpgrades = generateUpgradeOptions(p, this.rng);
       this.state.phase = 'level_up';
       sounds.push('level_up');

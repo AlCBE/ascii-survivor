@@ -59,7 +59,11 @@ export const BALANCE_LIMITS = {
   MAX_GEMS: 95,
   MAX_PARTICLES: 90,
   MAX_FLOATING_TEXTS: 14,
-  MAX_FROST_ZONES: 6
+  MAX_FROST_ZONES: 6,
+
+  // Reloj de simulación fijo (Fixed Timestep Accumulator: 1s real = 1s de juego en 10-144 FPS)
+  FIXED_SIM_STEP_SECONDS: 1 / 60,
+  MAX_FRAME_DELTA_SECONDS: 0.25
 } as const;
 
 export const WEAPON_DPS_CORRIDORS: Record<WeaponRoleProfile, { min: number; max: number }> = {
@@ -100,6 +104,18 @@ export function calculateElementalDamage(
 export function calculateEnemyHpScale(elapsedSeconds: number): number {
   const minutes = Math.max(0, elapsedSeconds) / 60;
   return 1 + 0.22 * minutes + 0.018 * minutes * minutes;
+}
+
+/**
+ * Curva de experiencia en dos tramos calibrada estilo Vampire Survivors / 20 Minutes Till Dawn (OPEN-03):
+ * - Arranque ágil (Nvl 1→2 con 14 XP en ~15s; Nvl 11–12 cerca del min 4 para armar build base justa)
+ * - Rampa progresiva desde Nvl 9 y sostenida desde Nvl 15: ~Nvl 17–19 en min 10 y ~Nvl 23–25 en min 20
+ */
+export function calculateXpToNextLevel(level: number): number {
+  const n = Math.max(0, level - 1);
+  const mid = Math.max(0, level - 8);
+  const late = Math.max(0, level - 14);
+  return Math.round(14 + n * 14 + n * n * 3 + mid * mid * 38 + late * late * 60);
 }
 
 /**

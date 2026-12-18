@@ -6,20 +6,11 @@
 
 ## 1. Errores y Problemas Pendientes (NO Solucionados todavía)
 
-### [OPEN-03] Curva de XP demasiado acelerada y exceso de gemas (`MAX_GEMS`) directo al bolsillo
-- **Prioridad:** Alta (Balance — confirmado en simulacro masivo de **200 partidas** de 20 min)
-- **Síntoma:** En 200 partidas simuladas, al min `04:00` el promedio ya es **Nivel 17**, al min `08:00` **Nivel 29**, y al min `20:00` **Nivel 53.1** (`146/146` partidas que pasan el min 8 sobreviven hasta el min 20 con **0 muertes en los últimos 12 minutos**). Incluso el bot `random` gana `70–90%` porque obtiene las 32 mejoras, las 8/8 sinergias y ~20 corazones gratis vía `Sangre Nocturna`.
-- **Causa raíz:** Fórmula `xpToNext = 14 + level*12 + level²*1.5` demasiado baja para ~8.800 bajas en 20 min, y en `handleEnemyKilled()` cuando `gems.length >= 95` el XP sobrante se suma directo a `p.xp` sin tener que recogerlo.
-- **Solución propuesta:**
-  - Recalibrar `xpToNext` para finalizar una run de 20 min en **Nivel `22–26`** (primer Level-Up en `~18s`, Nivel 15 cerca del min 10, `2–4` sinergias por partida).
-  - Al llegar a `MAX_GEMS (95)`, **fusionar el valor** en una **Super-Gema concentrada** en el suelo (estilo *Vampire Survivors*) en lugar de acreditarlo gratis al bolsillo.
-
-### [OPEN-05] Curva de dificultad sin tensión en minutos 8–20 (0% de derrotas) y metodología de simulacros
-- **Prioridad:** Media-Alta (Balance — revisado tras analizar perfiles reales vs. bots de stress)
-- **Síntoma:** En partidas con comportamiento normal (`tactical`, `85–90%` victorias), el juego funciona bien al arranque, pero **entre el minuto `08:00` y el `20:00` no existe tensión real** (`0` derrotas en 146 partidas) porque la curva de XP (`OPEN-03`) entrega las 32 mejoras + 8/8 sinergias + ~20 corazones gratis antes de mitad de partida.
-- **Nota metodológica importante:** Los simulacros de balance **deben evaluar perfiles de jugador real** (esquivar amenazas, enfocar jefes, recoger XP con criterio y elegir ramas con sentido); los bots extremos (`straight_runner`, `random`) se reservan únicamente para **pruebas de estrés y detección de bugs**, nunca para decidir timing de jefes o nerfs.
-- **Solución propuesta:**
-  - Resolver primero `OPEN-03` (curva de XP a Nivel `22–26` + Super-Gema concentrada) y re-simular **exclusivamente con perfiles de jugador normal** para medir si los minutos `08:00–20:00` recuperan tensión justa y si las 4 armas quedan parejas sin necesidad de retrasar jefes artificialmente.
+### [OPEN-05] Exceso de Tomos gratuitos por jefes cada 90s (13 cofres/run) y reto en minutos 10–20
+- **Prioridad:** Media (Balance — se resolverá orgánicamente en el Sprint de **4 Jefes Épicos**)
+- **Estado actualizado tras `FIXED-11`:** Con la nueva curva de XP (`Nivel 24.0` en 20 min) y la Super-Gema, el juego dejó de escalar a Nivel 53 y recuperó muertes reales en el tramo `08:00–20:00` (`48 → 45` vivas en 80 partidas de jugador normal). Sin embargo, como el motor todavía usa el calendario heredado de `1` Jefe cada `90s` (`13` cofres en 20 min), `23` subidas de nivel + `12–13` Tomos de Jefe siguen sumando `~36` mejoras totales (completando las `32` del catálogo y las `8/8` sinergias).
+- **Nota metodológica vigente:** Todo simulacro de balance evalúa **exclusivamente perfiles de jugador real** (esquiva, foco a jefes, recolección y sinergias); los bots extremos (`straight_runner`, `random`) se reservan solo para pruebas de estrés/bugs.
+- **Solución planificada:** Al migrar al calendario oficial de **4 Jefes Épicos con 2 Fases** (`04:00`, `09:00`, `14:00`, `18:30` en `GAME_BALANCE_GUIDE.md §6`), los Tomos pasan de `13` a `4`, dejando una partida completa en `~27` mejoras totales y `2–4` sinergias exclusivas por run.
 
 ### [OPEN-04] Badge flotante "Powered by Netlify" en el hosting público gratuito
 - **Prioridad:** Baja (Estética de Deploy)
@@ -29,6 +20,22 @@
 ---
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
+
+### [FIXED-12] Desfase del reloj de partida (temporizador lento a <20 FPS y relojes mezclados)
+- **Síntoma:** Al jugar (especialmente en móvil o tras pausas/subidas de nivel), el temporizador de `20:00 → 00:00` se sentía irregular o más lento que el tiempo real.
+- **Causa raíz (3 fallos detectados en `game.presenter.ts`):**
+  1. **Relojes mezclados:** `start()`, `chooseUpgrade()` y `closeChestModal()` fijaban `lastTimestamp = performance.now()`, mientras `requestAnimationFrame` entregaba su propio `now` (`DOMHighResTimeStamp` de inicio de frame, desfasado `0–16ms`), descartando frames al reanudar.
+  2. **Reloj lento por debajo de 20 FPS:** `dt = Math.min(0.05, ...)` recortaba cada frame a `50ms` y descartaba el tiempo sobrante; a `15 FPS` (`66.7ms/frame`), `1` minuto real solo avanzaba `45s` en el contador.
+  3. **Física dependiente del framerate:** un `dt` variable producía distinta cadencia entre monitores de `144 Hz` y `30 Hz`, además de pausas constantes cada ~18s por las 53 subidas de nivel (`OPEN-03`).
+- **Solución:** Implementado **Fixed-Step Accumulator (`60 Hz`, `FIXED_SIM_STEP_SECONDS = 1/60`, `MAX_FRAME_DELTA_SECONDS = 0.25s`)** anclado estrictamente al `now` de `rAF` (tanto para simulación como para medición de FPS), congelando acumulador y timestamp durante Pausa/Level-Up/Cofres. Garantiza `1.000s` real = `1.000s` de juego entre `4` y `144 FPS` y protege contra saltos al cambiar de pestaña.
+- **Tests de regresión:** `stepFrameForTesting_ADiezFpsYCientoVeinteFpsYPausa_MantieneRelojEnTiempoRealExacto` en `game.presenter.spec.ts`.
+
+### [FIXED-11] Curva de XP desbocada (Nivel 53 en 20 min) y exceso de gemas directo al bolsillo *(antes `OPEN-03`)*
+- **Síntoma:** En 200 partidas simuladas, el jugador alcanzaba Nivel `17` al min 4, Nivel `29` al min 8 y Nivel `53.1` al min 20, recibiendo ~20 corazones gratis y XP teletransportada al bolsillo al superar `95` gemas.
+- **Solución:**
+  - Nueva curva en dos tramos `calculateXpToNextLevel(level)` en `combat-balance.ts`: arranque ágil (`14 XP` para Nvl 2 en `~13–20s`; Nvl `~12` al min 4) con rampa cuadrática desde Nvl 9 y Nvl 15 para culminar los 20 min exactamente en **Nivel `24.0`** (verificado en simulacro de 80 partidas con perfiles de jugador normal: `Min 1 = 3.7`, `Min 4 = 12.2`, `Min 8 = 17.0`, `Min 10 = 18.9`, `Min 15 = 22.0`, `Min 20 = 24.0`).
+  - Reemplazado el crédito gratuito de XP en `MAX_GEMS (95)` por **`mergeOverflowGem()` (Super-Gema concentrada estilo *Vampire Survivors*)**: fusiona el exceso en un cristal doble carmesí/crema (`#F2506E` + `#F3D7BF`) sobre el suelo, cacheado en `DawnRenderCache` y reubicado si queda a `> 900 px` atrás.
+- **Tests de regresión:** `step_ExcesoDeGemasEnMaxGems_FusionaEnSuperGemaEnSueloSinRegalarXpAlBolsillo` (`game-engine.spec.ts`), `calculateXpToNextLevel_CurvaDosTramos_ArrancaAgilYAcotaNivelFinalEn20Min` (`balance-invariants.spec.ts`) y `renderDawnFrame_ConSuperGema_DibujaContornoCrimsonYNucleoCream` (`canvas-renderer.spec.ts`).
 
 ### [FIXED-10] Teclas de movimiento (`WASD` / Flechas) atascadas tras elegir una mejora *(antes `OPEN-02`)*
 - **Síntoma:** Al presionar o mantener teclas de movimiento mientras se elegía una mejora en Level-Up, el héroe quedaba detenido hasta soltar y volver a apretar la tecla.

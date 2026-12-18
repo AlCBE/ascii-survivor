@@ -337,6 +337,7 @@ export interface XpGemState {
   y: number;
   value: number;
   large: boolean;
+  superGem?: boolean;
   magnetized: boolean;
 }
 

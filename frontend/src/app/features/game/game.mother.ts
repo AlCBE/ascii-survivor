@@ -140,6 +140,7 @@ export class GameMother {
       y: 20,
       value: 10,
       large: false,
+      superGem: false,
       magnetized: false,
       ...overrides
     };

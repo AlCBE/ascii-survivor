@@ -1,5 +1,6 @@
 import { GameMother } from '../game.mother';
 import { ALL_WEAPON_IDS } from './catalog';
+import { BALANCE_LIMITS } from './combat-balance';
 import { GameEngine } from './game-engine';
 
 describe('GameEngine (Till Dawn)', () => {
@@ -451,5 +452,42 @@ describe('GameEngine (Till Dawn)', () => {
     // Assert: se movió hacia +X y auto-apuntó hacia +Y (PI / 2)
     expect(player.x).toBeGreaterThan(0);
     expect(player.aimAngle).toBeCloseTo(Math.PI / 2, 1);
+  });
+
+  it('step_ExcesoDeGemasEnMaxGems_FusionaEnSuperGemaEnSueloSinRegalarXpAlBolsillo', () => {
+    // Arrange: llenar el suelo con MAX_GEMS fuera del imán y colocar enemigo con hp=0 (regresión OPEN-03)
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const mutable = engine.getState() as {
+      gems: ReturnType<typeof GameMother.crearXpGem>[];
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    for (let i = 0; i < BALANCE_LIMITS.MAX_GEMS; i++) {
+      mutable.gems.push(
+        GameMother.crearXpGem({ id: 2000 + i, x: 260 + i * 2, y: 0, value: 5, large: false, superGem: false })
+      );
+    }
+    mutable.enemies.push(GameMother.crearEnemy({ id: 3001, x: 300, y: 0, hp: 0, xpValue: 20 }));
+
+    // Act 1: el exceso se fusiona en una Super-Gema y NO va gratis a player.xp
+    engine.step(0.05, GameMother.crearInput());
+
+    const superGems = engine.getState().gems.filter((g) => g.superGem);
+    expect(engine.getState().player.xp).toBe(0);
+    expect(engine.getState().gems.length).toBe(BALANCE_LIMITS.MAX_GEMS);
+    expect(superGems.length).toBe(1);
+    expect(superGems[0].value).toBe(25);
+    expect(superGems[0].large).toBe(true);
+
+    // Act 2: si la Super-Gema quedó >900px atrás y cae otro exceso, se acumula y se acerca a la zona de drop
+    superGems[0].x = -1200;
+    superGems[0].y = 0;
+    mutable.enemies.push(GameMother.crearEnemy({ id: 3002, x: 240, y: 20, hp: 0, xpValue: 15 }));
+    engine.step(0.05, GameMother.crearInput());
+
+    // Assert 2
+    expect(engine.getState().player.xp).toBe(0);
+    expect(superGems[0].value).toBe(40);
+    expect(superGems[0].x).toBe(240);
+    expect(superGems[0].y).toBe(20);
   });
 });

@@ -127,4 +127,27 @@ describe('canvas-renderer (Gemas de XP)', () => {
     const firingNightRects = firingCtx.fillRects.filter((r) => r.color === 'rgba(37, 33, 48, 0.86)');
     expect(firingNightRects).toEqual(idleNightRects);
   });
+
+  it('renderDawnFrame_ConSuperGema_DibujaContornoCrimsonYNucleoCream', () => {
+    // Arrange
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng());
+    const state = engine.getState();
+    state.gems.push(
+      GameMother.crearXpGem({ id: 103, x: 50, y: 0, value: 120, large: true, superGem: true })
+    );
+    const { ctx, fillRects } = createFakeCanvasContext();
+
+    // Act
+    renderDawnFrame(
+      ctx,
+      { width: 800, height: 600, mouseX: 400, mouseY: 300, lightRadius: 210 },
+      state
+    );
+
+    // Assert: la Super-Gema usa exclusivamente la paleta oficial (#F2506E exterior + #F3D7BF núcleo)
+    const crimsonOuter = fillRects.find((r) => r.w === 14 && r.h === 14 && r.color === DAWN_PALETTE.crimson);
+    const creamCore = fillRects.find((r) => r.w === 8 && r.h === 8 && r.color === DAWN_PALETTE.cream);
+    expect(crimsonOuter).toBeDefined();
+    expect(creamCore).toBeDefined();
+  });
 });

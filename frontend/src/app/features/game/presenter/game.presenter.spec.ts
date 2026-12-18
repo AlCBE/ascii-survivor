@@ -230,4 +230,55 @@ describe('GamePresenter', () => {
     presenter.resetCurrentOrientationLayout();
     localStorage.clear();
   });
+
+  it('stepFrameForTesting_ADiezFpsYCientoVeinteFpsYPausa_MantieneRelojEnTiempoRealExacto', () => {
+    // Arrange: regresión de FIXED-12 (antes <20 FPS descartaba tiempo real y mezclaba performance.now con rAF)
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    // Act 1: 10 FPS durante 1.000s real (10 frames de 100ms; antes se truncaba a 0.50s!)
+    let t = 1000;
+    presenter.stepFrameForTesting(t);
+    for (let i = 0; i < 10; i++) {
+      t += 100;
+      presenter.stepFrameForTesting(t);
+    }
+    const remainingAfterLowFps = presenter.remainingSeconds();
+    const countdownAfter1s = presenter.formattedCountdown();
+    const measuredLowFps = presenter.fps();
+
+    // Act 2: 120 FPS durante 1.000s real (120 frames de 8.333ms)
+    for (let i = 0; i < 120; i++) {
+      t += 1000 / 120;
+      presenter.stepFrameForTesting(t);
+    }
+    const remainingAfterHighFps = presenter.remainingSeconds();
+    const measuredHighFps = presenter.fps();
+
+    // Act 3: pausa de 5 segundos reales no debe descontar tiempo del reloj
+    presenter.togglePause();
+    t += 5000;
+    presenter.stepFrameForTesting(t);
+    presenter.togglePause();
+    presenter.stepFrameForTesting(t + 16);
+    const remainingRightAfterResume = presenter.remainingSeconds();
+
+    // Act 4: cambio de pestaña de 10s se acota a MAX_FRAME_DELTA_SECONDS (0.25s) sin teletransporte
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { elapsedSeconds: number; remainingSeconds: number } };
+    }).engine;
+    const elapsedBeforeTabSwitch = engine.getState().elapsedSeconds;
+    presenter.stepFrameForTesting(t + 10_016);
+    const elapsedDeltaTabSwitch = engine.getState().elapsedSeconds - elapsedBeforeTabSwitch;
+
+    // Assert
+    expect(remainingAfterLowFps).toBeCloseTo(1199, 1);
+    expect(countdownAfter1s).toBe('19:59');
+    expect(measuredLowFps).toBe(10);
+    expect(remainingAfterHighFps).toBeCloseTo(1198, 1);
+    expect(measuredHighFps).toBeGreaterThanOrEqual(115);
+    expect(remainingRightAfterResume).toBeCloseTo(remainingAfterHighFps, 2);
+    expect(elapsedDeltaTabSwitch).toBeLessThanOrEqual(0.26);
+    expect(elapsedDeltaTabSwitch).toBeGreaterThanOrEqual(0.24);
+  });
 });

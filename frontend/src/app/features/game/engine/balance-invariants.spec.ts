@@ -14,6 +14,7 @@ import {
   calculateElementalDamage,
   calculateEnemyHpScale,
   calculateSustainedWeaponDps,
+  calculateXpToNextLevel,
   resolveChillSpeedFactor
 } from './combat-balance';
 import { GameEngine } from './game-engine';
@@ -195,5 +196,30 @@ describe('Balance Invariants (GAME_BALANCE_GUIDE)', () => {
     expect(engine.getState().player.hearts).toBe(3);
     expect(engine.getState().enemyBullets.length).toBe(1);
     expect(engine.getState().enemyBullets[0].id).toBe(2);
+  });
+
+  it('calculateXpToNextLevel_CurvaDosTramos_ArrancaAgilYAcotaNivelFinalEn20Min', () => {
+    // Arrange & Act
+    const lvl1 = calculateXpToNextLevel(1);
+    let cumToLvl10 = 0;
+    let cumToLvl25 = 0;
+    let cumToLvl40 = 0;
+    let previous = 0;
+
+    for (let level = 1; level <= 40; level++) {
+      const req = calculateXpToNextLevel(level);
+      expect(req).toBeGreaterThan(previous);
+      previous = req;
+      if (level < 10) cumToLvl10 += req;
+      if (level < 25) cumToLvl25 += req;
+      if (level < 40) cumToLvl40 += req;
+    }
+
+    // Assert: arranque rápido (Nvl 2 en ~15s), Nvl 10 ágil, Nvl 25 en presupuesto 20 min (~90-115k XP) y Nvl 40 inalcanzable
+    expect(lvl1).toBeLessThanOrEqual(16);
+    expect(cumToLvl10).toBeLessThan(1500);
+    expect(cumToLvl25).toBeGreaterThanOrEqual(80_000);
+    expect(cumToLvl25).toBeLessThanOrEqual(130_000);
+    expect(cumToLvl40).toBeGreaterThan(450_000);
   });
 });

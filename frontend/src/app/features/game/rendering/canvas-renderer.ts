@@ -31,6 +31,7 @@ class DawnRenderCache {
   private haloCanvas: HTMLCanvasElement | null = null;
   private smallGemCanvas: HTMLCanvasElement | null = null;
   private largeGemCanvas: HTMLCanvasElement | null = null;
+  private superGemCanvas: HTMLCanvasElement | null = null;
   private enemySprites = new Map<string, HTMLCanvasElement>();
 
   getFloorPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
@@ -277,6 +278,51 @@ class DawnRenderCache {
     }
     return c;
   }
+
+  getSuperGemSprite(): HTMLCanvasElement | null {
+    if (this.superGemCanvas) return this.superGemCanvas;
+    if (typeof document === 'undefined') return null;
+
+    const size = 28;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const gctx = c.getContext('2d');
+    if (!gctx) return null;
+
+    const half = size / 2;
+
+    // Aura radiante carmesí + crema para distinguir la Super-Gema concentrada
+    gctx.fillStyle = 'rgba(242, 80, 110, 0.34)';
+    gctx.beginPath();
+    gctx.arc(half, half, 12.5, 0, Math.PI * 2);
+    gctx.fill();
+
+    // Doble rombo (#F2506E exterior, #F3D7BF núcleo brillante)
+    gctx.fillStyle = DAWN_PALETTE.crimson;
+    gctx.strokeStyle = DAWN_PALETTE.void;
+    gctx.lineWidth = 1.8;
+    gctx.beginPath();
+    gctx.moveTo(half, half - 10);
+    gctx.lineTo(half + 8, half);
+    gctx.lineTo(half, half + 10);
+    gctx.lineTo(half - 8, half);
+    gctx.closePath();
+    gctx.fill();
+    gctx.stroke();
+
+    gctx.fillStyle = XP_GEM_FILL_COLOR;
+    gctx.beginPath();
+    gctx.moveTo(half, half - 6);
+    gctx.lineTo(half + 4.8, half);
+    gctx.lineTo(half, half + 6);
+    gctx.lineTo(half - 4.8, half);
+    gctx.closePath();
+    gctx.fill();
+
+    this.superGemCanvas = c;
+    return c;
+  }
 }
 
 const renderCache = new DawnRenderCache();
@@ -453,18 +499,22 @@ function drawGems(
 
   const smallSprite = renderCache.getGemSprite(false);
   const largeSprite = renderCache.getGemSprite(true);
+  const superSprite = renderCache.getSuperGemSprite();
 
-  if (smallSprite && largeSprite) {
+  if (smallSprite && largeSprite && superSprite) {
     const smallHalf = smallSprite.width / 2;
     const largeHalf = largeSprite.width / 2;
+    const superHalf = superSprite.width / 2;
 
     for (let i = 0; i < gems.length; i++) {
       const g = gems[i];
       const sx = g.x - camX;
       const sy = g.y - camY;
-      if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
+      if (sx < -18 || sx > width + 18 || sy < -18 || sy > height + 18) continue;
 
-      if (g.large) {
+      if (g.superGem) {
+        ctx.drawImage(superSprite, sx - superHalf, sy - superHalf);
+      } else if (g.large) {
         ctx.drawImage(largeSprite, sx - largeHalf, sy - largeHalf);
       } else {
         ctx.drawImage(smallSprite, sx - smallHalf, sy - smallHalf);
@@ -473,15 +523,25 @@ function drawGems(
     return;
   }
 
-  // Fallback batched (entornos sin contexto 2D offscreen) usando borde #252130 y relleno #F3D7BF
+  // Fallback batched (entornos sin contexto 2D offscreen) usando borde #252130, #F2506E (Super-Gema) y #F3D7BF
   ctx.fillStyle = DAWN_PALETTE.void;
   for (let i = 0; i < gems.length; i++) {
     const g = gems[i];
     const sx = g.x - camX;
     const sy = g.y - camY;
-    if (sx < -14 || sx > width + 14 || sy < -14 || sy > height + 14) continue;
-    const half = g.large ? 6 : 4.5;
+    if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
+    const half = g.superGem ? 8 : g.large ? 6 : 4.5;
     ctx.fillRect(sx - half, sy - half, half * 2, half * 2);
+  }
+
+  ctx.fillStyle = DAWN_PALETTE.crimson;
+  for (let i = 0; i < gems.length; i++) {
+    const g = gems[i];
+    if (!g.superGem) continue;
+    const sx = g.x - camX;
+    const sy = g.y - camY;
+    if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
+    ctx.fillRect(sx - 7, sy - 7, 14, 14);
   }
 
   ctx.fillStyle = XP_GEM_FILL_COLOR;
@@ -489,8 +549,8 @@ function drawGems(
     const g = gems[i];
     const sx = g.x - camX;
     const sy = g.y - camY;
-    if (sx < -14 || sx > width + 14 || sy < -14 || sy > height + 14) continue;
-    const half = g.large ? 5 : 3.5;
+    if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
+    const half = g.superGem ? 4 : g.large ? 5 : 3.5;
     ctx.fillRect(sx - half, sy - half, half * 2, half * 2);
   }
 }
