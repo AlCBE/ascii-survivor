@@ -339,4 +339,48 @@ describe('GamePresenter', () => {
     expect(presenter.ownedUpgradesDetail()).toBe(ownedRef);
     expect(presenter.fps()).toBeGreaterThanOrEqual(55);
   });
+
+  it('handleKeyDown_EnModalChestConTresOpciones_Respeta400msYEligeConTecla1ActualizandoCodice', () => {
+    // Arrange
+    let nowMs = 3000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { phase: string; pendingChestOptions: unknown[] } };
+    }).engine;
+    const state = engine.getState();
+    state.phase = 'chest';
+    state.pendingChestOptions = [
+      {
+        id: 'tome:strategist_tome',
+        tomeId: 'strategist_tome',
+        category: 'tactical',
+        categoryLabel: '◈ TOMO TÁCTICO',
+        title: 'Tomo del Estratega',
+        tag: 'CTRL+',
+        upside: '+4 Rerolls',
+        description: 'Control del azar',
+        accent: 'sage',
+        goldBonus: 50
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+
+    // Act 1: antes de 400ms se bloquea tecla 1
+    nowMs += 150;
+    presenter.handleKeyDown('1');
+    expect(presenter.phase()).toBe('chest');
+
+    // Act 2: tras 400ms tecla 1 elige el Tomo y actualiza ownedBossTomes + rerolls
+    nowMs += MODAL_INPUT_GUARD_MS;
+    presenter.handleKeyDown('1');
+
+    // Assert
+    expect(presenter.phase()).toBe('playing');
+    expect(presenter.ownedBossTomes().length).toBe(1);
+    expect(presenter.ownedBossTomes()[0].id).toBe('strategist_tome');
+    expect(presenter.rerollsLeft()).toBe(8);
+  });
 });

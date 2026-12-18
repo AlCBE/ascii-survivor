@@ -2,10 +2,12 @@ import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
 import {
+  CodexBossTomeEntry,
   CodexBranchTree,
   CodexSynergyEntry,
   CodexUpgradeNode,
   buildBranchTrees,
+  buildOwnedBossTomesList,
   buildOwnedUpgradesList,
   buildSynergyGuide
 } from '../engine/build-codex';
@@ -19,6 +21,7 @@ import {
 } from '../engine/orientation-controller';
 import { TouchController } from '../engine/touch-controls';
 import {
+  BossChestOption,
   ChestReward,
   GamePhase,
   InputState,
@@ -94,6 +97,7 @@ export class GamePresenter {
   private lastCombatHudSignature = '';
   private lastBuildSignature = '';
   private lastPendingSignature = '';
+  private lastPendingChestSignature = '';
   private lastHudSyncMs = 0;
   private lastObservedPhase: GamePhase = 'playing';
   private modalUnlockAtMs = 0;
@@ -120,6 +124,7 @@ export class GamePresenter {
   readonly holyShieldCooldownSec = signal(0);
   readonly empoweredMagShots = signal(0);
   readonly ownedUpgradesDetail = signal<CodexUpgradeNode[]>([]);
+  readonly ownedBossTomes = signal<CodexBossTomeEntry[]>([]);
   readonly branchTrees = signal<CodexBranchTree[]>(buildBranchTrees({}));
   readonly synergyGuide = signal<CodexSynergyEntry[]>(buildSynergyGuide({}, []));
   readonly xp = signal(0);
@@ -135,6 +140,7 @@ export class GamePresenter {
   readonly showFps = signal(false);
   readonly activeUpgrades = signal<ActiveUpgradeChip[]>([]);
   readonly pendingUpgrades = signal<UpgradeOption[]>([]);
+  readonly pendingChestOptions = signal<BossChestOption[]>([]);
   readonly lastChestReward = signal<ChestReward | null>(null);
   readonly synergyBanner = signal<string | null>(null);
   readonly muted = this.sound.muted;
@@ -366,6 +372,25 @@ export class GamePresenter {
     }
   }
 
+  chooseChestOption(optionId: string): void {
+    if (this.isModalInputBlocked()) {
+      return;
+    }
+    if (this.engine.chooseChestOption(optionId)) {
+      this.clearTransientPointerInput();
+      this.syncDirectionalKeysFromHeld();
+      this.blurActiveElement();
+      this.modalUnlockAtMs = 0;
+      this.modalInputLocked.set(false);
+      this.lastTimestamp = null;
+      this.simAccumulator = 0;
+      this.fpsWindowStart = null;
+      this.fpsFrames = 0;
+      this.renderedFrozenFrame = false;
+      this.syncSignalsIfChanged(true);
+    }
+  }
+
   closeChestModal(): void {
     if (this.isModalInputBlocked()) {
       return;
@@ -471,8 +496,22 @@ export class GamePresenter {
       return;
     }
 
-    if (this.phase() === 'chest' && (k === 'enter' || k === ' ')) {
-      this.closeChestModal();
+    if (this.phase() === 'chest') {
+      if (this.isModalInputBlocked()) {
+        return;
+      }
+      const chestOptions = this.pendingChestOptions();
+      if (chestOptions.length > 0) {
+        const idx = Number(k) - 1;
+        const option = chestOptions[idx];
+        if (option) {
+          this.chooseChestOption(option.id);
+        }
+        return;
+      }
+      if (k === 'enter' || k === ' ') {
+        this.closeChestModal();
+      }
       return;
     }
   }
@@ -736,6 +775,7 @@ export class GamePresenter {
     this.lastCombatHudSignature = '';
     this.lastBuildSignature = '';
     this.lastPendingSignature = '';
+    this.lastPendingChestSignature = '';
     this.lastHudSyncMs = 0;
   }
 
@@ -748,7 +788,7 @@ export class GamePresenter {
         sig += `${id}:${lvl},`;
       }
     }
-    return `${sig}|${p.synergies.join(',')}`;
+    return `${sig}|${p.synergies.join(',')}|${p.bossTomes.join(',')}`;
   }
 
   private syncSignalsIfChanged(force: boolean, nowMs = performance.now()): void {
@@ -756,6 +796,7 @@ export class GamePresenter {
     const p = state.player;
     const sec = Math.ceil(state.remainingSeconds);
     const pendingSignature = state.pendingUpgrades.map((u) => u.id).join(',');
+    const pendingChestSignature = state.pendingChestOptions.map((c) => c.id).join(',');
 
     const criticalSignature = [
       state.phase,
@@ -770,7 +811,8 @@ export class GamePresenter {
       Math.ceil(p.holyShieldCooldown),
       p.empoweredMagShots > 0 ? 1 : 0,
       state.lastSynergyBanner ?? '',
-      pendingSignature
+      pendingSignature,
+      pendingChestSignature
     ].join('|');
 
     const combatSignature = `${p.ammo}|${p.maxAmmo}|${p.xp}|${p.xpToNext}|${p.kills}|${p.gold}`;
@@ -800,6 +842,11 @@ export class GamePresenter {
     const pendingChanged = force || pendingSignature !== this.lastPendingSignature;
     if (pendingChanged) {
       this.lastPendingSignature = pendingSignature;
+    }
+
+    const pendingChestChanged = force || pendingChestSignature !== this.lastPendingChestSignature;
+    if (pendingChestChanged) {
+      this.lastPendingChestSignature = pendingChestSignature;
     }
 
     const enteringGuardedModal =
@@ -841,12 +888,17 @@ export class GamePresenter {
         this.pendingUpgrades.set(state.pendingUpgrades);
       }
 
+      if (pendingChestChanged) {
+        this.pendingChestOptions.set(state.pendingChestOptions);
+      }
+
       // Solo reconstruir chips, códice y árboles cuando cambia realmente la build (0x/seg en combate)
       if (buildChanged) {
         const weaponDef = WEAPON_CATALOG[p.weaponId];
         this.weaponName.set(weaponDef.name);
         this.currentWeapon.set(weaponDef);
         this.ownedUpgradesDetail.set(buildOwnedUpgradesList(p.upgrades));
+        this.ownedBossTomes.set(buildOwnedBossTomesList(p.bossTomes));
         this.branchTrees.set(buildBranchTrees(p.upgrades));
         this.synergyGuide.set(buildSynergyGuide(p.upgrades, p.synergies));
 

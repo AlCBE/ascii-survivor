@@ -141,7 +141,8 @@ Ninguna combinación de mejoras, sinergias o runas permanentes puede cruzar esto
 | Pasivas de arma y procs por disparo (Vórtice, Chispa, Bola de Fuego) | Cooldown interno obligatorio (`Vórtice ≥ 4.5s`, `Chispa ≥ 0.22s`, `Bola ≥ 0.55s`, `Último Aliento ≥ 0.80s`) | Impide exploits con armas ultra rápidas o `Mini-Cargador` |
 | Daño plano en mejoras (`+X` por bala) | **Prohibido en mejoras globales** (usar `%` relativo) | Evita multiplicar desproporcionadamente a `SMG` / `Escopeta` |
 | Velocidad del jugador máxima | `≤ 390 px/s` | Mantiene legible el mapa, la cámara y el control táctil |
-| Enemigos / Gemas / Partículas / Textos simultáneos | Caps estrictos en `GameEngine` | Garantiza **60–120 FPS** constantes en navegador y móvil |
+| Pisos seguros de Trade-Off (*Kiss-Curse*) | `maxHearts ≥ 1`, `magazineSize ≥ 1`, `damage ≥ 25%` base, `fireRate ≥ 0.45/s`, `lightRadius ≥ 115 px`, `firingMoveFactor ≥ 0.42`, `bounces ≤ 8` | Impide que apilar castigos/pactos trabe el arma o deje la pantalla ilegible |
+| Enemigos / Balas jugador / Gemas / Partículas / Textos simultáneos | Caps estrictos en `GameEngine` (`MAX_PLAYER_BULLETS = 160`, `MAX_GEMS = 95`, `MAX_ENEMIES = 110`) | Garantiza **60–120 FPS** constantes en navegador y móvil |
 
 ### 3.5 Objetivo de *Time-To-Kill* (TTK) por Enemigo
 Si al probar una build promedio los tiempos se salen de estas bandas, hay que recalibrar:
@@ -152,16 +153,24 @@ Si al probar una build promedio los tiempos se salen de estas bandas, hay que re
 
 ---
 
-## 4. Protección Anti-RNG y Toma de Decisiones en Level-Up
+## 4. Protección Anti-RNG, Afinidad Orgánica y Tomos de Jefe
 
-Para evitar la frustración típica de los roguelites (no encontrar piezas de tu build):
-1. **Rerolls por partida:** `2` rerolls base por partida (modificables por armas como el Revólver).
-2. **Pool inteligente (sin dilución):**
-   - Mantener el total de ramas activas acotado (`≤ 8` ramas simultáneas).
-   - Al generar las 3 cartas de Level-Up, cuando el jugador ya abrió ramas o tiene sinergias listas:
-     - Priorizar al menos **1 carta que avance una rama activa o desbloquee una Sinergia**, dejando las otras 2 para decidir entre profundizar, cubrir una debilidad del Triángulo de Build o pivotar.
-3. **Visibilidad de Sinergias:** toda carta que complete una Sinergia debe mostrar claramente el aviso `★ DESBLOQUEA <SINERGIA>`.
-4. **Dificultad escalable opcional (futuro — "Noches I a V"):** para jugadores expertos que ya dominan la noche normal, agregar modificadores claros y elegibles (más velocidad de proyectiles enemigos, élites antes, jefes con patrón extra) con bonus de almas, sin arruinar el modo estándar para jugadores nuevos.
+Para evitar tanto el azar frustrante como las partidas siempre idénticas:
+1. **Rerolls por partida:** `2` rerolls base (`4` con Revólver, `+4` extra con *Tomo del Estratega*).
+2. **Pool con Probabilidad Ponderada (Afinidad Orgánica — 10 Ramas · 40 Nodos · 12 Sinergias):**
+   - Incluye 8 ramas clásicas + 2 ramas de intercambio de estadísticas (*Pacto de Cristal* para Glass Cannon y *Sobremarcha* para cadencia/rebotes/ráfagas) con ventajas `▲` y castigos `▼` explícitos.
+   - Al sortear cartas de Level-Up, cada nodo recibe peso dinámico sin forzar el 100%:
+     - **`1.0×`** rama nueva (`T1`).
+     - **`2.4×`** continuación (`T2`/`T3`) de una rama ya abierta.
+     - **`3.2×`** (`4.0×` si también es rama activa) carta que completa una **Sinergia**.
+     - **`× 1.4`** afinidad suave hacia el estilo predominante (*Estadísticas/Armas* vs *Elemental/Invocaciones*).
+3. **Cofre de Jefe de 3 Recompensas Exclusivas (4 hitos: `04:00`, `08:00`, `12:00`, `16:00`):**
+   - Cada cofre ofrece **3 opciones exclusivas** (con guardia anti-misclick `400ms` y `+50 Almas`):
+     - **✦ Tomo Directo (4 variantes):** potencia ofensiva o cierra sinergias.
+     - **◈ Tomo Táctico / Indirecto (4 variantes):** economía de build (*Estratega* 4 opciones/Level-Up, *Relojero* `-25%` CDs, *Imán Abisal*, *Bastión Vivo*).
+     - **☠ Pacto Maldito (6 variantes, `~65%` chance y garantizado en los primeros 2 Jefes):** multiplicadores extremos o mecánicas de alto riesgo (*Cristal `1 ♥`*, *Cañón Colosal*, *Rebote Frenético*, *Recámara Rota*, *Eclipse Ciego*, *Postura Firme*) que premian habilidad e intelecto de build.
+4. **Visibilidad de Sinergias:** toda carta que complete una Sinergia muestra `★ DESBLOQUEA <SINERGIA>` y todo el árbol de 10 ramas + 12 sinergias + Tomos activos es consultable en el Códice (`MI BUILD Y RAMAS`).
+5. **Dificultad escalable opcional (futuro — "Noches I a V"):** para jugadores expertos que ya dominan la noche normal, agregar modificadores claros y elegibles con bonus de almas, sin arruinar el modo estándar para jugadores nuevos.
 
 ---
 

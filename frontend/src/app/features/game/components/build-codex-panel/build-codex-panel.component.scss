@@ -78,6 +78,31 @@
   line-height: 1.45;
 }
 
+.codex-tomes-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.codex-section-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--dawn-crimson);
+}
+
+.codex-up {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--dawn-cream);
+}
+
+.codex-down {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--dawn-crimson);
+}
+
 .owned-list,
 .synergies-list {
   display: flex;

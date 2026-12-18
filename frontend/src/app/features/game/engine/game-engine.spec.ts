@@ -238,9 +238,9 @@ describe('GameEngine (Till Dawn)', () => {
     expect(engine.getState().player.holyShieldCooldown).toBeGreaterThan(0);
   });
 
-  it('step_JefeDerrotado_SueltaTomoYAbreModalChest', () => {
+  it('step_JefeDerrotado_SueltaTomoConTresOpcionesYAplicaEleccion', () => {
     // Arrange
-    const engine = new GameEngine({}, GameMother.crearRng([0.2]), 'crossbow');
+    const engine = new GameEngine({}, GameMother.crearRng([0.2, 0.4, 0.3]), 'crossbow');
     const mutable = engine.getState() as { enemies: unknown[] };
     mutable.enemies.push(GameMother.crearEnemy({ id: 700, x: 25, y: 0, hp: 10, isBoss: true, kind: 'boss' }));
 
@@ -250,11 +250,14 @@ describe('GameEngine (Till Dawn)', () => {
       if (engine.getState().phase === 'chest') break;
     }
 
-    // Assert
+    // Assert: abre modal chest con 3 opciones exclusivas de Jefe
     expect(engine.getState().phase).toBe('chest');
-    expect(engine.getState().lastChestReward).not.toBeNull();
-    engine.closeChestModal();
+    expect(engine.getState().pendingChestOptions.length).toBe(3);
+
+    const picked = engine.getState().pendingChestOptions[0];
+    expect(engine.chooseChestOption(picked.id)).toBe(true);
     expect(engine.getState().phase).toBe('playing');
+    expect(engine.getState().player.bossTomes).toContain(picked.tomeId);
   });
 
   it('step_ImpactoDeBalaEnemigaConOtrasBalasEnPantalla_LimpiaSinDejarUndefined', () => {
@@ -532,5 +535,66 @@ describe('GameEngine (Till Dawn)', () => {
     const bullets = engine.getState().bullets;
     expect(bullets.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_PLAYER_BULLETS);
     expect(bullets.some((b) => !b.isSplinter)).toBe(true);
+  });
+
+  it('step_SinergiasTradeOffYImanAbisal_ActivanTamborRelampagoEscudoDeVidrioYAspiranMapa', () => {
+    // Arrange: Tambor Relámpago + Escudo de Vidrio + Imán Abisal
+    const engine = new GameEngine({}, GameMother.crearRng([0.2]), 'revolver');
+    const mutable = engine.getState() as {
+      phase: string;
+      player: {
+        ammo: number;
+        upgrades: Record<string, number>;
+        synergies: string[];
+        holyShieldReady: boolean;
+      };
+      enemies: unknown[];
+      gems: ReturnType<typeof GameMother.crearXpGem>[];
+      pendingChestOptions: unknown[];
+    };
+    mutable.player.upgrades = {
+      frenzy_trigger: 1,
+      short_salvo: 1,
+      quick_hands: 1,
+      crystal_edge: 1,
+      swift_steps: 1,
+      holy_shield: 1
+    };
+    mutable.player.synergies = ['lightning_drum', 'glass_aegis'];
+    mutable.player.ammo = 1;
+    mutable.player.holyShieldReady = true;
+    mutable.gems.push(GameMother.crearXpGem({ id: 777, x: 500, y: 0, value: 10, magnetized: false }));
+
+    // Act 1: disparar última bala dispara los proyectiles base + descarga extra de 3 balas (Tambor Relámpago)
+    engine.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    const splintersFired = engine.getState().bullets.filter((b) => b.isSplinter).length;
+
+    // Act 2: recibir golpe con Escudo de Vidrio da 2.0s de invulnerabilidad + boost de velocidad
+    mutable.enemies.push(GameMother.crearEnemy({ id: 778, x: 0, y: 0, hp: 500 }));
+    engine.step(0.02, GameMother.crearInput());
+
+    // Act 3: elegir Tomo del Imán Abisal magnetiza todas las gemas del mapa
+    mutable.phase = 'chest';
+    mutable.pendingChestOptions = [
+      {
+        id: 'tome:abyssal_magnet',
+        tomeId: 'abyssal_magnet',
+        category: 'tactical',
+        categoryLabel: '◈ TOMO TÁCTICO',
+        title: 'Tomo del Imán Abisal',
+        tag: 'IMÁN+',
+        upside: '',
+        description: '',
+        accent: 'sage',
+        goldBonus: 50
+      }
+    ];
+    engine.chooseChestOption('tome:abyssal_magnet');
+
+    // Assert
+    expect(splintersFired).toBe(3);
+    expect(engine.getState().player.invulnerableTimer).toBeGreaterThanOrEqual(1.9);
+    expect(engine.getState().player.glassAegisBoostTimer).toBeGreaterThanOrEqual(1.9);
+    expect(engine.getState().gems[0].magnetized).toBe(true);
   });
 });

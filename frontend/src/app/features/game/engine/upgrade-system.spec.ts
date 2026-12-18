@@ -1,7 +1,9 @@
 import { GameMother } from '../game.mother';
 import { ALL_UPGRADE_IDS, UPGRADE_CATALOG } from './catalog';
 import {
+  ORGANIC_WEIGHTS,
   applyUpgradeOption,
+  calculateOrganicUpgradeWeight,
   generateUpgradeOptions,
   isUpgradeEligible,
   resolveTomeChestReward
@@ -153,5 +155,63 @@ describe('upgrade-system', () => {
     // Assert 2
     expect(ancestral.title).toBe('TOMO ANCESTRAL');
     expect(maxedPlayer.hearts).toBe(3);
+  });
+
+  it('calculateOrganicUpgradeWeight_RamaActivaSinergiaYEstilo_InclinaProbabilidadSinGarantizar100', () => {
+    // Arrange: jugador con 2 cartas de estadísticas (frenzy_trigger + quick_hands)
+    const player = GameMother.crearPlayer({
+      upgrades: { frenzy_trigger: 1, quick_hands: 1 }
+    });
+    const activeBranches = new Set<'overdrive' | 'reload'>(['overdrive', 'reload']);
+
+    // Act: comparar pesos de rama fría elemental vs continuación T2 vs carta que cierra Sinergia (short_salvo -> Tambor Relámpago)
+    const coldElementalWeight = calculateOrganicUpgradeWeight(
+      player,
+      'crimson_flame',
+      activeBranches,
+      'stats'
+    );
+    const activeBranchT2Weight = calculateOrganicUpgradeWeight(
+      player,
+      'chaos_ricochet',
+      activeBranches,
+      'stats'
+    );
+    const synergyActiveWeight = calculateOrganicUpgradeWeight(
+      player,
+      'short_salvo',
+      activeBranches,
+      'stats'
+    );
+
+    // Simular 200 sorteos deterministas: short_salvo/chaos_ricochet salen mucho más que crimson_flame, pero crimson_flame aún sale
+    let seed = 42;
+    const rng = {
+      next: () => {
+        seed = (1664525 * seed + 1013904223) >>> 0;
+        return seed / 0xffffffff;
+      }
+    };
+    let shortSalvoCount = 0;
+    let flameCount = 0;
+    for (let i = 0; i < 200; i++) {
+      const opts = generateUpgradeOptions(player, rng, 3);
+      if (opts.some((o) => o.upgradeId === 'short_salvo')) shortSalvoCount += 1;
+      if (opts.some((o) => o.upgradeId === 'crimson_flame')) flameCount += 1;
+    }
+
+    // Assert
+    expect(coldElementalWeight).toBe(ORGANIC_WEIGHTS.NEW_BRANCH_BASE);
+    expect(activeBranchT2Weight).toBeCloseTo(
+      ORGANIC_WEIGHTS.ACTIVE_BRANCH_CONTINUATION * ORGANIC_WEIGHTS.DOMINANT_PLAYSTYLE_MULTIPLIER,
+      2
+    );
+    expect(synergyActiveWeight).toBeCloseTo(
+      ORGANIC_WEIGHTS.SYNERGY_IN_ACTIVE_BRANCH * ORGANIC_WEIGHTS.DOMINANT_PLAYSTYLE_MULTIPLIER,
+      2
+    );
+    expect(shortSalvoCount).toBeGreaterThan(flameCount * 2);
+    expect(shortSalvoCount).toBeLessThan(200);
+    expect(flameCount).toBeGreaterThan(0);
   });
 });

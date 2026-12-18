@@ -152,7 +152,7 @@
         </div>
         <h2>ELEGÍ UNA MEJORA</h2>
 
-        <div class="upgrade-list">
+        <div class="upgrade-list" [class.upgrade-list--four]="presenter.pendingUpgrades().length >= 4">
           @for (option of presenter.pendingUpgrades(); track option.id; let idx = $index) {
             <button
               type="button"
@@ -167,7 +167,18 @@
                 <strong class="upgrade-title">{{ option.title }}</strong>
                 <span class="upgrade-lvl">{{ option.levelLabel }}</span>
               </div>
-              <p class="upgrade-desc">{{ option.description }}</p>
+              @if (option.upside || option.downside) {
+                <div class="tradeoff-rows">
+                  @if (option.upside) {
+                    <span class="tradeoff-up">▲ {{ option.upside }}</span>
+                  }
+                  @if (option.downside) {
+                    <span class="tradeoff-down">▼ {{ option.downside }}</span>
+                  }
+                </div>
+              } @else {
+                <p class="upgrade-desc">{{ option.description }}</p>
+              }
               @if (option.synergyHint) {
                 <span class="synergy-hint">★ DESBLOQUEA {{ option.synergyHint }}</span>
               }
@@ -178,28 +189,73 @@
     </div>
   }
 
-  <!-- Modal: TOMO DE JEFE -->
-  @if (presenter.phase() === 'chest' && presenter.lastChestReward(); as reward) {
+  <!-- Modal: TOMO DE JEFE (3 Recompensas Elegibles: Directo · Táctico · Pacto Maldito) -->
+  @if (presenter.phase() === 'chest') {
     <div class="overlay" role="dialog" aria-label="Tomo de jefe">
-      <div
-        class="modal modal--compact dawn-panel"
-        [class.modal--guard]="presenter.modalInputLocked()"
-      >
-        <span class="dawn-badge dawn-badge--crimson">TOMO DE JEFE</span>
-        <h2>{{ reward.title }}</h2>
-        <div class="chest-highlight">{{ reward.highlight }}</div>
-        <p class="modal-text">{{ reward.subtitle }}</p>
-        <p class="souls-reward">+ {{ reward.goldBonus }} ALMAS</p>
-
-        <button
-          type="button"
-          class="dawn-btn dawn-btn--crimson"
-          [disabled]="presenter.modalInputLocked()"
-          (click)="presenter.closeChestModal()"
+      @if (presenter.pendingChestOptions().length > 0) {
+        <div
+          class="modal modal--chest dawn-panel"
+          [class.modal--guard]="presenter.modalInputLocked()"
         >
-          CONTINUAR [ENTER]
-        </button>
-      </div>
+          <span class="dawn-badge dawn-badge--crimson">TOMO DEL JEFE · +50 ✦ ALMAS</span>
+          <h2>ELEGÍ TU RECOMPENSA</h2>
+
+          <div class="upgrade-list">
+            @for (opt of presenter.pendingChestOptions(); track opt.id; let idx = $index) {
+              <button
+                type="button"
+                class="upgrade-card"
+                [class]="'upgrade-card upgrade-card--' + opt.accent"
+                [class.upgrade-card--pact]="opt.category === 'pact'"
+                [disabled]="presenter.modalInputLocked()"
+                (click)="presenter.chooseChestOption(opt.id)"
+              >
+                <div class="upgrade-head">
+                  <span class="upgrade-key">[{{ idx + 1 }}]</span>
+                  <span class="upgrade-tag">{{ opt.tag }}</span>
+                  <strong class="upgrade-title">{{ opt.title }}</strong>
+                  <span
+                    class="chest-cat-pill"
+                    [class]="'chest-cat-pill chest-cat-pill--' + opt.category"
+                  >
+                    {{ opt.categoryLabel }}
+                  </span>
+                </div>
+                <div class="tradeoff-rows">
+                  <span class="tradeoff-up">▲ {{ opt.upside }}</span>
+                  @if (opt.downside) {
+                    <span class="tradeoff-down">▼ {{ opt.downside }}</span>
+                  }
+                </div>
+                <p class="upgrade-desc">{{ opt.description }}</p>
+                @if (opt.synergyPreview) {
+                  <span class="synergy-hint">★ {{ opt.synergyPreview }}</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      } @else if (presenter.lastChestReward(); as reward) {
+        <div
+          class="modal modal--compact dawn-panel"
+          [class.modal--guard]="presenter.modalInputLocked()"
+        >
+          <span class="dawn-badge dawn-badge--crimson">TOMO DE JEFE</span>
+          <h2>{{ reward.title }}</h2>
+          <div class="chest-highlight">{{ reward.highlight }}</div>
+          <p class="modal-text">{{ reward.subtitle }}</p>
+          <p class="souls-reward">+ {{ reward.goldBonus }} ALMAS</p>
+
+          <button
+            type="button"
+            class="dawn-btn dawn-btn--crimson"
+            [disabled]="presenter.modalInputLocked()"
+            (click)="presenter.closeChestModal()"
+          >
+            CONTINUAR [ENTER]
+          </button>
+        </div>
+      }
     </div>
   }
 
@@ -276,6 +332,7 @@
               mode="in_game"
               [weapon]="presenter.currentWeapon()"
               [ownedUpgrades]="presenter.ownedUpgradesDetail()"
+              [ownedBossTomes]="presenter.ownedBossTomes()"
               [branchTrees]="presenter.branchTrees()"
               [synergyGuide]="presenter.synergyGuide()"
             />

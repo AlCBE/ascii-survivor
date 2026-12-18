@@ -6,12 +6,6 @@
 
 ## 1. Errores y Problemas Pendientes (NO Solucionados todavía)
 
-### [OPEN-05] Exceso de Tomos gratuitos por jefes cada 90s (13 cofres/run) y reto en minutos 10–20
-- **Prioridad:** Media (Balance — se resolverá orgánicamente en el Sprint de **4 Jefes Épicos**)
-- **Estado actualizado tras `FIXED-11`:** Con la nueva curva de XP (`Nivel 24.0` en 20 min) y la Super-Gema, el juego dejó de escalar a Nivel 53 y recuperó muertes reales en el tramo `08:00–20:00` (`48 → 45` vivas en 80 partidas de jugador normal). Sin embargo, como el motor todavía usa el calendario heredado de `1` Jefe cada `90s` (`13` cofres en 20 min), `23` subidas de nivel + `12–13` Tomos de Jefe siguen sumando `~36` mejoras totales (completando las `32` del catálogo y las `8/8` sinergias).
-- **Nota metodológica vigente:** Todo simulacro de balance evalúa **exclusivamente perfiles de jugador real** (esquiva, foco a jefes, recolección y sinergias); los bots extremos (`straight_runner`, `random`) se reservan solo para pruebas de estrés/bugs.
-- **Solución planificada:** Al migrar al calendario oficial de **4 Jefes Épicos con 2 Fases** (`04:00`, `09:00`, `14:00`, `18:30` en `GAME_BALANCE_GUIDE.md §6`), los Tomos pasan de `13` a `4`, dejando una partida completa en `~27` mejoras totales y `2–4` sinergias exclusivas por run.
-
 ### [OPEN-04] Badge flotante "Powered by Netlify" en el hosting público gratuito
 - **Prioridad:** Baja (Estética de Deploy)
 - **Síntoma:** El plan Free de Netlify inyecta un botón flotante "Powered by Netlify" sobre la web publicada.
@@ -20,6 +14,16 @@
 ---
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
+
+### [FIXED-14] Exceso de cofres cada 90s (8/8 sinergias repetidas) y balance de ramas Trade-Off / Pactos *(antes `OPEN-05`)*
+- **Síntoma original:** Con `bossIntervalSeconds = 90` (`13` cofres gratis en 20 min) todas las victorias desbloqueaban el catálogo entero (`8/8` sinergias) sin decisiones reales ni variedad entre partidas. Adicionalmente, en el primer simulacro de 96 partidas con las nuevas ramas de intercambio se detectaron 2 desbalances antes de publicar:
+  1. **Glass Cannon (`Pacto de Cristal`) demasiado castigado (`3%` win rate):** `Filo de Cristal` y `Sangre Fría` restaban `-1 ♥` dos veces antes del min 2, y el bono de `Corazón de Vidrio` / `Pacto de Cristal` era aditivo (insuficiente para compensar `1 ♥`).
+  2. **`Sobremarcha` (`Salva Corta` / `Rebote Caótico`) sobredimensionada (`78%` win rate):** dar `+2` proyectiles a armas de 1 bala en un solo T2 triplicaba el DPS sostenido.
+- **Solución:**
+  - Migrada cadencia de Jefes a **4 hitos (`04:00`, `08:00`, `12:00`, `16:00`)** con **Cofre de Jefe de 3 opciones exclusivas** (`boss-tome-system.ts`: 4 Tomos Directos, 4 Tácticos y 6 ☠ Pactos Malditos con castigos de skill/intelecto) y **pool orgánico con pesos** (`upgrade-system.ts`).
+  - Rediseñado `Sangre Fría` a restricción de habilidad (*vida llena*, sin doble `-1 ♥`), aplicados multiplicadores reales de Glass Cannon (`×1.45` / `×1.65`) con empuje defensivo, y ajustada `Sobremarcha` (`+1 proy. / +2 escopeta`, `-10%/-20% daño/bala`) respetando todos los pisos duros (`maxHearts ≥ 1`, `magazineSize ≥ 1`, `damage ≥ 25%`, `fireRate ≥ 0.45/s`, `lightRadius ≥ 115 px`).
+- **Verificación en simulacro de 96 partidas de jugador normal (`3` arquetipos × `4` armas):** `0` errores de invariantes/Hard Caps, `4.0` cofres/victoria, `6.2–8.1 / 12` sinergias (ya nunca se regala todo), **`13` muertes reales en min `8–20`**, y los 3 estilos equilibrados (`classic 31%`, `glass_cannon 28%`, `overdrive 53%`).
+- **Tests:** `boss-tome-system.spec.ts`, `balance-invariants.spec.ts` (pisos duros de castigos + grafo 10 ramas / 12 sinergias), `upgrade-system.spec.ts` (pesos orgánicos), `game-engine.spec.ts`, `game.presenter.spec.ts` y `game.integration.spec.ts`.
 
 ### [FIXED-13] Caída de FPS al seleccionar mejoras durante la partida
 - **Síntoma:** Al elegir una mejora en Level-Up (especialmente al acumular mejoras, proyectiles múltiples o ramas elementales), los FPS caían de golpe y el juego perdía fluidez progresivamente.

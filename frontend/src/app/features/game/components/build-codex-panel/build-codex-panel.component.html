@@ -48,12 +48,35 @@
         </section>
       }
 
-      @if (ownedUpgrades().length === 0) {
+      @if (ownedBossTomes().length > 0) {
+        <section class="codex-tomes-block">
+          <div class="codex-section-title">TOMOS Y PACTOS DE JEFE ({{ ownedBossTomes().length }})</div>
+          <div class="owned-list">
+            @for (tome of ownedBossTomes(); track tome.id) {
+              <article class="owned-card" [class]="'owned-card owned-card--' + tome.accent">
+                <div class="owned-head">
+                  <span class="codex-tag" [class.codex-tag--crimson]="tome.category === 'pact'">
+                    {{ tome.tag }}
+                  </span>
+                  <strong>{{ tome.name }}</strong>
+                  <span class="tier-pill">{{ tome.categoryLabel }}</span>
+                </div>
+                <span class="codex-up">▲ {{ tome.upside }}</span>
+                @if (tome.downside) {
+                  <span class="codex-down">▼ {{ tome.downside }}</span>
+                }
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      @if (ownedUpgrades().length === 0 && ownedBossTomes().length === 0) {
         <p class="codex-empty">
           Todavía no elegiste mejoras en esta partida. Subí de nivel recogiendo cristales de XP para
           empezar a armar tus ramas y sinergias.
         </p>
-      } @else {
+      } @else if (ownedUpgrades().length > 0) {
         <div class="owned-list">
           @for (item of ownedUpgrades(); track item.id) {
             <article class="owned-card" [class]="'owned-card owned-card--' + item.accent">
@@ -62,7 +85,16 @@
                 <strong>{{ item.name }}</strong>
                 <span class="tier-pill">{{ item.tierLabel }} · {{ item.branchLabel }}</span>
               </div>
-              <p class="node-desc">{{ item.description }}</p>
+              @if (item.upside || item.downside) {
+                @if (item.upside) {
+                  <span class="codex-up">▲ {{ item.upside }}</span>
+                }
+                @if (item.downside) {
+                  <span class="codex-down">▼ {{ item.downside }}</span>
+                }
+              } @else {
+                <p class="node-desc">{{ item.description }}</p>
+              }
               @if (item.synergyNames.length > 0) {
                 <span class="syn-link">★ COMBINA EN: {{ item.synergyNames.join(' · ') }}</span>
               }

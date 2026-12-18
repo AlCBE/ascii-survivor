@@ -12,6 +12,7 @@ import {
   Rng,
   UpgradeId
 } from '../models/game.models';
+import { applyBossTomeOption, generateBossChestOptions } from './boss-tome-system';
 import { SYNERGY_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from './catalog';
 import {
   BALANCE_LIMITS,
@@ -20,11 +21,7 @@ import {
   resolveChillSpeedFactor
 } from './combat-balance';
 import { calculateCombatStats } from './stats-calculator';
-import {
-  applyUpgradeOption,
-  generateUpgradeOptions,
-  resolveTomeChestReward
-} from './upgrade-system';
+import { applyUpgradeOption, generateUpgradeOptions } from './upgrade-system';
 import { createEnemyForWave, getSpawnIntervalSeconds, isRangedEnemyKind } from './wave-spawner';
 
 export class GameEngine {
@@ -56,8 +53,11 @@ export class GameEngine {
       generatorActive: p.generatorTimer > 0,
       empoweredMagActive: p.empoweredMagShots > 0,
       shieldActive: p.holyShieldReady,
+      glassAegisBoostActive: p.glassAegisBoostTimer > 0,
       isMoving,
-      synergies: p.synergies
+      isFullHp: p.hearts >= p.maxHearts,
+      synergies: p.synergies,
+      bossTomes: p.bossTomes
     });
   }
 
@@ -82,8 +82,9 @@ export class GameEngine {
     }
 
     const previousIds = this.state.pendingUpgrades.map((opt) => opt.id);
+    const optionCount = this.getCombatStats().levelUpOptionCount;
     p.rerollsLeft -= 1;
-    this.state.pendingUpgrades = generateUpgradeOptions(p, this.rng, 3, previousIds);
+    this.state.pendingUpgrades = generateUpgradeOptions(p, this.rng, optionCount, previousIds);
     return true;
   }
 
@@ -113,8 +114,47 @@ export class GameEngine {
     return true;
   }
 
+  chooseChestOption(optionId: string): boolean {
+    if (this.state.phase !== 'chest') {
+      return false;
+    }
+
+    const option = this.state.pendingChestOptions.find((opt) => opt.id === optionId);
+    if (!option) {
+      return false;
+    }
+
+    const result = applyBossTomeOption(
+      this.state.player,
+      option,
+      this.rng,
+      this.config.startingHearts
+    );
+
+    if (result.magnetizeAllGems) {
+      for (const gem of this.state.gems) {
+        gem.magnetized = true;
+      }
+    }
+
+    if (result.unlockedSynergy) {
+      const def = SYNERGY_CATALOG.find((s) => s.id === result.unlockedSynergy);
+      this.state.lastSynergyBanner = def ? `SINERGIA: ${def.name}` : null;
+      this.state.synergyBannerTimer = 3.5;
+    } else {
+      this.state.lastSynergyBanner = `${result.tome.categoryLabel}: ${result.tome.name}`;
+      this.state.synergyBannerTimer = 3.0;
+    }
+
+    this.state.pendingChestOptions = [];
+    this.state.lastChestReward = null;
+    this.state.phase = 'playing';
+    return true;
+  }
+
   closeChestModal(): void {
     if (this.state.phase === 'chest') {
+      this.state.pendingChestOptions = [];
       this.state.lastChestReward = null;
       this.state.phase = 'playing';
     }
@@ -208,6 +248,7 @@ export class GameEngine {
         lastStandCooldown: 0,
         passiveStormTimer: BALANCE_LIMITS.PASSIVE_STORM_INTERVAL,
         glacialStepTimer: 0.7,
+        glassAegisBoostTimer: 0,
         xp: 0,
         xpToNext: calculateXpToNextLevel(1),
         level: 1,
@@ -215,6 +256,9 @@ export class GameEngine {
         gold: 0,
         upgrades: {},
         synergies: [],
+        bossTomes: [],
+        bossChestsOpened: 0,
+        bossPactsOfferedCount: 0,
         ghostAngle: 0,
         ghostCooldown: 0.5,
         scytheAngle: 0,
@@ -232,6 +276,7 @@ export class GameEngine {
       particles: [],
       floatingTexts: [],
       pendingUpgrades: [],
+      pendingChestOptions: [],
       lastChestReward: null,
       lastSynergyBanner: null,
       synergyBannerTimer: 0,
@@ -255,6 +300,9 @@ export class GameEngine {
     if (p.energizedCooldown > 0) p.energizedCooldown = Math.max(0, p.energizedCooldown - dt);
     if (p.fireballCooldown > 0) p.fireballCooldown = Math.max(0, p.fireballCooldown - dt);
     if (p.lastStandCooldown > 0) p.lastStandCooldown = Math.max(0, p.lastStandCooldown - dt);
+    if (p.glassAegisBoostTimer > 0) {
+      p.glassAegisBoostTimer = Math.max(0, p.glassAegisBoostTimer - dt);
+    }
     if (this.state.enemyFireDirectorCooldown > 0) {
       this.state.enemyFireDirectorCooldown = Math.max(0, this.state.enemyFireDirectorCooldown - dt);
     }
@@ -400,6 +448,9 @@ export class GameEngine {
       if (this.hasUpgrade('ice_shards')) {
         this.fireIceShards(stats);
       }
+      if (p.synergies.includes('lightning_drum')) {
+        this.fireLightningDrumBurst(stats, sounds);
+      }
       this.beginReload(stats);
     }
   }
@@ -430,7 +481,7 @@ export class GameEngine {
     } else if (p.weaponId === 'shotgun') {
       this.triggerShotgunFireWave(stats, sounds);
     } else if (p.weaponId === 'crossbow' && p.vortexCooldown <= 0) {
-      this.spawnCrossbowVortex();
+      this.spawnCrossbowVortex(stats);
     }
 
     if (p.synergies.includes('reload_storm')) {
@@ -443,7 +494,9 @@ export class GameEngine {
   private triggerShotgunFireWave(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
     const p = this.state.player;
     const radius = 108;
-    const waveDmg = calculateElementalDamage(18, stats.totalShotDamage, 0.12, 14);
+    const waveDmg = Math.round(
+      calculateElementalDamage(18, stats.totalShotDamage, 0.12, 14) * stats.elementalDamageMultiplier
+    );
     this.state.shockwaves.push({
       x: p.x,
       y: p.y,
@@ -473,7 +526,7 @@ export class GameEngine {
     sounds.push('blast');
   }
 
-  private spawnCrossbowVortex(): void {
+  private spawnCrossbowVortex(stats: EffectiveCombatStats): void {
     const p = this.state.player;
     const target = this.findNearestEnemy(p.x, p.y, 360);
     const vx = target ? target.x : p.x + Math.cos(p.aimAngle) * 165;
@@ -485,7 +538,7 @@ export class GameEngine {
       life: BALANCE_LIMITS.VORTEX_DURATION,
       maxLife: BALANCE_LIMITS.VORTEX_DURATION
     };
-    p.vortexCooldown = BALANCE_LIMITS.VORTEX_COOLDOWN;
+    p.vortexCooldown = Math.max(2.2, BALANCE_LIMITS.VORTEX_COOLDOWN * stats.cooldownMultiplier);
   }
 
   private firePlayerWeapon(
@@ -577,8 +630,10 @@ export class GameEngine {
 
   private fireFireball(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
     const p = this.state.player;
-    p.fireballCooldown = BALANCE_LIMITS.FIREBALL_COOLDOWN;
-    const dmg = calculateElementalDamage(34, stats.totalShotDamage, 0.22, 26);
+    p.fireballCooldown = Math.max(0.35, BALANCE_LIMITS.FIREBALL_COOLDOWN * stats.cooldownMultiplier);
+    const dmg = Math.round(
+      calculateElementalDamage(34, stats.totalShotDamage, 0.22, 26) * stats.elementalDamageMultiplier
+    );
 
     this.pushPlayerBullet(
       {
@@ -609,7 +664,9 @@ export class GameEngine {
 
   private fireIceShards(stats: EffectiveCombatStats): void {
     const p = this.state.player;
-    const shardDmg = calculateElementalDamage(16, stats.totalShotDamage, 0.16, 18);
+    const shardDmg = Math.round(
+      calculateElementalDamage(16, stats.totalShotDamage, 0.16, 18) * stats.elementalDamageMultiplier
+    );
     for (let i = 0; i < 4; i++) {
       const angle = p.aimAngle + (i * Math.PI) / 2;
       this.pushPlayerBullet(
@@ -639,6 +696,41 @@ export class GameEngine {
     }
   }
 
+  private fireLightningDrumBurst(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
+    const p = this.state.player;
+    const burstDmg = Math.max(4, Math.round(stats.damage * 0.65));
+    const startX = p.x + Math.cos(p.aimAngle) * 20;
+    const startY = p.y + Math.sin(p.aimAngle) * 20;
+    for (const offset of [-0.14, 0, 0.14]) {
+      const angle = p.aimAngle + offset;
+      this.pushPlayerBullet(
+        {
+          id: this.state.nextEntityId++,
+          x: startX,
+          y: startY,
+          prevX: p.x,
+          prevY: p.y,
+          vx: Math.cos(angle) * stats.bulletSpeed,
+          vy: Math.sin(angle) * stats.bulletSpeed,
+          radius: Math.max(3.5, stats.bulletRadius * 0.85),
+          damage: burstDmg,
+          life: 0.95,
+          pierce: Math.max(1, stats.pierce),
+          bouncesLeft: stats.bounces,
+          knockback: Math.round(stats.knockback * 0.7),
+          fromGhost: false,
+          amplifiedByLens: false,
+          isFireball: false,
+          isFrostShard: false,
+          isSplinter: true,
+          hitEnemyIds: []
+        },
+        false
+      );
+    }
+    sounds.push('shoot');
+  }
+
   private updatePassiveStorm(
     dt: number,
     stats: EffectiveCombatStats,
@@ -652,7 +744,10 @@ export class GameEngine {
     if (p.passiveStormTimer > 0) {
       return;
     }
-    p.passiveStormTimer = BALANCE_LIMITS.PASSIVE_STORM_INTERVAL;
+    p.passiveStormTimer = Math.max(
+      0.85,
+      BALANCE_LIMITS.PASSIVE_STORM_INTERVAL * stats.cooldownMultiplier
+    );
     this.triggerChainLightning(p.x, p.y, stats, 0.7, sounds);
   }
 
@@ -887,8 +982,11 @@ export class GameEngine {
         const ldy = b.y - lensY;
         if (ldx * ldx + ldy * ldy <= 26 * 26) {
           b.amplifiedByLens = true;
-          b.damage = Math.round(b.damage * 1.5);
-          b.radius = b.radius * (hasPiercingPrism ? 1.55 : 1.35);
+          b.damage = Math.round(b.damage * stats.magicLensDamageMultiplier);
+          b.radius = Math.min(
+            BALANCE_LIMITS.MAX_PLAYER_BULLET_RADIUS,
+            b.radius * (hasPiercingPrism ? 1.55 : 1.35)
+          );
           if (hasPiercingPrism) {
             b.pierce += 2;
           }
@@ -913,7 +1011,11 @@ export class GameEngine {
             const nextTarget = this.findNearestEnemy(enemy.x, enemy.y, 260, b.hitEnemyIds);
             if (nextTarget) {
               b.bouncesLeft -= 1;
-              b.damage = Math.max(1, Math.round(b.damage * 0.75));
+              const maxBounceDmg = Math.max(12, Math.round(stats.damage * 2.5));
+              b.damage = Math.min(
+                maxBounceDmg,
+                Math.max(1, Math.round(b.damage * stats.ricochetDamageFactor))
+              );
               const speed = Math.hypot(b.vx, b.vy);
               const angle = Math.atan2(nextTarget.y - b.y, nextTarget.x - b.x);
               b.vx = Math.cos(angle) * speed;
@@ -945,22 +1047,35 @@ export class GameEngine {
     sounds: GameSoundEvent[]
   ): void {
     const p = this.state.player;
-    enemy.hp -= bullet.damage;
+    const pierceBonusMult =
+      stats.pierceBonusPerHit > 0 && bullet.hitEnemyIds.length > 0
+        ? 1 + Math.min(0.8, bullet.hitEnemyIds.length * stats.pierceBonusPerHit)
+        : 1;
+    const appliedDamage = Math.max(1, Math.round(bullet.damage * pierceBonusMult));
+    enemy.hp -= appliedDamage;
     enemy.hitFlashTimer = 0.085;
 
     if (bullet.isFireball) {
-      this.detonateFireball(bullet.x, bullet.y, bullet.damage, sounds);
+      this.detonateFireball(bullet.x, bullet.y, appliedDamage, sounds);
     }
 
     const canTriggerElements = !bullet.fromGhost || this.hasUpgrade('spectral_bond');
 
     if (bullet.isFrostShard) {
       this.applyChill(enemy, stats);
-    } else if (canTriggerElements && stats.hasFrost && this.rng.next() < 0.35) {
+    } else if (
+      canTriggerElements &&
+      stats.hasFrost &&
+      this.rng.next() < 0.35 + stats.elementalProcBonus
+    ) {
       this.applyChill(enemy, stats);
     }
 
-    if (canTriggerElements && stats.hasFire && this.rng.next() < 0.5) {
+    if (
+      canTriggerElements &&
+      stats.hasFire &&
+      this.rng.next() < 0.5 + stats.elementalProcBonus
+    ) {
       this.applyBurn(enemy);
     }
 
@@ -992,7 +1107,12 @@ export class GameEngine {
     enemy.x += (bullet.vx / speed) * bullet.knockback * kbFactor;
     enemy.y += (bullet.vy / speed) * bullet.knockback * kbFactor;
 
-    this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 4, `${bullet.damage}`, DAWN_PALETTE.cream);
+    this.spawnFloatingText(
+      enemy.x,
+      enemy.y - enemy.radius - 4,
+      `${appliedDamage}`,
+      DAWN_PALETTE.cream
+    );
     this.spawnParticles(bullet.x, bullet.y, DAWN_PALETTE.cream, 3, 95);
 
     if (!sounds.includes('hit')) {
@@ -1362,12 +1482,17 @@ export class GameEngine {
     }
 
     // Escudo Sagrado absorbe 1 golpe completo sin perder corazón
+    const combatStats = this.getCombatStats();
     if (p.holyShieldReady) {
       p.holyShieldReady = false;
-      p.holyShieldCooldown = BALANCE_LIMITS.BASE_SHIELD_COOLDOWN;
+      p.holyShieldCooldown = combatStats.shieldMaxCooldown;
       this.shieldKillsCounter = 0;
       this.shieldReductionUsed = 0;
-      p.invulnerableTimer = 1.0;
+      const hasGlassAegis = p.synergies.includes('glass_aegis');
+      p.invulnerableTimer = hasGlassAegis ? 2.0 : 1.0;
+      if (hasGlassAegis) {
+        p.glassAegisBoostTimer = 2.0;
+      }
       this.clearNearbyThreatsOnHit(DAWN_PALETTE.cream);
       this.spawnFloatingText(p.x, p.y - 24, 'ESCUDO', DAWN_PALETTE.cream);
       sounds.push('blast');
@@ -1375,7 +1500,7 @@ export class GameEngine {
     }
 
     p.hearts = Math.max(0, p.hearts - 1);
-    p.invulnerableTimer = BALANCE_LIMITS.PLAYER_INVULNERABLE_SECONDS;
+    p.invulnerableTimer = combatStats.invulnerableDuration;
     this.addShake(8);
     this.clearNearbyThreatsOnHit(DAWN_PALETTE.crimson);
 
@@ -1439,8 +1564,10 @@ export class GameEngine {
       this.shieldKillsCounter += 1;
       if (this.shieldKillsCounter >= 25) {
         this.shieldKillsCounter = 0;
-        const maxReduction =
-          BALANCE_LIMITS.BASE_SHIELD_COOLDOWN - BALANCE_LIMITS.MIN_SHIELD_COOLDOWN;
+        const maxReduction = Math.max(
+          0,
+          stats.shieldMaxCooldown - BALANCE_LIMITS.MIN_SHIELD_COOLDOWN
+        );
         const remainingAllowance = Math.max(0, maxReduction - this.shieldReductionUsed);
         const reduction = Math.min(3, remainingAllowance);
         if (reduction > 0) {
@@ -1458,7 +1585,7 @@ export class GameEngine {
       p.fireKillsForHeal += 1;
       if (p.fireKillsForHeal >= 40 && p.fireHealCooldown <= 0) {
         p.fireKillsForHeal = 0;
-        p.fireHealCooldown = BALANCE_LIMITS.FIRE_HEAL_COOLDOWN;
+        p.fireHealCooldown = Math.max(15, BALANCE_LIMITS.FIRE_HEAL_COOLDOWN * stats.cooldownMultiplier);
         if (p.hearts < p.maxHearts) {
           p.hearts += 1;
           this.spawnFloatingText(p.x, p.y - 24, '+1 HP', DAWN_PALETTE.crimson);
@@ -1475,13 +1602,19 @@ export class GameEngine {
 
     // Combustión (T2a Fuego): enemigos quemados explotan al morir
     if (enemy.burnTimer > 0 && this.hasUpgrade('combustion')) {
-      const blastDmg = calculateElementalDamage(24, stats.totalShotDamage, 0.25, 28);
+      const blastDmg = Math.round(
+        calculateElementalDamage(24, stats.totalShotDamage, 0.25, 28) *
+          stats.elementalDamageMultiplier
+      );
       this.triggerDeathExplosion(enemy, 78, blastDmg, DAWN_PALETTE.crimson, false, stats, sounds);
     }
 
     // Estallido Helado (T3 Escarcha): enemigos congelados explotan congelando vecinos
     if (enemy.chillTimer > 0 && this.hasUpgrade('glacial_shatter')) {
-      const shatterDmg = calculateElementalDamage(18, stats.totalShotDamage, 0.18, 22);
+      const shatterDmg = Math.round(
+        calculateElementalDamage(18, stats.totalShotDamage, 0.18, 22) *
+          stats.elementalDamageMultiplier
+      );
       this.triggerDeathExplosion(enemy, 86, shatterDmg, DAWN_PALETTE.cream, true, stats, sounds);
     }
 
@@ -1626,7 +1759,7 @@ export class GameEngine {
   private computeLightningDamage(stats: EffectiveCombatStats, multiplier: number): number {
     const base = 20 + (this.hasUpgrade('electro_mastery') ? 18 : 0);
     const raw = calculateElementalDamage(base, stats.totalShotDamage, 0.2, 28);
-    return Math.round(raw * multiplier);
+    return Math.round(raw * multiplier * stats.elementalDamageMultiplier);
   }
 
   private triggerChainLightning(
@@ -1695,9 +1828,18 @@ export class GameEngine {
         );
       }
 
-      // Sinergia Sobrecarga: Rayo sobre enemigo quemándose detona 36 daño en área
+      // Sinergia Sobrecarga: Rayo sobre enemigo quemándose detona daño en área
       if (hasOverload && target.burnTimer > 0) {
-        this.triggerDeathExplosion(target, 78, 36, DAWN_PALETTE.crimson, false, stats, sounds);
+        const overloadDmg = Math.round(36 * stats.elementalDamageMultiplier);
+        this.triggerDeathExplosion(
+          target,
+          78,
+          overloadDmg,
+          DAWN_PALETTE.crimson,
+          false,
+          stats,
+          sounds
+        );
       }
 
       fromX = target.x;
@@ -1739,7 +1881,7 @@ export class GameEngine {
       }
 
       if (dSq <= pickupSq) {
-        p.xp += gem.value;
+        p.xp += Math.max(1, Math.round(gem.value * stats.xpGainMultiplier));
         if (!sounds.includes('gem')) sounds.push('gem');
         continue;
       }
@@ -1753,7 +1895,7 @@ export class GameEngine {
       p.xp -= p.xpToNext;
       p.level += 1;
       p.xpToNext = calculateXpToNextLevel(p.level);
-      this.state.pendingUpgrades = generateUpgradeOptions(p, this.rng);
+      this.state.pendingUpgrades = generateUpgradeOptions(p, this.rng, stats.levelUpOptionCount);
       this.state.phase = 'level_up';
       sounds.push('level_up');
     }
@@ -1771,11 +1913,8 @@ export class GameEngine {
       const dx = p.x - c.x;
       const dy = p.y - c.y;
       if (dx * dx + dy * dy <= 34 * 34 && this.state.phase === 'playing') {
-        this.state.lastChestReward = resolveTomeChestReward(
-          p,
-          this.rng,
-          this.config.startingHearts
-        );
+        this.state.pendingChestOptions = generateBossChestOptions(p, this.rng);
+        this.state.lastChestReward = null;
         this.state.phase = 'chest';
         sounds.push('chest');
         continue;

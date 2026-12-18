@@ -1,5 +1,6 @@
 import { GameMother } from '../game.mother';
 import { UpgradeBranchId, UpgradeId } from '../models/game.models';
+import { ALL_BOSS_TOME_IDS } from './boss-tome-system';
 import {
   ALL_BRANCH_IDS,
   ALL_UPGRADE_IDS,
@@ -34,7 +35,7 @@ describe('Balance Invariants (GAME_BALANCE_GUIDE)', () => {
     }
   });
 
-  it('SYNERGY_CATALOG_GrafoDeOchoSinergias_EsSimetricoSinT3NiParesDuplicados', () => {
+  it('SYNERGY_CATALOG_GrafoDeDoceSinergias_UsaSoloT1T2SinParesDuplicadosYConectaDiezRamas', () => {
     // Arrange
     const branchAppearances = new Map<UpgradeBranchId, number>();
     const branchPairs = new Set<string>();
@@ -61,10 +62,53 @@ describe('Balance Invariants (GAME_BALANCE_GUIDE)', () => {
       branchAppearances.set(bDef.branch, (branchAppearances.get(bDef.branch) ?? 0) + 1);
     }
 
-    // Assert: las 8 ramas participan exactamente en 2 sinergias cada una
-    expect(SYNERGY_CATALOG.length).toBe(8);
+    // Assert: 10 ramas, 12 sinergias y cada rama participa en al menos 2 sinergias
+    expect(ALL_BRANCH_IDS.length).toBe(10);
+    expect(SYNERGY_CATALOG.length).toBe(12);
     for (const branch of ALL_BRANCH_IDS) {
-      expect(branchAppearances.get(branch)).toBe(2);
+      expect(branchAppearances.get(branch)).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('calculateCombatStats_TodosLosCastigosYPactosActivos_RespetaPisosDurosSeguros', () => {
+    // Arrange: apilar TODOS los trade-offs negativos + TODOS los Pactos Malditos a la vez
+    const penaltyUpgrades: Partial<Record<UpgradeId, number>> = {
+      crystal_edge: 1,
+      heavy_cannon: 1,
+      cold_blood: 1,
+      glass_heart: 1,
+      frenzy_trigger: 1,
+      chaos_ricochet: 1,
+      short_salvo: 1,
+      relentless_hail: 1,
+      double_shot: 1
+    };
+
+    // Act & Assert
+    for (const weaponId of ALL_WEAPON_IDS) {
+      const weapon = WEAPON_CATALOG[weaponId];
+      const stats = calculateCombatStats(weaponId, penaltyUpgrades, 4, {
+        isMoving: true,
+        isFullHp: false,
+        synergies: SYNERGY_CATALOG.map((s) => s.id),
+        bossTomes: [...ALL_BOSS_TOME_IDS]
+      });
+
+      expect(stats.maxHearts).toBe(1);
+      expect(stats.magazineSize).toBeGreaterThanOrEqual(1);
+      expect(stats.damage).toBeGreaterThanOrEqual(
+        Math.max(1, Math.round(weapon.damage * BALANCE_LIMITS.MIN_DAMAGE_MULTIPLIER))
+      );
+      expect(1 / stats.fireInterval).toBeGreaterThanOrEqual(
+        BALANCE_LIMITS.MIN_FIRE_RATE_PER_SECOND - 0.01
+      );
+      expect(stats.reloadTime).toBeGreaterThanOrEqual(BALANCE_LIMITS.MIN_RELOAD_TIME_SECONDS);
+      expect(stats.lightRadius).toBeGreaterThanOrEqual(BALANCE_LIMITS.MIN_LIGHT_RADIUS);
+      expect(stats.firingMoveFactor).toBeGreaterThanOrEqual(BALANCE_LIMITS.MIN_FIRING_MOVE_FACTOR);
+      expect(stats.moveSpeed).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_PLAYER_MOVE_SPEED);
+      expect(stats.bounces).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_PLAYER_BOUNCES);
+      expect(stats.bulletRadius).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_PLAYER_BULLET_RADIUS);
+      expect(stats.spreadRad).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_PLAYER_BULLET_SPREAD_RAD);
     }
   });
 
@@ -215,11 +259,11 @@ describe('Balance Invariants (GAME_BALANCE_GUIDE)', () => {
       if (level < 40) cumToLvl40 += req;
     }
 
-    // Assert: arranque rápido (Nvl 2 en ~15s), Nvl 10 ágil, Nvl 25 en presupuesto 20 min (~90-115k XP) y Nvl 40 inalcanzable
+    // Assert: arranque rápido (Nvl 2 en ~15s), Nvl 10 ágil, Nvl 25 en presupuesto 4-Jefes (~50-95k XP) y Nvl 40 inalcanzable
     expect(lvl1).toBeLessThanOrEqual(16);
     expect(cumToLvl10).toBeLessThan(1500);
-    expect(cumToLvl25).toBeGreaterThanOrEqual(80_000);
-    expect(cumToLvl25).toBeLessThanOrEqual(130_000);
-    expect(cumToLvl40).toBeGreaterThan(450_000);
+    expect(cumToLvl25).toBeGreaterThanOrEqual(50_000);
+    expect(cumToLvl25).toBeLessThanOrEqual(95_000);
+    expect(cumToLvl40).toBeGreaterThan(300_000);
   });
 });

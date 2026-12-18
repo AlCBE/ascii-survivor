@@ -18,7 +18,11 @@ export type UpgradeBranchId =
   | 'fire'
   | 'frost'
   | 'summons'
-  | 'survival';
+  | 'survival'
+  | 'glass_pact'
+  | 'overdrive';
+
+export type UpgradePlaystyleTag = 'stats' | 'elemental';
 
 export type UpgradeTier = 1 | 2 | 3;
 
@@ -62,7 +66,17 @@ export type UpgradeId =
   | 'swift_steps'
   | 'holy_shield'
   | 'dark_heart'
-  | 'run_and_gun';
+  | 'run_and_gun'
+  // 9. Pacto de Cristal (Glass Cannon / Daño Pesado)
+  | 'crystal_edge'
+  | 'heavy_cannon'
+  | 'cold_blood'
+  | 'glass_heart'
+  // 10. Sobremarcha (Cadencia / Rebotes / Ráfagas)
+  | 'frenzy_trigger'
+  | 'chaos_ricochet'
+  | 'short_salvo'
+  | 'relentless_hail';
 
 export type SynergyId =
   | 'mini_clip'
@@ -72,7 +86,32 @@ export type SynergyId =
   | 'glacial_stride'
   | 'spectral_fortress'
   | 'piercing_prism'
-  | 'splinter_rain';
+  | 'splinter_rain'
+  | 'lethal_pinball'
+  | 'glass_aegis'
+  | 'lightning_drum'
+  | 'piercing_cannon';
+
+export type BossTomeCategory = 'direct' | 'tactical' | 'pact';
+
+export type BossTomeId =
+  // Directos (4)
+  | 'elemental_cataclysm'
+  | 'spectral_legion'
+  | 'piercing_munitions'
+  | 'synergy_convergence'
+  // Indirectos / Tácticos (4)
+  | 'strategist_tome'
+  | 'clockmaker_tome'
+  | 'abyssal_magnet'
+  | 'living_bastion'
+  // Pactos Malditos de Alto Riesgo / Skill (6)
+  | 'pact_of_glass'
+  | 'pact_of_colossus'
+  | 'pact_of_pinball'
+  | 'pact_of_broken_chamber'
+  | 'pact_of_blind_eclipse'
+  | 'pact_of_iron_stance';
 
 export type EnemyKind = 'shadow' | 'eyebat' | 'cultist' | 'brute' | 'boss';
 
@@ -138,13 +177,43 @@ export interface UpgradeDefinition {
   id: UpgradeId;
   branch: UpgradeBranchId;
   branchLabel: string;
+  playstyle: UpgradePlaystyleTag;
   tier: UpgradeTier;
   requiresAny?: readonly UpgradeId[];
   name: string;
   tag: string;
   description: string;
+  upside?: string;
+  downside?: string;
   maxLevel: number;
   accent: 'cream' | 'sage' | 'crimson';
+}
+
+export interface BossTomeDefinition {
+  id: BossTomeId;
+  category: BossTomeCategory;
+  categoryLabel: string;
+  name: string;
+  tag: string;
+  upside: string;
+  downside?: string;
+  description: string;
+  accent: 'cream' | 'sage' | 'crimson';
+}
+
+export interface BossChestOption {
+  id: string;
+  tomeId: BossTomeId;
+  category: BossTomeCategory;
+  categoryLabel: string;
+  title: string;
+  tag: string;
+  upside: string;
+  downside?: string;
+  description: string;
+  accent: 'cream' | 'sage' | 'crimson';
+  synergyPreview?: string;
+  goldBonus: number;
 }
 
 export interface SynergyDefinition {
@@ -173,6 +242,15 @@ export interface EffectiveCombatStats {
   magnetRadius: number;
   lightRadius: number;
   shieldMaxCooldown: number;
+  cooldownMultiplier: number;
+  elementalDamageMultiplier: number;
+  elementalProcBonus: number;
+  xpGainMultiplier: number;
+  levelUpOptionCount: number;
+  invulnerableDuration: number;
+  magicLensDamageMultiplier: number;
+  ricochetDamageFactor: number;
+  pierceBonusPerHit: number;
   summonDamageMultiplier: number;
   summonFireRateMultiplier: number;
   hasLightning: boolean;
@@ -219,6 +297,7 @@ export interface PlayerState {
   lastStandCooldown: number;
   passiveStormTimer: number;
   glacialStepTimer: number;
+  glassAegisBoostTimer: number;
   xp: number;
   xpToNext: number;
   level: number;
@@ -226,6 +305,9 @@ export interface PlayerState {
   gold: number;
   upgrades: Partial<Record<UpgradeId, number>>;
   synergies: SynergyId[];
+  bossTomes: BossTomeId[];
+  bossChestsOpened: number;
+  bossPactsOfferedCount: number;
   ghostAngle: number;
   ghostCooldown: number;
   scytheAngle: number;
@@ -377,6 +459,8 @@ export interface UpgradeOption {
   tierLabel?: string;
   levelLabel: string;
   description: string;
+  upside?: string;
+  downside?: string;
   accent: 'cream' | 'sage' | 'crimson';
   synergyHint?: string;
 }
@@ -428,6 +512,7 @@ export interface GameState {
   particles: ParticleState[];
   floatingTexts: FloatingTextState[];
   pendingUpgrades: UpgradeOption[];
+  pendingChestOptions: BossChestOption[];
   lastChestReward: ChestReward | null;
   lastSynergyBanner: string | null;
   synergyBannerTimer: number;
@@ -439,7 +524,7 @@ export interface GameState {
 
 export const DEFAULT_GAME_CONFIG: GameConfig = {
   stageDurationSeconds: 20 * 60,
-  bossIntervalSeconds: 90,
+  bossIntervalSeconds: 240,
   startingHearts: 4,
   baseRerolls: 2
 };

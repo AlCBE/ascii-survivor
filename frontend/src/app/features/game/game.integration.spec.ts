@@ -111,11 +111,66 @@ describe('GamePage (Integration)', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('BALÍSTICA');
     expect(el.textContent).toContain('Calibre Pesado');
+    expect(el.textContent).toContain('PACTO DE CRISTAL');
+    expect(el.textContent).toContain('SOBREMARCHA');
 
     findBtn('SINERGIAS')?.click();
     fixture.detectChanges();
     expect(el.textContent).toContain('Mini-Cargador');
-    expect(el.textContent).toContain('Cargador Fresco');
+    expect(el.textContent).toContain('Pinball Letal');
+    expect(el.textContent).toContain('Escudo de Vidrio');
+
+    fixture.destroy();
+  });
+
+  it('modalTomoDeJefe_ConTresOpciones_RenderizaVentajasYCastigosYPermiteElegirTras400ms', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    const presenter = fixture.componentInstance.presenter;
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { phase: string; pendingChestOptions: unknown[] } };
+    }).engine;
+    const state = engine.getState();
+
+    state.phase = 'chest';
+    state.pendingChestOptions = [
+      {
+        id: 'tome:piercing_munitions',
+        tomeId: 'piercing_munitions',
+        category: 'direct',
+        categoryLabel: '✦ TOMO DIRECTO',
+        title: 'Tomo Perforante',
+        tag: 'PERF+',
+        upside: '+2 perforación · +25% vel. bala',
+        description: 'Atraviesa líneas de Brutos.',
+        accent: 'cream',
+        goldBonus: 50
+      },
+      {
+        id: 'tome:pact_of_glass',
+        tomeId: 'pact_of_glass',
+        category: 'pact',
+        categoryLabel: '☠ PACTO MALDITO',
+        title: 'Pacto de Cristal',
+        tag: 'GLASS',
+        upside: '+85% daño total',
+        downside: 'Tu vida máxima queda fijada en 1 ♥',
+        description: 'Glass Cannon absoluto.',
+        accent: 'crimson',
+        goldBonus: 50
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+    fixture.detectChanges();
+
+    // Assert: renderiza el selector con categoría, ▲ ventaja y ▼ castigo
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('ELEGÍ TU RECOMPENSA');
+    expect(el.textContent).toContain('Tomo Perforante');
+    expect(el.textContent).toContain('Pacto de Cristal');
+    expect(el.textContent).toContain('▲ +85% daño total');
+    expect(el.textContent).toContain('▼ Tu vida máxima queda fijada en 1 ♥');
 
     fixture.destroy();
   });

@@ -382,17 +382,19 @@
 
 .modal {
   width: 100%;
-  max-width: 560px;
-  padding: 1.75rem;
+  max-width: 580px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: 0.9rem;
   text-align: center;
 
   h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.18rem;
     letter-spacing: 0.08em;
     color: var(--dawn-cream);
   }
@@ -400,13 +402,25 @@
   &--compact {
     max-width: 390px;
   }
+
+  &--chest {
+    max-width: 640px;
+  }
 }
 
 .upgrade-list {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.7rem;
+
+  &--four {
+    gap: 0.5rem;
+
+    .upgrade-card {
+      padding: 0.68rem 0.9rem;
+    }
+  }
 }
 
 .upgrade-card {
@@ -478,6 +492,52 @@
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--dawn-crimson);
+}
+
+.tradeoff-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.3rem;
+}
+
+.tradeoff-up {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--dawn-cream);
+}
+
+.tradeoff-down {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--dawn-crimson);
+}
+
+.upgrade-card--pact {
+  background-color: rgba(242, 80, 110, 0.08);
+}
+
+.chest-cat-pill {
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 0.12rem 0.4rem;
+  border-radius: 3px;
+  letter-spacing: 0.05em;
+
+  &--direct {
+    background-color: var(--dawn-cream);
+    color: var(--dawn-void);
+  }
+
+  &--tactical {
+    background-color: var(--dawn-sage);
+    color: var(--dawn-void);
+  }
+
+  &--pact {
+    background-color: var(--dawn-crimson);
+    color: var(--dawn-void);
+  }
 }
 
 .chest-highlight {

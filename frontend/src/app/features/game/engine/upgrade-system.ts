@@ -5,10 +5,19 @@ import {
   SynergyId,
   UpgradeBranchId,
   UpgradeId,
-  UpgradeOption
+  UpgradeOption,
+  UpgradePlaystyleTag
 } from '../models/game.models';
 import { ALL_UPGRADE_IDS, SYNERGY_CATALOG, UPGRADE_CATALOG } from './catalog';
 import { calculateCombatStats } from './stats-calculator';
+
+export const ORGANIC_WEIGHTS = {
+  NEW_BRANCH_BASE: 1.0,
+  ACTIVE_BRANCH_CONTINUATION: 2.4,
+  SYNERGY_COMPLETION: 3.2,
+  SYNERGY_IN_ACTIVE_BRANCH: 4.0,
+  DOMINANT_PLAYSTYLE_MULTIPLIER: 1.4
+} as const;
 
 export function isUpgradeEligible(player: PlayerState, id: UpgradeId): boolean {
   const def = UPGRADE_CATALOG[id];
@@ -25,9 +34,41 @@ export function isUpgradeEligible(player: PlayerState, id: UpgradeId): boolean {
 }
 
 /**
- * Genera opciones de Level-Up con protección anti-dilución (GAME_BALANCE_GUIDE §4):
- * si el jugador ya abrió ramas o tiene sinergias listas, prioriza al menos 1 opción
- * que avance una rama activa o complete una Sinergia.
+ * Calcula el peso probabilístico orgánico de una mejora en el sorteo de Level-Up:
+ * - 1.0x rama nueva (siempre hay variedad/sorpresa)
+ * - 2.4x continuación T2/T3 de una rama ya abierta (NO garantiza 100%, inclina la probabilidad)
+ * - 3.2x (o 4.0x si también es rama activa) carta que completa una Sinergia conectada
+ * - x1.4 afinidad suave hacia el estilo predominante (Estadísticas/Armas vs Elemental/Invocaciones)
+ */
+export function calculateOrganicUpgradeWeight(
+  player: PlayerState,
+  upgradeId: UpgradeId,
+  activeBranches: ReadonlySet<UpgradeBranchId>,
+  dominantStyle: UpgradePlaystyleTag | null
+): number {
+  const def = UPGRADE_CATALOG[upgradeId];
+  const isActiveBranch = activeBranches.has(def.branch);
+  const completesSynergy = findPendingSynergyHint(player, upgradeId) !== undefined;
+
+  let weight: number = ORGANIC_WEIGHTS.NEW_BRANCH_BASE;
+  if (completesSynergy && isActiveBranch) {
+    weight = ORGANIC_WEIGHTS.SYNERGY_IN_ACTIVE_BRANCH;
+  } else if (completesSynergy) {
+    weight = ORGANIC_WEIGHTS.SYNERGY_COMPLETION;
+  } else if (isActiveBranch) {
+    weight = ORGANIC_WEIGHTS.ACTIVE_BRANCH_CONTINUATION;
+  }
+
+  if (dominantStyle !== null && def.playstyle === dominantStyle) {
+    weight *= ORGANIC_WEIGHTS.DOMINANT_PLAYSTYLE_MULTIPLIER;
+  }
+
+  return weight;
+}
+
+/**
+ * Genera opciones de Level-Up usando probabilidad ponderada orgánica (sin forzar 100%
+ * una carta específica, pero favoreciendo continuaciones T2/T3, sinergias y estilo activo).
  */
 export function generateUpgradeOptions(
   player: PlayerState,
@@ -54,6 +95,8 @@ export function generateUpgradeOptions(
       tierLabel: `T${def.tier}`,
       levelLabel: `T${def.tier} · ${def.branchLabel}`,
       description: def.description,
+      upside: def.upside,
+      downside: def.downside,
       accent: def.accent,
       synergyHint
     });
@@ -89,25 +132,21 @@ export function generateUpgradeOptions(
   const pool = freshPool.length >= Math.min(count, allEligible.length) ? freshPool : allEligible;
 
   if (count >= pool.length) {
-    return pickDistinct(pool, count, rng);
+    return pickWeightedDistinct(pool, count, () => 1, rng);
   }
 
   const activeBranches = getActiveBranches(player);
-  const focused = pool.filter(
+  const dominantStyle = resolveDominantPlaystyle(player);
+
+  return pickWeightedDistinct(
+    pool,
+    count,
     (opt) =>
-      opt.synergyHint !== undefined ||
-      (opt.upgradeId !== undefined && activeBranches.has(UPGRADE_CATALOG[opt.upgradeId].branch))
+      opt.upgradeId
+        ? calculateOrganicUpgradeWeight(player, opt.upgradeId, activeBranches, dominantStyle)
+        : 1,
+    rng
   );
-
-  const selected: UpgradeOption[] = [];
-  if (focused.length > 0) {
-    const first = focused[Math.floor(rng.next() * focused.length)];
-    selected.push(first);
-  }
-
-  const remaining = pool.filter((opt) => !selected.some((s) => s.id === opt.id));
-  const rest = pickDistinct(remaining, count - selected.length, rng);
-  return [...selected, ...rest];
 }
 
 export function applyUpgradeOption(
@@ -136,7 +175,9 @@ export function applyUpgradeOption(
   const unlocked = unlockAvailableSynergy(player);
 
   const stats = calculateCombatStats(player.weaponId, player.upgrades, startingHearts, {
-    synergies: player.synergies
+    synergies: player.synergies,
+    bossTomes: player.bossTomes,
+    isFullHp: player.hearts >= player.maxHearts
   });
   player.maxHearts = stats.maxHearts;
   player.maxAmmo = stats.magazineSize;
@@ -144,6 +185,8 @@ export function applyUpgradeOption(
 
   if (id === 'dark_heart') {
     player.hearts = Math.min(player.maxHearts, player.hearts + 1);
+  } else {
+    player.hearts = Math.min(player.maxHearts, player.hearts);
   }
   if (id === 'holy_shield') {
     player.holyShieldReady = true;
@@ -168,6 +211,35 @@ export function unlockAvailableSynergy(player: PlayerState): SynergyId | null {
   return null;
 }
 
+export function findPendingSynergyNameForUpgrade(
+  player: PlayerState,
+  candidate: UpgradeId
+): string | undefined {
+  for (const syn of SYNERGY_CATALOG) {
+    if (player.synergies.includes(syn.id)) {
+      continue;
+    }
+    const [a, b] = syn.requires;
+    if (candidate === a && (player.upgrades[b] ?? 0) > 0) {
+      return syn.name;
+    }
+    if (candidate === b && (player.upgrades[a] ?? 0) > 0) {
+      return syn.name;
+    }
+  }
+  return undefined;
+}
+
+export function findBestSynergyUnlocker(player: PlayerState, rng: Rng): UpgradeId | null {
+  const eligible = ALL_UPGRADE_IDS.filter((id) => isUpgradeEligible(player, id));
+  if (eligible.length === 0) {
+    return null;
+  }
+  const unlockers = eligible.filter((id) => findPendingSynergyHint(player, id) !== undefined);
+  const source = unlockers.length > 0 ? unlockers : eligible;
+  return source[Math.floor(rng.next() * source.length)];
+}
+
 export function resolveTomeChestReward(
   player: PlayerState,
   rng: Rng,
@@ -176,12 +248,9 @@ export function resolveTomeChestReward(
   const goldBonus = 40 + Math.floor(rng.next() * 35);
   player.gold += goldBonus;
 
-  const eligible = ALL_UPGRADE_IDS.filter((id) => isUpgradeEligible(player, id));
+  const picked = findBestSynergyUnlocker(player, rng);
 
-  if (eligible.length > 0) {
-    const synergyUnlockers = eligible.filter((id) => findPendingSynergyHint(player, id) !== undefined);
-    const source = synergyUnlockers.length > 0 ? synergyUnlockers : eligible;
-    const picked = source[Math.floor(rng.next() * source.length)];
+  if (picked) {
     const def = UPGRADE_CATALOG[picked];
     const unlockedSynergy = applyUpgradeOption(
       player,
@@ -235,31 +304,60 @@ function getActiveBranches(player: PlayerState): Set<UpgradeBranchId> {
   return branches;
 }
 
-function findPendingSynergyHint(player: PlayerState, candidate: UpgradeId): string | undefined {
-  for (const syn of SYNERGY_CATALOG) {
-    if (player.synergies.includes(syn.id)) {
-      continue;
-    }
-    const [a, b] = syn.requires;
-    if (candidate === a && (player.upgrades[b] ?? 0) > 0) {
-      return `SINERGIA: ${syn.name}`;
-    }
-    if (candidate === b && (player.upgrades[a] ?? 0) > 0) {
-      return `SINERGIA: ${syn.name}`;
+function resolveDominantPlaystyle(player: PlayerState): UpgradePlaystyleTag | null {
+  let statsCount = 0;
+  let elementalCount = 0;
+  for (const id of ALL_UPGRADE_IDS) {
+    if ((player.upgrades[id] ?? 0) > 0) {
+      if (UPGRADE_CATALOG[id].playstyle === 'stats') {
+        statsCount += 1;
+      } else {
+        elementalCount += 1;
+      }
     }
   }
-  return undefined;
+  if (statsCount >= 2 && statsCount >= elementalCount + 1) {
+    return 'stats';
+  }
+  if (elementalCount >= 2 && elementalCount >= statsCount + 1) {
+    return 'elemental';
+  }
+  return null;
 }
 
-function pickDistinct<T>(items: T[], count: number, rng: Rng): T[] {
-  const pool = [...items];
+function findPendingSynergyHint(player: PlayerState, candidate: UpgradeId): string | undefined {
+  const name = findPendingSynergyNameForUpgrade(player, candidate);
+  return name ? `SINERGIA: ${name}` : undefined;
+}
+
+function pickWeightedDistinct<T>(
+  items: readonly T[],
+  count: number,
+  getWeight: (item: T) => number,
+  rng: Rng
+): T[] {
+  const pool = items.map((item) => ({ item, weight: Math.max(0.05, getWeight(item)) }));
   const out: T[] = [];
   const limit = Math.min(count, pool.length);
 
   for (let i = 0; i < limit; i++) {
-    const idx = Math.floor(rng.next() * pool.length);
-    out.push(pool[idx]);
-    pool.splice(idx, 1);
+    let totalWeight = 0;
+    for (let j = 0; j < pool.length; j++) {
+      totalWeight += pool[j].weight;
+    }
+
+    let roll = rng.next() * totalWeight;
+    let chosenIdx = pool.length - 1;
+    for (let j = 0; j < pool.length; j++) {
+      roll -= pool[j].weight;
+      if (roll <= 0) {
+        chosenIdx = j;
+        break;
+      }
+    }
+
+    out.push(pool[chosenIdx].item);
+    pool.splice(chosenIdx, 1);
   }
 
   return out;

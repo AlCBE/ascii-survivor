@@ -1,16 +1,17 @@
 import {
   buildBranchTrees,
+  buildOwnedBossTomesList,
   buildOwnedUpgradesList,
   buildSynergyGuide
 } from './build-codex';
 
 describe('build-codex', () => {
-  it('buildBranchTrees_SinMejoras_RetornaOchoRamasConT1DisponibleYT2T3Bloqueados', () => {
+  it('buildBranchTrees_SinMejoras_RetornaDiezRamasConT1DisponibleYT2T3Bloqueados', () => {
     // Arrange & Act
     const trees = buildBranchTrees({});
 
     // Assert
-    expect(trees.length).toBe(8);
+    expect(trees.length).toBe(10);
     for (const tree of trees) {
       expect(tree.ownedCount).toBe(0);
       expect(tree.totalCount).toBe(4);
@@ -59,7 +60,7 @@ describe('build-codex', () => {
     );
 
     // Assert
-    expect(guide.length).toBe(8);
+    expect(guide.length).toBe(12);
     expect(guide[0].id).toBe('reload_storm');
     expect(guide[0].status).toBe('active');
     expect(guide[0].progressLabel).toBe('★ ACTIVA');
@@ -69,5 +70,17 @@ describe('build-codex', () => {
     expect(partial.progressLabel).toBe('1/2');
     expect(partial.requirements.find((r) => r.id === 'splinter')?.owned).toBe(true);
     expect(partial.requirements.find((r) => r.id === 'ricochet')?.owned).toBe(false);
+  });
+
+  it('buildOwnedBossTomesList_ConTomosYPactos_RetornaDetalleConVentajasYCastigos', () => {
+    // Arrange & Act
+    const tomes = buildOwnedBossTomesList(['strategist_tome', 'pact_of_glass']);
+
+    // Assert
+    expect(tomes.length).toBe(2);
+    expect(tomes[0].category).toBe('tactical');
+    expect(tomes[0].downside).toBeUndefined();
+    expect(tomes[1].category).toBe('pact');
+    expect(tomes[1].downside).toContain('1 ♥');
   });
 });

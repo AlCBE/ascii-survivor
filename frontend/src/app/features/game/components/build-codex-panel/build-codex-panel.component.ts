@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import {
+  CodexBossTomeEntry,
   CodexBranchTree,
   CodexSynergyEntry,
   CodexUpgradeNode
@@ -19,6 +20,7 @@ export class BuildCodexPanelComponent {
   readonly mode = input<'in_game' | 'catalog'>('in_game');
   readonly weapon = input<PrimaryWeaponDefinition | null>(null);
   readonly ownedUpgrades = input<readonly CodexUpgradeNode[]>([]);
+  readonly ownedBossTomes = input<readonly CodexBossTomeEntry[]>([]);
   readonly branchTrees = input<readonly CodexBranchTree[]>([]);
   readonly synergyGuide = input<readonly CodexSynergyEntry[]>([]);
 

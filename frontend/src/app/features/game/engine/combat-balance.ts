@@ -5,15 +5,23 @@ import { PrimaryWeaponDefinition, WeaponRoleProfile } from '../models/game.model
  * Ninguna combinación de mejoras o enemigos puede violar estos límites.
  */
 export const BALANCE_LIMITS = {
-  // Movimiento y combate del jugador
+  // Movimiento y combate del jugador (Hard Caps y pisos seguros de Trade-Off)
   BASE_MOVE_SPEED: 205,
   MAX_PLAYER_MOVE_SPEED: 390,
   FIRING_MOVE_FACTOR: 0.68,
+  MIN_FIRING_MOVE_FACTOR: 0.42,
   MIN_RELOAD_TIME_SECONDS: 0.28,
+  MIN_FIRE_RATE_PER_SECOND: 0.45,
+  MIN_DAMAGE_MULTIPLIER: 0.25,
+  MIN_LIGHT_RADIUS: 115,
+  MAX_PLAYER_BULLET_SPREAD_RAD: 1.1,
+  MAX_PLAYER_BULLET_RADIUS: 15,
+  MAX_PLAYER_BOUNCES: 8,
   PLAYER_VISUAL_RADIUS: 13,
   PLAYER_HURT_HITBOX_RADIUS: 9.5,
   PLAYER_INVULNERABLE_SECONDS: 1.15,
   PLAYER_HIT_BULLET_CLEAR_RADIUS: 140,
+  BOSS_CHEST_GOLD_BONUS: 50,
 
   // Escarcha y % HP en Jefes
   BASE_COMMON_CHILL_SLOW: 0.45,
@@ -108,15 +116,15 @@ export function calculateEnemyHpScale(elapsedSeconds: number): number {
 }
 
 /**
- * Curva de experiencia en dos tramos calibrada estilo Vampire Survivors / 20 Minutes Till Dawn (OPEN-03):
- * - Arranque ágil (Nvl 1→2 con 14 XP en ~15s; Nvl 11–12 cerca del min 4 para armar build base justa)
- * - Rampa progresiva desde Nvl 9 y sostenida desde Nvl 15: ~Nvl 17–19 en min 10 y ~Nvl 23–25 en min 20
+ * Curva de experiencia en dos tramos calibrada para 4 Jefes + 10 Ramas (OPEN-03 / OPEN-05):
+ * - Arranque ágil (Nvl 1→2 con 14 XP en ~15s; Nvl 12–14 cerca del min 4 para llegar armado al 1er Jefe)
+ * - Rampa progresiva desde Nvl 9 y Nvl 15: ~Nvl 20 en min 10 y ~Nvl 25–28 en min 20 (nunca Nvl 53)
  */
 export function calculateXpToNextLevel(level: number): number {
   const n = Math.max(0, level - 1);
-  const mid = Math.max(0, level - 8);
-  const late = Math.max(0, level - 14);
-  return Math.round(14 + n * 14 + n * n * 3 + mid * mid * 38 + late * late * 60);
+  const mid = Math.max(0, level - 9);
+  const late = Math.max(0, level - 16);
+  return Math.round(14 + n * 13 + n * n * 2.4 + mid * mid * 24 + late * late * 44);
 }
 
 /**

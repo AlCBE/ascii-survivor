@@ -1,9 +1,12 @@
 import {
+  BossTomeCategory,
+  BossTomeId,
   SynergyId,
   UpgradeBranchId,
   UpgradeId,
   UpgradeTier
 } from '../models/game.models';
+import { BOSS_TOME_CATALOG } from './boss-tome-system';
 import {
   ALL_BRANCH_IDS,
   ALL_UPGRADE_IDS,
@@ -14,6 +17,18 @@ import {
 export type CodexNodeStatus = 'owned' | 'available' | 'locked';
 export type CodexSynergyStatus = 'active' | 'partial' | 'locked';
 
+export interface CodexBossTomeEntry {
+  id: BossTomeId;
+  name: string;
+  tag: string;
+  category: BossTomeCategory;
+  categoryLabel: string;
+  upside: string;
+  downside?: string;
+  description: string;
+  accent: 'cream' | 'sage' | 'crimson';
+}
+
 export interface CodexUpgradeNode {
   id: UpgradeId;
   name: string;
@@ -23,6 +38,8 @@ export interface CodexUpgradeNode {
   tier: UpgradeTier;
   tierLabel: string;
   description: string;
+  upside?: string;
+  downside?: string;
   accent: 'cream' | 'sage' | 'crimson';
   status: CodexNodeStatus;
   synergyNames: readonly string[];
@@ -96,10 +113,29 @@ function toCodexNode(
     tier: def.tier,
     tierLabel: `T${def.tier}`,
     description: def.description,
+    upside: def.upside,
+    downside: def.downside,
     accent: def.accent,
     status: resolveNodeStatus(id, upgrades),
     synergyNames: SYNERGY_NAMES_BY_UPGRADE.get(id) ?? []
   };
+}
+
+export function buildOwnedBossTomesList(bossTomes: readonly BossTomeId[] = []): CodexBossTomeEntry[] {
+  return bossTomes.map((id) => {
+    const def = BOSS_TOME_CATALOG[id];
+    return {
+      id: def.id,
+      name: def.name,
+      tag: def.tag,
+      category: def.category,
+      categoryLabel: def.categoryLabel,
+      upside: def.upside,
+      downside: def.downside,
+      description: def.description,
+      accent: def.accent
+    };
+  });
 }
 
 /**
