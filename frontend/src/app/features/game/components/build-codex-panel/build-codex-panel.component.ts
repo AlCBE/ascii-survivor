@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import {
   CodexBranchTree,
   CodexSynergyEntry,
@@ -11,6 +11,7 @@ export type CodexTab = 'build' | 'trees' | 'synergies';
 @Component({
   selector: 'app-build-codex-panel',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './build-codex-panel.component.html',
   styleUrl: './build-codex-panel.component.scss'
 })

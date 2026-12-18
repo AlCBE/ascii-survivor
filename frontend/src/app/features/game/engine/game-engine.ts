@@ -426,7 +426,7 @@ export class GameEngine {
     // Pasivas únicas de arma activas desde el segundo 0
     if (p.weaponId === 'revolver' && p.reloadsCompleted % 4 === 0) {
       p.empoweredMagShots = p.maxAmmo;
-      this.spawnFloatingText(p.x, p.y - 24, '★ AS CARGADO', DAWN_PALETTE.cream);
+      this.spawnFloatingText(p.x, p.y - 24, '* AS CARGADO', DAWN_PALETTE.cream);
     } else if (p.weaponId === 'shotgun') {
       this.triggerShotgunFireWave(stats, sounds);
     } else if (p.weaponId === 'crossbow' && p.vortexCooldown <= 0) {
@@ -511,27 +511,30 @@ export class GameEngine {
       const jitter = (this.rng.next() - 0.5) * (spread * 0.22);
       const angle = p.aimAngle + fan + jitter;
 
-      this.state.bullets.push({
-        id: this.state.nextEntityId++,
-        x: startX,
-        y: startY,
-        prevX: p.x,
-        prevY: p.y,
-        vx: Math.cos(angle) * stats.bulletSpeed,
-        vy: Math.sin(angle) * stats.bulletSpeed,
-        radius: stats.bulletRadius,
-        damage: shotDamage,
-        life: 1.15,
-        pierce: stats.pierce,
-        bouncesLeft: stats.bounces,
-        knockback: stats.knockback,
-        fromGhost: false,
-        amplifiedByLens: false,
-        isFireball: false,
-        isFrostShard: false,
-        isSplinter: false,
-        hitEnemyIds: []
-      });
+      this.pushPlayerBullet(
+        {
+          id: this.state.nextEntityId++,
+          x: startX,
+          y: startY,
+          prevX: p.x,
+          prevY: p.y,
+          vx: Math.cos(angle) * stats.bulletSpeed,
+          vy: Math.sin(angle) * stats.bulletSpeed,
+          radius: stats.bulletRadius,
+          damage: shotDamage,
+          life: 1.15,
+          pierce: stats.pierce,
+          bouncesLeft: stats.bounces,
+          knockback: stats.knockback,
+          fromGhost: false,
+          amplifiedByLens: false,
+          isFireball: false,
+          isFrostShard: false,
+          isSplinter: false,
+          hitEnemyIds: []
+        },
+        true
+      );
     }
 
     if (hasLastStandBonus && p.lastStandCooldown <= 0) {
@@ -539,27 +542,30 @@ export class GameEngine {
       const fragDmg = Math.max(6, Math.round(stats.damage * 0.65));
       for (const offset of [-0.18, 0.18]) {
         const angle = p.aimAngle + offset;
-        this.state.bullets.push({
-          id: this.state.nextEntityId++,
-          x: startX,
-          y: startY,
-          prevX: p.x,
-          prevY: p.y,
-          vx: Math.cos(angle) * (stats.bulletSpeed * 0.95),
-          vy: Math.sin(angle) * (stats.bulletSpeed * 0.95),
-          radius: 4.5,
-          damage: fragDmg,
-          life: 0.9,
-          pierce: 2,
-          bouncesLeft: 0,
-          knockback: 12,
-          fromGhost: false,
-          amplifiedByLens: false,
-          isFireball: false,
-          isFrostShard: false,
-          isSplinter: true,
-          hitEnemyIds: []
-        });
+        this.pushPlayerBullet(
+          {
+            id: this.state.nextEntityId++,
+            x: startX,
+            y: startY,
+            prevX: p.x,
+            prevY: p.y,
+            vx: Math.cos(angle) * (stats.bulletSpeed * 0.95),
+            vy: Math.sin(angle) * (stats.bulletSpeed * 0.95),
+            radius: 4.5,
+            damage: fragDmg,
+            life: 0.9,
+            pierce: 2,
+            bouncesLeft: 0,
+            knockback: 12,
+            fromGhost: false,
+            amplifiedByLens: false,
+            isFireball: false,
+            isFrostShard: false,
+            isSplinter: true,
+            hitEnemyIds: []
+          },
+          false
+        );
       }
     }
 
@@ -574,27 +580,30 @@ export class GameEngine {
     p.fireballCooldown = BALANCE_LIMITS.FIREBALL_COOLDOWN;
     const dmg = calculateElementalDamage(34, stats.totalShotDamage, 0.22, 26);
 
-    this.state.bullets.push({
-      id: this.state.nextEntityId++,
-      x: p.x + Math.cos(p.aimAngle) * 20,
-      y: p.y + Math.sin(p.aimAngle) * 20,
-      prevX: p.x,
-      prevY: p.y,
-      vx: Math.cos(p.aimAngle) * 430,
-      vy: Math.sin(p.aimAngle) * 430,
-      radius: 9,
-      damage: dmg,
-      life: 1.35,
-      pierce: 1,
-      bouncesLeft: 0,
-      knockback: 22,
-      fromGhost: false,
-      amplifiedByLens: false,
-      isFireball: true,
-      isFrostShard: false,
-      isSplinter: false,
-      hitEnemyIds: []
-    });
+    this.pushPlayerBullet(
+      {
+        id: this.state.nextEntityId++,
+        x: p.x + Math.cos(p.aimAngle) * 20,
+        y: p.y + Math.sin(p.aimAngle) * 20,
+        prevX: p.x,
+        prevY: p.y,
+        vx: Math.cos(p.aimAngle) * 430,
+        vy: Math.sin(p.aimAngle) * 430,
+        radius: 9,
+        damage: dmg,
+        life: 1.35,
+        pierce: 1,
+        bouncesLeft: 0,
+        knockback: 22,
+        fromGhost: false,
+        amplifiedByLens: false,
+        isFireball: true,
+        isFrostShard: false,
+        isSplinter: false,
+        hitEnemyIds: []
+      },
+      true
+    );
     sounds.push('blast');
   }
 
@@ -603,27 +612,30 @@ export class GameEngine {
     const shardDmg = calculateElementalDamage(16, stats.totalShotDamage, 0.16, 18);
     for (let i = 0; i < 4; i++) {
       const angle = p.aimAngle + (i * Math.PI) / 2;
-      this.state.bullets.push({
-        id: this.state.nextEntityId++,
-        x: p.x,
-        y: p.y,
-        prevX: p.x,
-        prevY: p.y,
-        vx: Math.cos(angle) * 480,
-        vy: Math.sin(angle) * 480,
-        radius: 5,
-        damage: shardDmg,
-        life: 0.75,
-        pierce: 2,
-        bouncesLeft: 0,
-        knockback: 10,
-        fromGhost: false,
-        amplifiedByLens: false,
-        isFireball: false,
-        isFrostShard: true,
-        isSplinter: true,
-        hitEnemyIds: []
-      });
+      this.pushPlayerBullet(
+        {
+          id: this.state.nextEntityId++,
+          x: p.x,
+          y: p.y,
+          prevX: p.x,
+          prevY: p.y,
+          vx: Math.cos(angle) * 480,
+          vy: Math.sin(angle) * 480,
+          radius: 5,
+          damage: shardDmg,
+          life: 0.75,
+          pierce: 2,
+          bouncesLeft: 0,
+          knockback: 10,
+          fromGhost: false,
+          amplifiedByLens: false,
+          isFireball: false,
+          isFrostShard: true,
+          isSplinter: true,
+          hitEnemyIds: []
+        },
+        false
+      );
     }
   }
 
@@ -680,27 +692,30 @@ export class GameEngine {
     const angle = Math.atan2(target.y - gy, target.x - gx);
     const ghostDmg = Math.round(16 * stats.summonDamageMultiplier);
 
-    this.state.bullets.push({
-      id: this.state.nextEntityId++,
-      x: gx,
-      y: gy,
-      prevX: gx,
-      prevY: gy,
-      vx: Math.cos(angle) * 520,
-      vy: Math.sin(angle) * 520,
-      radius: 4.5,
-      damage: ghostDmg,
-      life: 0.9,
-      pierce: 1,
-      bouncesLeft: 0,
-      knockback: 8,
-      fromGhost: true,
-      amplifiedByLens: false,
-      isFireball: false,
-      isFrostShard: false,
-      isSplinter: false,
-      hitEnemyIds: []
-    });
+    this.pushPlayerBullet(
+      {
+        id: this.state.nextEntityId++,
+        x: gx,
+        y: gy,
+        prevX: gx,
+        prevY: gy,
+        vx: Math.cos(angle) * 520,
+        vy: Math.sin(angle) * 520,
+        radius: 4.5,
+        damage: ghostDmg,
+        life: 0.9,
+        pierce: 1,
+        bouncesLeft: 0,
+        knockback: 8,
+        fromGhost: true,
+        amplifiedByLens: false,
+        isFireball: false,
+        isFrostShard: false,
+        isSplinter: false,
+        hitEnemyIds: []
+      },
+      false
+    );
 
     p.ghostCooldown = Math.max(0.24, 0.65 / stats.summonFireRateMultiplier);
     sounds.push('shoot');
@@ -1033,7 +1048,7 @@ export class GameEngine {
       enemy.frostbiteCooldown = enemy.isBoss
         ? BALANCE_LIMITS.BOSS_FROSTBITE_COOLDOWN
         : BALANCE_LIMITS.COMMON_FROSTBITE_COOLDOWN;
-      this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 8, `❄${dmg}`, DAWN_PALETTE.cream);
+      this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 8, `*${dmg}`, DAWN_PALETTE.cream);
     }
 
     // Evitar parámetro sin uso si el compilador estricto avisa
@@ -1446,7 +1461,7 @@ export class GameEngine {
         p.fireHealCooldown = BALANCE_LIMITS.FIRE_HEAL_COOLDOWN;
         if (p.hearts < p.maxHearts) {
           p.hearts += 1;
-          this.spawnFloatingText(p.x, p.y - 24, '+1 ♥', DAWN_PALETTE.crimson);
+          this.spawnFloatingText(p.x, p.y - 24, '+1 HP', DAWN_PALETTE.crimson);
         }
       }
     }
@@ -1535,27 +1550,30 @@ export class GameEngine {
     const baseAngle = this.rng.next() * Math.PI * 2;
     for (let i = 0; i < 3; i++) {
       const angle = baseAngle + (i * Math.PI * 2) / 3;
-      this.state.bullets.push({
-        id: this.state.nextEntityId++,
-        x: enemy.x,
-        y: enemy.y,
-        prevX: enemy.x,
-        prevY: enemy.y,
-        vx: Math.cos(angle) * 440,
-        vy: Math.sin(angle) * 440,
-        radius: 3.5,
-        damage: dmg,
-        life: 0.55,
-        pierce: 1,
-        bouncesLeft: bounces,
-        knockback: 6,
-        fromGhost: false,
-        amplifiedByLens: false,
-        isFireball: false,
-        isFrostShard: false,
-        isSplinter: true,
-        hitEnemyIds: [enemy.id]
-      });
+      this.pushPlayerBullet(
+        {
+          id: this.state.nextEntityId++,
+          x: enemy.x,
+          y: enemy.y,
+          prevX: enemy.x,
+          prevY: enemy.y,
+          vx: Math.cos(angle) * 440,
+          vy: Math.sin(angle) * 440,
+          radius: 3.5,
+          damage: dmg,
+          life: 0.55,
+          pierce: 1,
+          bouncesLeft: bounces,
+          knockback: 6,
+          fromGhost: false,
+          amplifiedByLens: false,
+          isFireball: false,
+          isFrostShard: false,
+          isSplinter: true,
+          hitEnemyIds: [enemy.id]
+        },
+        false
+      );
     }
   }
 
@@ -1645,7 +1663,7 @@ export class GameEngine {
       hitIds.push(target.id);
       target.hp -= damage;
       target.hitFlashTimer = 0.1;
-      this.spawnFloatingText(target.x, target.y - target.radius - 6, `⚡${damage}`, DAWN_PALETTE.cream);
+      this.spawnFloatingText(target.x, target.y - target.radius - 6, `!${damage}`, DAWN_PALETTE.cream);
       this.state.lightningArcs.push({
         x1: fromX,
         y1: fromY,
@@ -1888,6 +1906,20 @@ export class GameEngine {
         maxLife: life
       });
     }
+  }
+
+  private pushPlayerBullet(bullet: BulletState, isPrimary: boolean): void {
+    const bullets = this.state.bullets;
+    if (bullets.length < BALANCE_LIMITS.MAX_PLAYER_BULLETS) {
+      bullets.push(bullet);
+      return;
+    }
+    if (!isPrimary) {
+      return;
+    }
+    // El disparo principal siempre entra: reemplaza la esquirla más vieja si el pool está lleno
+    const splinterIdx = bullets.findIndex((b) => b.isSplinter);
+    bullets[splinterIdx >= 0 ? splinterIdx : 0] = bullet;
   }
 
   private spawnFloatingText(x: number, y: number, text: string, color: string): void {

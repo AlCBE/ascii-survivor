@@ -21,6 +21,21 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-13] Caída de FPS al seleccionar mejoras durante la partida
+- **Síntoma:** Al elegir una mejora en Level-Up (especialmente al acumular mejoras, proyectiles múltiples o ramas elementales), los FPS caían de golpe y el juego perdía fluidez progresivamente.
+- **Causa raíz (5 cuellos de botella encontrados en `game.presenter.ts`, `game.page.ts`, `game-engine.ts` y `canvas-renderer.ts`):**
+  1. **Reconstrucción del códice y chips en cada disparo/baja:** `syncSignalsIfChanged()` corría dentro de `ngZone.run()` 20–60 veces/seg y reconstruía desde cero `buildOwnedUpgradesList()`, `buildBranchTrees()` (8 ramas × 32 nodos), `buildSynergyGuide()` (con `.sort()`) y un nuevo array `activeUpgrades` en cada cambio de `ammo`/`xp`/`kills`.
+  2. **Caída artificial en el medidor de FPS tras Level-Up:** `fpsWindowStart` no se reseteaba al pausar en el modal de Level-Up, dividiendo los frames previos por 4–5 segundos al reanudar (`5–15 FPS`).
+  3. **`ChangeDetectionStrategy.Default` en `GamePage` y `BuildCodexPanelComponent`:** disparaba chequeo completo del árbol de vistas en cada actualización de HUD.
+  4. **Emojis de color (`⚡`, `❄`, `♥`, `★`) en `ctx.fillText()`:** al elegir Rayo o Escarcha, forzaban fallback de fuente a `Segoe UI Emoji` en cada frame dentro del canvas monoespaciado.
+  5. **Sin tope de balas del jugador (`state.bullets`) y sin batching en `drawBullets()`:** combos de Astillas/Abanico/Doble Disparo podían superar 150–300 balas con un `beginPath()+stroke()` individual por bala y arreglos `setLineDash([...])` creados cada frame.
+- **Solución:**
+  - Memoización estricta por `buildSignature` en `game.presenter.ts` (`0` reconstrucciones del códice/chips durante combate), throttling `66ms` (`~15 Hz`) para contadores no críticos de HUD (`ammo/xp/kills/gold`) manteniendo cambios críticos instantáneos, y reseteo limpio de `fpsWindowStart`/`fpsFrames` en pausas y modales.
+  - Activado `ChangeDetectionStrategy.OnPush` en `GamePage` y `BuildCodexPanelComponent`.
+  - Tope `MAX_PLAYER_BULLETS = 160` en `combat-balance.ts` / `game-engine.ts` (priorizando siempre disparos primarios) y textos flotantes 100% ASCII monoespaciados sin fallback emoji.
+  - Batcheo de `drawBullets()` en `canvas-renderer.ts` (máx. 3 `stroke()` + 2 pasadas de núcleos por frame) y constantes reutilizables para `setLineDash`.
+- **Tests de regresión:** `chooseUpgrade_TrasPausaEnLevelUpYDisparoContinuo_NoReconstruyeCodiceNiDesplomaFps` (`game.presenter.spec.ts`), `step_ConPoolDeBalasLleno_RespetaMaxPlayerBulletsYPriorizaDisparoPrincipal` (`game-engine.spec.ts`) y `renderDawnFrame_ConTreintaBalasDeTresColores_AgrupaStrokesEnBatchesPorColor` (`canvas-renderer.spec.ts`).
+
 ### [FIXED-12] Desfase del reloj de partida (temporizador lento a <20 FPS y relojes mezclados)
 - **Síntoma:** Al jugar (especialmente en móvil o tras pausas/subidas de nivel), el temporizador de `20:00 → 00:00` se sentía irregular o más lento que el tiempo real.
 - **Causa raíz (3 fallos detectados en `game.presenter.ts`):**

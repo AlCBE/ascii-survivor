@@ -45,6 +45,7 @@ export interface ActiveUpgradeChip {
 export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex';
 
 export const MODAL_INPUT_GUARD_MS = 400;
+const HUD_COMBAT_SYNC_INTERVAL_MS = 66;
 
 type DirectionAxis = 'up' | 'down' | 'left' | 'right';
 
@@ -89,7 +90,11 @@ export class GamePresenter {
   private rafId: number | null = null;
   private lastTimestamp: number | null = null;
   private simAccumulator = 0;
-  private lastHudSignature = '';
+  private lastCriticalHudSignature = '';
+  private lastCombatHudSignature = '';
+  private lastBuildSignature = '';
+  private lastPendingSignature = '';
+  private lastHudSyncMs = 0;
   private lastObservedPhase: GamePhase = 'playing';
   private modalUnlockAtMs = 0;
   private renderedFrozenFrame = false;
@@ -191,7 +196,7 @@ export class GamePresenter {
     this.modalUnlockAtMs = 0;
     this.modalInputLocked.set(false);
     this.clearAllInput();
-    this.lastHudSignature = '';
+    this.resetHudSignatures();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
     this.renderCurrentFrame();
@@ -297,8 +302,10 @@ export class GamePresenter {
     this.modalInputLocked.set(false);
     this.lastTimestamp = null;
     this.simAccumulator = 0;
+    this.fpsWindowStart = null;
+    this.fpsFrames = 0;
     this.clearAllInput();
-    this.lastHudSignature = '';
+    this.resetHudSignatures();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
     this.renderCurrentFrame();
@@ -309,6 +316,8 @@ export class GamePresenter {
     this.pauseSubView.set('menu');
     this.lastTimestamp = null;
     this.simAccumulator = 0;
+    this.fpsWindowStart = null;
+    this.fpsFrames = 0;
     this.clearTransientPointerInput();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
@@ -350,6 +359,8 @@ export class GamePresenter {
       this.modalInputLocked.set(false);
       this.lastTimestamp = null;
       this.simAccumulator = 0;
+      this.fpsWindowStart = null;
+      this.fpsFrames = 0;
       this.renderedFrozenFrame = false;
       this.syncSignalsIfChanged(true);
     }
@@ -367,6 +378,8 @@ export class GamePresenter {
     this.modalInputLocked.set(false);
     this.lastTimestamp = null;
     this.simAccumulator = 0;
+    this.fpsWindowStart = null;
+    this.fpsFrames = 0;
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
   }
@@ -607,9 +620,11 @@ export class GamePresenter {
   private processAnimationFrame(now: number): void {
     const currentPhase = this.engine.getState().phase;
     if (currentPhase !== 'playing') {
-      // Congelar reloj y descartar tiempo acumulado mientras el juego está en pausa o modal
+      // Congelar reloj y ventana de FPS mientras el juego está en pausa o modal (evita caída falsa de FPS al reanudar)
       this.lastTimestamp = null;
       this.simAccumulator = 0;
+      this.fpsWindowStart = null;
+      this.fpsFrames = 0;
       if (!this.renderedFrozenFrame) {
         this.renderCurrentFrame();
         this.renderedFrozenFrame = true;
@@ -652,7 +667,7 @@ export class GamePresenter {
 
     if (stepped) {
       this.renderCurrentFrame();
-      this.syncSignalsIfChanged(false);
+      this.syncSignalsIfChanged(false, now);
     }
 
     if (this.fpsWindowStart === null) {
@@ -716,37 +731,76 @@ export class GamePresenter {
     );
   }
 
-  private syncSignalsIfChanged(force: boolean): void {
+  private resetHudSignatures(): void {
+    this.lastCriticalHudSignature = '';
+    this.lastCombatHudSignature = '';
+    this.lastBuildSignature = '';
+    this.lastPendingSignature = '';
+    this.lastHudSyncMs = 0;
+  }
+
+  private computeBuildSignature(): string {
+    const p = this.engine.getState().player;
+    let sig = `${p.weaponId}|`;
+    for (const id in p.upgrades) {
+      const lvl = p.upgrades[id as UpgradeId] ?? 0;
+      if (lvl > 0) {
+        sig += `${id}:${lvl},`;
+      }
+    }
+    return `${sig}|${p.synergies.join(',')}`;
+  }
+
+  private syncSignalsIfChanged(force: boolean, nowMs = performance.now()): void {
     const state = this.engine.getState();
     const p = state.player;
     const sec = Math.ceil(state.remainingSeconds);
+    const pendingSignature = state.pendingUpgrades.map((u) => u.id).join(',');
 
-    const signature = [
+    const criticalSignature = [
       state.phase,
       sec,
       p.hearts,
       p.maxHearts,
-      p.ammo,
-      p.maxAmmo,
       p.isReloading ? 1 : 0,
-      p.xp,
       p.level,
-      p.kills,
-      p.gold,
       p.rerollsLeft,
       (p.upgrades.holy_shield ?? 0) > 0 ? 1 : 0,
       p.holyShieldReady ? 1 : 0,
       Math.ceil(p.holyShieldCooldown),
       p.empoweredMagShots > 0 ? 1 : 0,
       state.lastSynergyBanner ?? '',
-      state.pendingUpgrades.map((u) => u.id).join(',')
+      pendingSignature
     ].join('|');
 
-    if (!force && signature === this.lastHudSignature) {
-      return;
+    const combatSignature = `${p.ammo}|${p.maxAmmo}|${p.xp}|${p.xpToNext}|${p.kills}|${p.gold}`;
+
+    if (!force) {
+      const criticalChanged = criticalSignature !== this.lastCriticalHudSignature;
+      if (!criticalChanged) {
+        if (combatSignature === this.lastCombatHudSignature) {
+          return;
+        }
+        if (nowMs - this.lastHudSyncMs < HUD_COMBAT_SYNC_INTERVAL_MS) {
+          return;
+        }
+      }
     }
 
-    this.lastHudSignature = signature;
+    this.lastCriticalHudSignature = criticalSignature;
+    this.lastCombatHudSignature = combatSignature;
+    this.lastHudSyncMs = nowMs;
+
+    const buildSignature = this.computeBuildSignature();
+    const buildChanged = force || buildSignature !== this.lastBuildSignature;
+    if (buildChanged) {
+      this.lastBuildSignature = buildSignature;
+    }
+
+    const pendingChanged = force || pendingSignature !== this.lastPendingSignature;
+    if (pendingChanged) {
+      this.lastPendingSignature = pendingSignature;
+    }
 
     const enteringGuardedModal =
       (state.phase === 'level_up' || state.phase === 'chest') &&
@@ -770,33 +824,40 @@ export class GamePresenter {
       this.ammo.set(p.ammo);
       this.maxAmmo.set(p.maxAmmo);
       this.isReloading.set(p.isReloading);
-      const weaponDef = WEAPON_CATALOG[p.weaponId];
-      this.weaponName.set(weaponDef.name);
-      this.currentWeapon.set(weaponDef);
       this.rerollsLeft.set(p.rerollsLeft);
       this.hasHolyShield.set((p.upgrades.holy_shield ?? 0) > 0);
       this.holyShieldReady.set(p.holyShieldReady);
       this.holyShieldCooldownSec.set(Math.ceil(p.holyShieldCooldown));
       this.empoweredMagShots.set(p.empoweredMagShots);
-      this.ownedUpgradesDetail.set(buildOwnedUpgradesList(p.upgrades));
-      this.branchTrees.set(buildBranchTrees(p.upgrades));
-      this.synergyGuide.set(buildSynergyGuide(p.upgrades, p.synergies));
       this.xp.set(p.xp);
       this.xpToNext.set(p.xpToNext);
       this.level.set(p.level);
       this.kills.set(p.kills);
       this.gold.set(p.gold);
-      this.pendingUpgrades.set(state.pendingUpgrades);
       this.lastChestReward.set(state.lastChestReward);
       this.synergyBanner.set(state.lastSynergyBanner);
 
-      const chips: ActiveUpgradeChip[] = [];
-      for (const [id, lvl] of Object.entries(p.upgrades) as [UpgradeId, number][]) {
-        if (!lvl) continue;
-        const def = UPGRADE_CATALOG[id];
-        chips.push({ tag: def.tag, name: def.name, level: lvl, accent: def.accent });
+      if (pendingChanged) {
+        this.pendingUpgrades.set(state.pendingUpgrades);
       }
-      this.activeUpgrades.set(chips);
+
+      // Solo reconstruir chips, códice y árboles cuando cambia realmente la build (0x/seg en combate)
+      if (buildChanged) {
+        const weaponDef = WEAPON_CATALOG[p.weaponId];
+        this.weaponName.set(weaponDef.name);
+        this.currentWeapon.set(weaponDef);
+        this.ownedUpgradesDetail.set(buildOwnedUpgradesList(p.upgrades));
+        this.branchTrees.set(buildBranchTrees(p.upgrades));
+        this.synergyGuide.set(buildSynergyGuide(p.upgrades, p.synergies));
+
+        const chips: ActiveUpgradeChip[] = [];
+        for (const [id, lvl] of Object.entries(p.upgrades) as [UpgradeId, number][]) {
+          if (!lvl) continue;
+          const def = UPGRADE_CATALOG[id];
+          chips.push({ tag: def.tag, name: def.name, level: lvl, accent: def.accent });
+        }
+        this.activeUpgrades.set(chips);
+      }
     };
 
     if (NgZone.isInAngularZone()) {

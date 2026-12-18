@@ -19,6 +19,9 @@ export interface RenderViewport {
 
 const FLOOR_TILE_SIZE = 288;
 const CELL_SIZE = 72;
+const TELEGRAPH_LINE_DASH: number[] = [5, 5];
+const BOSS_TELEGRAPH_LINE_DASH: number[] = [10, 6];
+const SOLID_LINE_DASH: number[] = [];
 export const XP_GEM_FILL_COLOR = DAWN_PALETTE.cream;
 
 /**
@@ -799,26 +802,63 @@ function drawBullets(
   const bullets = state.bullets;
   if (bullets.length === 0) return;
 
+  // Batcheo por color (máx. 3 strokes + 2 pasadas de núcleos en lugar de 1 draw call por bala)
   ctx.lineCap = 'round';
+  strokeBulletBatch(ctx, bullets, camX, camY, width, height, 'cream');
+  strokeBulletBatch(ctx, bullets, camX, camY, width, height, 'sage');
+  strokeBulletBatch(ctx, bullets, camX, camY, width, height, 'crimson');
+
+  ctx.fillStyle = DAWN_PALETTE.cream;
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
+    if (b.isFireball) continue;
     const sx = b.x - camX;
     const sy = b.y - camY;
     if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
+    const d = b.radius * 1.4;
+    ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
+  }
 
-    ctx.strokeStyle = b.isFireball
-      ? DAWN_PALETTE.crimson
-      : b.fromGhost || b.isFrostShard
-        ? DAWN_PALETTE.sage
-        : DAWN_PALETTE.cream;
-    ctx.lineWidth = b.radius * 1.15;
-    ctx.beginPath();
+  ctx.fillStyle = DAWN_PALETTE.crimson;
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (!b.isFireball) continue;
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
+    const d = b.radius * 1.4;
+    ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
+  }
+}
+
+function strokeBulletBatch(
+  ctx: CanvasRenderingContext2D,
+  bullets: readonly GameState['bullets'][number][],
+  camX: number,
+  camY: number,
+  width: number,
+  height: number,
+  group: 'cream' | 'sage' | 'crimson'
+): void {
+  let hasAny = false;
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    const bGroup = b.isFireball ? 'crimson' : b.fromGhost || b.isFrostShard ? 'sage' : 'cream';
+    if (bGroup !== group) continue;
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
+    if (!hasAny) {
+      hasAny = true;
+      ctx.strokeStyle = DAWN_PALETTE[group];
+      ctx.lineWidth = group === 'crimson' ? 9.5 : 5;
+      ctx.beginPath();
+    }
     ctx.moveTo(b.prevX - camX, b.prevY - camY);
     ctx.lineTo(sx, sy);
+  }
+  if (hasAny) {
     ctx.stroke();
-
-    ctx.fillStyle = b.isFireball ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream;
-    ctx.fillRect(sx - b.radius * 0.7, sy - b.radius * 0.7, b.radius * 1.4, b.radius * 1.4);
   }
 }
 
@@ -829,9 +869,13 @@ function drawParticles(
   camY: number
 ): void {
   const arr = state.particles;
+  let lastColor = '';
   for (let i = 0; i < arr.length; i++) {
     const pt = arr[i];
-    ctx.fillStyle = pt.color;
+    if (pt.color !== lastColor) {
+      lastColor = pt.color;
+      ctx.fillStyle = lastColor;
+    }
     ctx.fillRect(pt.x - camX - pt.size / 2, pt.y - camY - pt.size / 2, pt.size, pt.size);
   }
 }
@@ -902,12 +946,12 @@ function drawGlowingEnemyEyesAndTelegraphs(
     if (e.shootTelegraphTimer > 0) {
       ctx.strokeStyle = DAWN_PALETTE.crimson;
       ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
+      ctx.setLineDash(TELEGRAPH_LINE_DASH);
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx + e.telegraphAimX * 85, sy + e.telegraphAimY * 85);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(SOLID_LINE_DASH);
 
       ctx.beginPath();
       ctx.arc(sx, sy, e.radius + 5, 0, Math.PI * 2);
@@ -917,12 +961,12 @@ function drawGlowingEnemyEyesAndTelegraphs(
     if (e.isBoss && e.telegraphTimer > 0) {
       ctx.strokeStyle = DAWN_PALETTE.crimson;
       ctx.lineWidth = 4;
-      ctx.setLineDash([10, 6]);
+      ctx.setLineDash(BOSS_TELEGRAPH_LINE_DASH);
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx + e.dashDirX * 260, sy + e.dashDirY * 260);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(SOLID_LINE_DASH);
     }
   }
 }

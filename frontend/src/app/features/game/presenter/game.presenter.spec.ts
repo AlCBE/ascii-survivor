@@ -281,4 +281,62 @@ describe('GamePresenter', () => {
     expect(elapsedDeltaTabSwitch).toBeLessThanOrEqual(0.26);
     expect(elapsedDeltaTabSwitch).toBeGreaterThanOrEqual(0.24);
   });
+
+  it('chooseUpgrade_TrasPausaEnLevelUpYDisparoContinuo_NoReconstruyeCodiceNiDesplomaFps', () => {
+    // Arrange: regresión de FIXED-13 (baja de FPS tras elegir mejora)
+    let nowMs = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'smg');
+
+    // Correr 30 frames a 60 FPS antes del Level-Up
+    for (let i = 0; i <= 30; i++) {
+      presenter.stepFrameForTesting(nowMs);
+      nowMs += 1000 / 60;
+    }
+
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { phase: string; pendingUpgrades: unknown[] } };
+    }).engine;
+    const state = engine.getState();
+    state.phase = 'level_up';
+    state.pendingUpgrades = [
+      {
+        id: 'upgrade:chain_lightning',
+        kind: 'upgrade',
+        upgradeId: 'chain_lightning',
+        title: 'Rayo en Cadena',
+        tag: 'RAYO',
+        levelLabel: 'T1 · RAYO',
+        description: '',
+        accent: 'cream'
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+
+    // Simular 4 segundos eligiendo mejora (antes dividía 30 frames entre 4500ms -> 7 FPS!)
+    nowMs += 4000;
+    presenter.stepFrameForTesting(nowMs);
+    presenter.chooseUpgrade('upgrade:chain_lightning');
+
+    const chipsRef = presenter.activeUpgrades();
+    const treesRef = presenter.branchTrees();
+    const guideRef = presenter.synergyGuide();
+    const ownedRef = presenter.ownedUpgradesDetail();
+
+    // Act: disparar continuamente durante 1 segundo a 60 FPS (ammo/tiempo cambian muchas veces)
+    presenter.handleMouseDown(0);
+    for (let i = 0; i <= 60; i++) {
+      presenter.stepFrameForTesting(nowMs);
+      nowMs += 1000 / 60;
+    }
+    presenter.handleMouseUp(0);
+
+    // Assert: las referencias del códice/chips NO se reconstruyeron durante combate y los FPS siguen ~60
+    expect(presenter.activeUpgrades()).toBe(chipsRef);
+    expect(presenter.branchTrees()).toBe(treesRef);
+    expect(presenter.synergyGuide()).toBe(guideRef);
+    expect(presenter.ownedUpgradesDetail()).toBe(ownedRef);
+    expect(presenter.fps()).toBeGreaterThanOrEqual(55);
+  });
 });

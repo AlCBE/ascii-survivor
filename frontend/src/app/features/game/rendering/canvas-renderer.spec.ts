@@ -150,4 +150,53 @@ describe('canvas-renderer (Gemas de XP)', () => {
     expect(crimsonOuter).toBeDefined();
     expect(creamCore).toBeDefined();
   });
+
+  it('renderDawnFrame_ConTreintaBalasDeTresColores_AgrupaStrokesEnBatchesPorColor', () => {
+    // Arrange: regresión de FIXED-13 (batcheo de drawBullets para evitar cientos de draw calls)
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng());
+    const state = engine.getState();
+    for (let i = 0; i < 30; i++) {
+      state.bullets.push({
+        id: 800 + i,
+        x: 20 + i * 4,
+        y: 0,
+        prevX: 16 + i * 4,
+        prevY: 0,
+        vx: 400,
+        vy: 0,
+        radius: 4,
+        damage: 10,
+        life: 1,
+        pierce: 1,
+        bouncesLeft: 0,
+        knockback: 5,
+        fromGhost: i >= 10 && i < 20,
+        amplifiedByLens: false,
+        isFireball: i >= 20,
+        isFrostShard: false,
+        isSplinter: false,
+        hitEnemyIds: []
+      });
+    }
+    const emptyCtx = createFakeCanvasContext();
+    const bulletsCtx = createFakeCanvasContext();
+    const emptyEngine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng());
+
+    // Act
+    renderDawnFrame(
+      emptyCtx.ctx,
+      { width: 800, height: 600, mouseX: 400, mouseY: 300, lightRadius: 210 },
+      emptyEngine.getState()
+    );
+    renderDawnFrame(
+      bulletsCtx.ctx,
+      { width: 800, height: 600, mouseX: 400, mouseY: 300, lightRadius: 210 },
+      state
+    );
+
+    // Assert: 30 balas de 3 colores agregan exactamente 3 llamadas a stroke() en lugar de 30
+    const baseStrokes = (emptyCtx.ctx.stroke as ReturnType<typeof vi.fn>).mock.calls.length;
+    const withBulletsStrokes = (bulletsCtx.ctx.stroke as ReturnType<typeof vi.fn>).mock.calls.length;
+    expect(withBulletsStrokes - baseStrokes).toBe(3);
+  });
 });

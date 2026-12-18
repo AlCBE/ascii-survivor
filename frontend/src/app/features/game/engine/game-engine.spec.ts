@@ -490,4 +490,47 @@ describe('GameEngine (Till Dawn)', () => {
     expect(superGems[0].x).toBe(240);
     expect(superGems[0].y).toBe(20);
   });
+
+  it('step_ConPoolDeBalasLleno_RespetaMaxPlayerBulletsYPriorizaDisparoPrincipal', () => {
+    // Arrange: regresión de FIXED-13 (cap de balas activas con Astillas/Doble Disparo)
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const mutable = engine.getState() as {
+      player: { upgrades: Record<string, number> };
+      bullets: unknown[];
+      enemies: unknown[];
+    };
+    mutable.player.upgrades = { heavy_caliber: 1, splinter: 1 };
+    for (let i = 0; i < BALANCE_LIMITS.MAX_PLAYER_BULLETS; i++) {
+      mutable.bullets.push({
+        id: 5000 + i,
+        x: 300,
+        y: 300,
+        prevX: 295,
+        prevY: 300,
+        vx: 10,
+        vy: 0,
+        radius: 3.5,
+        damage: 5,
+        life: 1,
+        pierce: 1,
+        bouncesLeft: 0,
+        knockback: 0,
+        fromGhost: false,
+        amplifiedByLens: false,
+        isFireball: false,
+        isFrostShard: false,
+        isSplinter: true,
+        hitEnemyIds: []
+      });
+    }
+    mutable.enemies.push(GameMother.crearEnemy({ id: 5999, x: -300, y: 0, hp: 0, xpValue: 5 }));
+
+    // Act: disparar arma principal mientras muere un enemigo que intenta soltar 3 astillas
+    engine.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+
+    // Assert: nunca supera MAX_PLAYER_BULLETS y la bala principal entró reemplazando una esquirla
+    const bullets = engine.getState().bullets;
+    expect(bullets.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_PLAYER_BULLETS);
+    expect(bullets.some((b) => !b.isSplinter)).toBe(true);
+  });
 });

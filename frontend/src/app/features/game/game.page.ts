@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   OnDestroy,
@@ -17,6 +18,7 @@ import { GamePresenter } from './presenter/game.presenter';
 @Component({
   selector: 'app-game-page',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BuildCodexPanelComponent],
   providers: [GamePresenter],
   templateUrl: './game.page.html',

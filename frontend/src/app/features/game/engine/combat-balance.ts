@@ -56,6 +56,7 @@ export const BALANCE_LIMITS = {
   // Topes de entidades para 60-120 FPS y reubicación fuera de pantalla
   MAX_ENEMIES: 110,
   ENEMY_RELOCATE_DISTANCE: 780,
+  MAX_PLAYER_BULLETS: 160,
   MAX_GEMS: 95,
   MAX_PARTICLES: 90,
   MAX_FLOATING_TEXTS: 14,
