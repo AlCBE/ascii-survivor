@@ -1,4 +1,5 @@
 import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
+import { APP_VERSION } from '../../../core/app-version';
 import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
 import {
@@ -107,6 +108,7 @@ export class GamePresenter {
   private readonly heldDirectionKeys = new Set<string>();
   private cleanupListeners: (() => void)[] = [];
 
+  readonly appVersion = APP_VERSION;
   readonly phase = signal<GamePhase>('playing');
   readonly pauseSubView = signal<PauseSubView>('menu');
   readonly modalInputLocked = signal(false);

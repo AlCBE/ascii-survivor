@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { APP_VERSION } from '../../core/app-version';
 import { GamePage } from './game.page';
 
 describe('GamePage (Integration)', () => {
@@ -42,6 +43,7 @@ describe('GamePage (Integration)', () => {
     // Assert
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('PAUSA');
+    expect(el.textContent).toContain(APP_VERSION);
 
     const resumeBtn = Array.from(el.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('REANUDAR')

@@ -22,6 +22,29 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem;
+}
+
+.hero-badges-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.version-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--dawn-cream);
+  opacity: 0.78;
+}
+
+.version-footer {
+  text-align: center;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: var(--dawn-cream);
+  opacity: 0.65;
 }
 
 .title {

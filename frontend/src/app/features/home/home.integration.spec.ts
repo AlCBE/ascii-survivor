@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { APP_VERSION } from '../../core/app-version';
 import { HomeMother } from './home.mother';
 import { HomePage } from './home.page';
 
@@ -25,6 +26,7 @@ describe('HomePage (Integration)', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('API ONLINE');
     expect(el.textContent).toContain('TILL DAWN EDITION');
+    expect(el.textContent).toContain(APP_VERSION);
     expect(el.textContent).toContain('Tormenta de Recarga');
     expect(el.textContent).toContain('Manos Rápidas');
 

@@ -1,7 +1,10 @@
 <main class="screen">
   <section class="hero dawn-panel">
     <div class="hero-top">
-      <span class="dawn-badge dawn-badge--crimson">TILL DAWN EDITION</span>
+      <div class="hero-badges-left">
+        <span class="dawn-badge dawn-badge--crimson">TILL DAWN EDITION</span>
+        <span class="version-label" aria-label="Versión del juego">{{ presenter.appVersion }}</span>
+      </div>
       @if (presenter.showDevStatus()) {
         @if (presenter.apiStatus() === 'online') {
           <span class="dawn-badge dawn-badge--sage">API ONLINE</span>
@@ -97,4 +100,6 @@
       />
     }
   </section>
+
+  <footer class="version-footer">ASCII SURVIVOR · {{ presenter.appVersion }}</footer>
 </main>

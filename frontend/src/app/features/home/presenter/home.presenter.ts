@@ -1,4 +1,5 @@
 import { Injectable, inject, isDevMode, signal } from '@angular/core';
+import { APP_VERSION } from '../../../core/app-version';
 import { HealthStatus } from '../../../data-access/health/health.models';
 import { HealthService } from '../../../data-access/health/health.service';
 import { buildBranchTrees, buildSynergyGuide } from '../../game/engine/build-codex';
@@ -7,6 +8,7 @@ import { buildBranchTrees, buildSynergyGuide } from '../../game/engine/build-cod
 export class HomePresenter {
   private readonly healthService = inject(HealthService);
 
+  readonly appVersion = APP_VERSION;
   readonly showDevStatus = signal(isDevMode());
   readonly apiStatus = signal<'checking' | 'online' | 'offline'>('checking');
   readonly health = signal<HealthStatus | null>(null);
