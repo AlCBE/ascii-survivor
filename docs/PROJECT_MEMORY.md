@@ -2,7 +2,7 @@
 
 > **Propósito de este archivo:** Servir como memoria viva y mapa completo del proyecto para poder retomarlo desde cualquier PC o desde una nueva conversación de desarrollo, entendiendo **qué se construyó**, **por qué se tomó cada decisión técnica** y **qué sigue a continuación**.
 >
-> Este documento complementa a [AGENTS.md](../AGENTS.md) (reglas de ingeniería, Clean Code, SOLID, testing, coverage, commits y balance) y a [GAME_BALANCE_GUIDE.md](GAME_BALANCE_GUIDE.md) (fórmulas matemáticas de balanceo, presupuestos de poder y reglas de dificultad justa).
+> Este documento complementa a [AGENTS.md](../AGENTS.md) (reglas de ingeniería, Clean Code, SOLID, testing, coverage, commits y balance), a [GAME_BALANCE_GUIDE.md](GAME_BALANCE_GUIDE.md) (fórmulas matemáticas de balanceo y dificultad justa), a [BUGS_AND_ISSUES_LOG.md](BUGS_AND_ISSUES_LOG.md) (registro de bugs solucionados y pendientes) y a [GAME_REFERENCES.md](GAME_REFERENCES.md) (referencias de diseño: Vampire Survivors, 20 Minutes Till Dawn y Disfigure).
 
 ---
 
