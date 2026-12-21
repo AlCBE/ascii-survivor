@@ -21,7 +21,7 @@ describe('GamePage (Integration)', () => {
     expect(el.querySelector('canvas')).not.toBeNull();
     expect(el.textContent).toContain('20:00');
     expect(el.textContent).toContain('Revólver');
-    expect(el.textContent).toContain('♥');
+    expect(el.querySelectorAll('.heart app-dawn-icon svg').length).toBeGreaterThanOrEqual(4);
     expect(el.textContent).not.toContain('FPS');
 
     // Act: F3 muestra el indicador debug de FPS
@@ -141,7 +141,7 @@ describe('GamePage (Integration)', () => {
         id: 'tome:piercing_munitions',
         tomeId: 'piercing_munitions',
         category: 'direct',
-        categoryLabel: '✦ TOMO DIRECTO',
+        categoryLabel: 'TOMO DIRECTO',
         title: 'Tomo Perforante',
         tag: 'PERF+',
         upside: '+2 perforación · +25% vel. bala',
@@ -153,11 +153,11 @@ describe('GamePage (Integration)', () => {
         id: 'tome:pact_of_glass',
         tomeId: 'pact_of_glass',
         category: 'pact',
-        categoryLabel: '☠ PACTO MALDITO',
+        categoryLabel: 'PACTO MALDITO',
         title: 'Pacto de Cristal',
         tag: 'GLASS',
         upside: '+85% daño total',
-        downside: 'Tu vida máxima queda fijada en 1 ♥',
+        downside: 'Tu vida máxima queda fijada en 1 corazón',
         description: 'Glass Cannon absoluto.',
         accent: 'crimson',
         goldBonus: 50
@@ -166,13 +166,48 @@ describe('GamePage (Integration)', () => {
     presenter.stepOnceForTesting(0);
     fixture.detectChanges();
 
-    // Assert: renderiza el selector con categoría, ▲ ventaja y ▼ castigo
+    // Assert: renderiza el selector con categoría, íconos SVG de ventaja/castigo y textos
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('ELEGÍ TU RECOMPENSA');
     expect(el.textContent).toContain('Tomo Perforante');
     expect(el.textContent).toContain('Pacto de Cristal');
-    expect(el.textContent).toContain('▲ +85% daño total');
-    expect(el.textContent).toContain('▼ Tu vida máxima queda fijada en 1 ♥');
+    expect(el.textContent).toContain('+85% daño total');
+    expect(el.textContent).toContain('Tu vida máxima queda fijada en 1 corazón');
+    expect(el.querySelector('.tradeoff-up app-dawn-icon svg')).not.toBeNull();
+    expect(el.querySelector('.tradeoff-down app-dawn-icon svg')).not.toBeNull();
+
+    fixture.destroy();
+  });
+
+  it('pausaYNotasDeParche_AbrirYCerrarConEscape_VuelveAlMenuPausaSinReanudar', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const findBtn = (text: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
+
+    // Act 1: abrir pausa y entrar a Notas de Parche
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    findBtn('NOTAS DE PARCHE')?.click();
+    fixture.detectChanges();
+
+    // Assert 1: muestra el modal de Notas de Parche
+    expect(el.querySelector('app-patch-notes-modal')).not.toBeNull();
+    expect(el.textContent).toContain(APP_VERSION);
+
+    // Act 2: Escape cierra Notas de Parche y regresa al menú de Pausa (sin reanudar)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presenter.phase()).toBe('paused');
+    expect(fixture.componentInstance.presenter.pauseSubView()).toBe('menu');
+    expect(el.querySelector('app-patch-notes-modal')).toBeNull();
+
+    // Act 3: segundo Escape reanuda la partida
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presenter.phase()).toBe('playing');
 
     fixture.destroy();
   });

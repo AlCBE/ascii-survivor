@@ -46,7 +46,7 @@ export interface ActiveUpgradeChip {
   accent: 'cream' | 'sage' | 'crimson';
 }
 
-export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex';
+export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex' | 'patch_notes';
 
 export const MODAL_INPUT_GUARD_MS = 400;
 const HUD_COMBAT_SYNC_INTERVAL_MS = 66;
@@ -533,6 +533,18 @@ export class GamePresenter {
     }
 
     const currentPhase = this.engine.getState().phase;
+
+    if (k === 'escape' && currentPhase === 'paused' && this.pauseSubView() !== 'menu') {
+      const nextSubView: PauseSubView =
+        this.pauseSubView() === 'layout_editor' ? 'controls' : 'menu';
+      const applySubView = () => this.pauseSubView.set(nextSubView);
+      if (NgZone.isInAngularZone()) {
+        applySubView();
+      } else {
+        this.ngZone.run(applySubView);
+      }
+      return;
+    }
 
     if ((k === 'escape' || k === 'p') && (currentPhase === 'playing' || currentPhase === 'paused')) {
       this.togglePause();

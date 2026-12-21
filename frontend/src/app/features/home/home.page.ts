@@ -1,5 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
+import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/build-codex-panel.component';
 import { ALL_WEAPON_IDS, WEAPON_CATALOG } from '../game/engine/catalog';
 import { PrimaryWeaponId } from '../game/models/game.models';
@@ -8,7 +10,8 @@ import { HomePresenter } from './presenter/home.presenter';
 @Component({
   selector: 'app-home-page',
   standalone: true,
-  imports: [BuildCodexPanelComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BuildCodexPanelComponent, DawnIconComponent, PatchNotesModalComponent],
   providers: [HomePresenter],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss'
@@ -19,10 +22,19 @@ export class HomePage implements OnInit {
 
   readonly selectedWeapon = signal<PrimaryWeaponId>('revolver');
   readonly showCodex = signal(false);
+  readonly showPatchNotes = signal(false);
   readonly weapons = ALL_WEAPON_IDS.map((id) => WEAPON_CATALOG[id]);
 
   toggleCodex(): void {
     this.showCodex.update((v) => !v);
+  }
+
+  openPatchNotes(): void {
+    this.showPatchNotes.set(true);
+  }
+
+  closePatchNotes(): void {
+    this.showPatchNotes.set(false);
   }
 
   ngOnInit(): void {

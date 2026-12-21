@@ -63,7 +63,7 @@ describe('build-codex', () => {
     expect(guide.length).toBe(12);
     expect(guide[0].id).toBe('reload_storm');
     expect(guide[0].status).toBe('active');
-    expect(guide[0].progressLabel).toBe('★ ACTIVA');
+    expect(guide[0].progressLabel).toBe('ACTIVA');
 
     const partial = guide.find((s) => s.id === 'splinter_rain')!;
     expect(partial.status).toBe('partial');
@@ -81,6 +81,6 @@ describe('build-codex', () => {
     expect(tomes[0].category).toBe('tactical');
     expect(tomes[0].downside).toBeUndefined();
     expect(tomes[1].category).toBe('pact');
-    expect(tomes[1].downside).toContain('1 ♥');
+    expect(tomes[1].downside).toContain('1 corazón');
   });
 });

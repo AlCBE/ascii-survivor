@@ -355,7 +355,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     requiresAny: ['combustion', 'fireball'],
     name: 'Calor Vital',
     tag: 'CALO',
-    description: 'Cada 40 bajas por fuego/explosión recuperás 1 ♥ (CD 25s) y +30% quemadura.',
+    description: 'Cada 40 bajas por fuego/explosión recuperás 1 corazón (CD 25s) y +30% quemadura.',
     maxLevel: 1,
     accent: 'crimson'
   },
@@ -500,8 +500,8 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     tier: 2,
     requiresAny: ['swift_steps'],
     name: 'Corazón Oscuro',
-    tag: '+2♥',
-    description: '+2 Corazones máximos y restaura 1 ♥ al instante.',
+    tag: '+2HP',
+    description: '+2 Corazones máximos y restaura 1 corazón al instante.',
     maxLevel: 1,
     accent: 'crimson'
   },
@@ -528,9 +528,9 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     tier: 1,
     name: 'Filo de Cristal',
     tag: 'CRIST',
-    description: '+42% daño de arma y +20% empuje a cambio de reducir tu vida máxima en 1 ♥ (mín. 1 ♥).',
+    description: '+42% daño de arma y +20% empuje a cambio de reducir tu vida máxima en 1 corazón (mín. 1).',
     upside: '+42% daño · +20% empuje',
-    downside: '-1 ♥ máximo (mín. 1 ♥)',
+    downside: '-1 corazón máximo (mín. 1)',
     maxLevel: 1,
     accent: 'crimson'
   },
@@ -573,9 +573,9 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     requiresAny: ['heavy_cannon', 'cold_blood'],
     name: 'Corazón de Vidrio',
     tag: 'VIDR',
-    description: '×1.45 daño final total, +1 perforación y +20% vel. recarga, pero tu vida máxima queda en 1 ♥.',
+    description: '×1.45 daño final total, +1 perforación y +20% vel. recarga, pero tu vida máxima queda en 1 corazón.',
     upside: '×1.45 daño final · +1 perf. · +20% recarga',
-    downside: 'Vida máxima fijada en 1 ♥',
+    downside: 'Vida máxima fijada en 1 corazón',
     maxLevel: 1,
     accent: 'crimson'
   },

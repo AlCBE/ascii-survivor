@@ -1,0 +1,166 @@
+.patch-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(37, 33, 48, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 60;
+}
+
+.patch-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: 88dvh;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  text-align: left;
+}
+
+.patch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 2px solid var(--dawn-slate);
+}
+
+.patch-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    letter-spacing: 0.1em;
+    color: var(--dawn-cream);
+  }
+}
+
+.patch-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.7rem;
+  font-size: 0.7rem;
+}
+
+.patch-scroll {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding-right: 0.3rem;
+}
+
+.patch-entry {
+  background-color: var(--dawn-void);
+  border: 1.5px solid var(--dawn-sage);
+  border-radius: 5px;
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+
+  &--latest {
+    border-color: var(--dawn-crimson);
+  }
+}
+
+.patch-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.patch-ver {
+  background-color: var(--dawn-cream);
+  color: var(--dawn-void);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.12rem 0.42rem;
+  border-radius: 3px;
+}
+
+.patch-entry-title {
+  font-size: 0.86rem;
+  color: var(--dawn-cream);
+}
+
+.patch-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.1rem 0.38rem;
+  border-radius: 3px;
+  background-color: var(--dawn-sage);
+  color: var(--dawn-void);
+  letter-spacing: 0.06em;
+
+  &--actual {
+    background-color: var(--dawn-crimson);
+  }
+}
+
+.patch-date {
+  margin-left: auto;
+  font-size: 0.68rem;
+  color: var(--dawn-sage);
+  font-weight: 700;
+}
+
+.patch-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.patch-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+
+  &--added {
+    color: var(--dawn-crimson);
+  }
+
+  &--improved {
+    color: var(--dawn-cream);
+  }
+
+  &--fixed {
+    color: var(--dawn-sage);
+  }
+}
+
+.patch-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--dawn-cream);
+    opacity: 0.9;
+
+    app-dawn-icon {
+      margin-top: 0.2rem;
+    }
+  }
+}

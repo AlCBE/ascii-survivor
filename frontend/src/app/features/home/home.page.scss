@@ -31,20 +31,57 @@
   gap: 0.55rem;
 }
 
-.version-label {
-  font-size: 0.72rem;
+.version-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  font-family: var(--dawn-font-mono);
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--dawn-cream);
-  opacity: 0.78;
+  background-color: var(--dawn-void);
+  border: 1.5px solid var(--dawn-sage);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+
+  &:hover {
+    border-color: var(--dawn-cream);
+    background-color: var(--dawn-slate);
+  }
 }
 
 .version-footer {
-  text-align: center;
+  display: flex;
+  justify-content: center;
+}
+
+.footer-notes-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: transparent;
+  border: 0;
+  padding: 0.2rem 0.5rem;
+  font-family: var(--dawn-font-mono);
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   color: var(--dawn-cream);
-  opacity: 0.65;
+  opacity: 0.74;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 1;
+    color: var(--dawn-crimson);
+  }
+}
+
+.syn-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .title {
@@ -130,6 +167,9 @@
 }
 
 .weapon-passive-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   font-size: 0.68rem;
   font-weight: 700;
   color: var(--dawn-cream);
@@ -189,9 +229,14 @@
   font-size: 0.82rem;
   line-height: 1.5;
 
-  .bullet {
-    color: var(--dawn-crimson);
-    margin-right: 0.35rem;
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.42rem;
+
+    app-dawn-icon {
+      margin-top: 0.22rem;
+    }
   }
 }
 

@@ -39,6 +39,19 @@ describe('HomePage (Integration)', () => {
     expect(el.textContent).toContain('BALÍSTICA');
     expect(el.textContent).toContain('Balas Segadoras');
 
+    // Act 3: abrir y cerrar Notas de Parche desde la pantalla principal
+    const notesBtn = el.querySelector<HTMLButtonElement>('.version-btn');
+    notesBtn?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-patch-notes-modal')).not.toBeNull();
+    expect(el.textContent).toContain('NOTAS DE PARCHE');
+    expect(el.querySelectorAll('app-dawn-icon svg').length).toBeGreaterThan(5);
+
+    const closeBtn = el.querySelector<HTMLButtonElement>('.patch-close-btn');
+    closeBtn?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-patch-notes-modal')).toBeNull();
+
     httpMock.verify();
   });
 });

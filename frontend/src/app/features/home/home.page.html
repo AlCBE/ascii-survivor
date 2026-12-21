@@ -3,7 +3,15 @@
     <div class="hero-top">
       <div class="hero-badges-left">
         <span class="dawn-badge dawn-badge--crimson">TILL DAWN EDITION</span>
-        <span class="version-label" aria-label="Versión del juego">{{ presenter.appVersion }}</span>
+        <button
+          type="button"
+          class="version-btn"
+          aria-label="Ver notas de parche"
+          (click)="openPatchNotes()"
+        >
+          <app-dawn-icon name="scroll" tone="cream" [size]="12" />
+          <span>{{ presenter.appVersion }} · NOTAS</span>
+        </button>
       </div>
       @if (presenter.showDevStatus()) {
         @if (presenter.apiStatus() === 'online') {
@@ -35,7 +43,10 @@
           </div>
           <p class="weapon-desc">{{ weapon.description }}</p>
           <div class="weapon-passive">
-            <span class="weapon-passive-title">✦ {{ weapon.passiveName }}</span>
+            <span class="weapon-passive-title">
+              <app-dawn-icon name="soul" tone="crimson" [size]="11" />
+              {{ weapon.passiveName }}
+            </span>
             <span class="weapon-passive-desc">{{ weapon.passiveDescription }}</span>
           </div>
           <div class="weapon-meta">
@@ -49,7 +60,8 @@
 
     <div class="actions">
       <button type="button" class="dawn-btn dawn-btn--crimson play-btn" (click)="play()">
-        ▶ ENTRAR A LA NOCHE
+        <app-dawn-icon name="play" [size]="14" />
+        <span>ENTRAR A LA NOCHE</span>
       </button>
     </div>
   </section>
@@ -59,7 +71,10 @@
       <h2>[ CÓMO SE JUEGA ]</h2>
       <ul class="rules-list">
         @for (rule of presenter.rulesSummary; track rule) {
-          <li><span class="bullet">▸</span> {{ rule }}</li>
+          <li>
+            <app-dawn-icon name="chevron_right" tone="crimson" [size]="11" />
+            <span>{{ rule }}</span>
+          </li>
         }
       </ul>
     </article>
@@ -69,7 +84,10 @@
       <div class="synergy-grid">
         @for (syn of presenter.synergyGuide; track syn.id) {
           <div class="synergy-item">
-            <strong>★ {{ syn.name }}</strong>
+            <strong class="syn-title-row">
+              <app-dawn-icon name="star" tone="crimson" [size]="12" />
+              {{ syn.name }}
+            </strong>
             <span>{{ syn.description }}</span>
             <div class="synergy-combo">
               @for (req of syn.requirements; track req.id; let isLast = $last) {
@@ -89,7 +107,8 @@
     <div class="codex-header">
       <h2>[ ÁRBOLES DE MEJORAS · 10 RAMAS T1 → T2 → T3 ]</h2>
       <button type="button" class="dawn-btn codex-toggle-btn" (click)="toggleCodex()">
-        {{ showCodex() ? '▲ OCULTAR ÁRBOLES' : '📖 VER TODAS LAS RAMAS' }}
+        <app-dawn-icon [name]="showCodex() ? 'arrow_up' : 'book'" [size]="13" />
+        <span>{{ showCodex() ? 'OCULTAR ÁRBOLES' : 'VER TODAS LAS RAMAS' }}</span>
       </button>
     </div>
     @if (showCodex()) {
@@ -101,5 +120,14 @@
     }
   </section>
 
-  <footer class="version-footer">ASCII SURVIVOR · {{ presenter.appVersion }}</footer>
+  <footer class="version-footer">
+    <button type="button" class="footer-notes-link" (click)="openPatchNotes()">
+      <app-dawn-icon name="scroll" tone="sage" [size]="12" />
+      <span>ASCII SURVIVOR · {{ presenter.appVersion }} · VER NOTAS DE PARCHE</span>
+    </button>
+  </footer>
 </main>
+
+@if (showPatchNotes()) {
+  <app-patch-notes-modal (closed)="closePatchNotes()" />
+}

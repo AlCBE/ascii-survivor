@@ -43,7 +43,11 @@
             <strong>{{ w.name }}</strong>
           </div>
           <p class="codex-passive">
-            <strong>✦ {{ w.passiveName }}:</strong> {{ w.passiveDescription }}
+            <strong class="codex-inline-icon">
+              <app-dawn-icon name="soul" tone="crimson" [size]="11" />
+              {{ w.passiveName }}:
+            </strong>
+            {{ w.passiveDescription }}
           </p>
         </section>
       }
@@ -61,9 +65,15 @@
                   <strong>{{ tome.name }}</strong>
                   <span class="tier-pill">{{ tome.categoryLabel }}</span>
                 </div>
-                <span class="codex-up">▲ {{ tome.upside }}</span>
+                <span class="codex-up">
+                  <app-dawn-icon name="arrow_up" tone="cream" [size]="10" />
+                  <span>{{ tome.upside }}</span>
+                </span>
                 @if (tome.downside) {
-                  <span class="codex-down">▼ {{ tome.downside }}</span>
+                  <span class="codex-down">
+                    <app-dawn-icon name="arrow_down" tone="crimson" [size]="10" />
+                    <span>{{ tome.downside }}</span>
+                  </span>
                 }
               </article>
             }
@@ -87,16 +97,25 @@
               </div>
               @if (item.upside || item.downside) {
                 @if (item.upside) {
-                  <span class="codex-up">▲ {{ item.upside }}</span>
+                  <span class="codex-up">
+                    <app-dawn-icon name="arrow_up" tone="cream" [size]="10" />
+                    <span>{{ item.upside }}</span>
+                  </span>
                 }
                 @if (item.downside) {
-                  <span class="codex-down">▼ {{ item.downside }}</span>
+                  <span class="codex-down">
+                    <app-dawn-icon name="arrow_down" tone="crimson" [size]="10" />
+                    <span>{{ item.downside }}</span>
+                  </span>
                 }
               } @else {
                 <p class="node-desc">{{ item.description }}</p>
               }
               @if (item.synergyNames.length > 0) {
-                <span class="syn-link">★ COMBINA EN: {{ item.synergyNames.join(' · ') }}</span>
+                <span class="syn-link">
+                  <app-dawn-icon name="star" tone="crimson" [size]="10" />
+                  <span>COMBINA EN: {{ item.synergyNames.join(' · ') }}</span>
+                </span>
               }
             </article>
           }
@@ -128,12 +147,17 @@
                 </div>
                 <p class="node-desc">{{ tree.t1.description }}</p>
                 @if (tree.t1.synergyNames.length > 0) {
-                  <span class="syn-link">★ {{ tree.t1.synergyNames.join(' · ') }}</span>
+                  <span class="syn-link">
+                    <app-dawn-icon name="star" tone="crimson" [size]="10" />
+                    <span>{{ tree.t1.synergyNames.join(' · ') }}</span>
+                  </span>
                 }
               </div>
             </div>
 
-            <div class="tree-connector" aria-hidden="true">▼</div>
+            <div class="tree-connector" aria-hidden="true">
+              <app-dawn-icon name="arrow_down" tone="sage" [size]="10" />
+            </div>
 
             <div class="tree-tier tree-tier--split">
               @for (node of tree.t2; track node.id) {
@@ -147,13 +171,18 @@
                   </div>
                   <p class="node-desc">{{ node.description }}</p>
                   @if (node.synergyNames.length > 0) {
-                    <span class="syn-link">★ {{ node.synergyNames.join(' · ') }}</span>
+                    <span class="syn-link">
+                      <app-dawn-icon name="star" tone="crimson" [size]="10" />
+                      <span>{{ node.synergyNames.join(' · ') }}</span>
+                    </span>
                   }
                 </div>
               }
             </div>
 
-            <div class="tree-connector" aria-hidden="true">▼</div>
+            <div class="tree-connector" aria-hidden="true">
+              <app-dawn-icon name="arrow_down" tone="sage" [size]="10" />
+            </div>
 
             <div class="tree-tier">
               <div class="node-box" [class]="'node-box node-box--' + tree.t3.status">
@@ -177,10 +206,16 @@
         @for (syn of synergyGuide(); track syn.id) {
           <article class="synergy-card" [class]="'synergy-card synergy-card--' + syn.status">
             <div class="synergy-head">
-              <strong>★ {{ syn.name }}</strong>
+              <strong class="codex-inline-icon">
+                <app-dawn-icon name="star" tone="crimson" [size]="12" />
+                <span>{{ syn.name }}</span>
+              </strong>
               @if (mode() === 'in_game') {
                 <span class="status-pill" [class]="'status-pill status-pill--' + syn.status">
-                  {{ syn.progressLabel }}
+                  @if (syn.status === 'active') {
+                    <app-dawn-icon name="star" tone="void" [size]="10" />
+                  }
+                  <span>{{ syn.progressLabel }}</span>
                 </span>
               }
             </div>
@@ -188,7 +223,10 @@
             <div class="req-row">
               @for (req of syn.requirements; track req.id; let isLast = $last) {
                 <span class="req-chip" [class.req-chip--owned]="req.owned">
-                  {{ req.owned ? '✓ ' : '' }}{{ req.name }}
+                  @if (req.owned) {
+                    <app-dawn-icon name="check" tone="crimson" [size]="10" />
+                  }
+                  <span>{{ req.name }}</span>
                   <small>({{ req.branchLabel }} {{ req.tierLabel }})</small>
                 </span>
                 @if (!isLast) {

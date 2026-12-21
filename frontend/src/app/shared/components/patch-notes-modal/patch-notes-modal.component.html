@@ -1,0 +1,65 @@
+<div
+  class="patch-overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Notas de parche"
+  (click)="onBackdropClick($event)"
+>
+  <section class="patch-modal dawn-panel">
+    <header class="patch-header">
+      <div class="patch-title-row">
+        <app-dawn-icon name="scroll" tone="crimson" [size]="18" />
+        <h2>NOTAS DE PARCHE</h2>
+      </div>
+      <button
+        type="button"
+        class="dawn-btn patch-close-btn"
+        aria-label="Cerrar notas de parche"
+        (click)="closed.emit()"
+      >
+        <app-dawn-icon name="close" [size]="12" />
+        <span>CERRAR</span>
+      </button>
+    </header>
+
+    <div class="patch-scroll">
+      @for (entry of notes(); track entry.version) {
+        <article class="patch-entry" [class.patch-entry--latest]="$first">
+          <div class="patch-entry-head">
+            <span class="patch-ver">{{ entry.version }}</span>
+            <strong class="patch-entry-title">{{ entry.title }}</strong>
+            @if (entry.badge) {
+              <span class="patch-badge" [class.patch-badge--actual]="entry.badge === 'ACTUAL'">
+                {{ entry.badge }}
+              </span>
+            }
+            <span class="patch-date">{{ entry.date }}</span>
+          </div>
+
+          @for (sec of entry.sections; track sec.label) {
+            <div class="patch-section">
+              <span class="patch-cat" [class]="'patch-cat patch-cat--' + sec.kind">
+                @if (sec.kind === 'added') {
+                  <app-dawn-icon name="star" [size]="11" />
+                } @else if (sec.kind === 'improved') {
+                  <app-dawn-icon name="arrow_up" [size]="11" />
+                } @else {
+                  <app-dawn-icon name="check" [size]="11" />
+                }
+                {{ sec.label }}
+              </span>
+              <ul class="patch-items">
+                @for (item of sec.items; track item) {
+                  <li>
+                    <app-dawn-icon name="chevron_right" tone="crimson" [size]="10" />
+                    <span>{{ item }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  </section>
+</div>

@@ -20,7 +20,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   elemental_cataclysm: {
     id: 'elemental_cataclysm',
     category: 'direct',
-    categoryLabel: '✦ TOMO DIRECTO',
+    categoryLabel: 'TOMO DIRECTO',
     name: 'Tomo del Cataclismo',
     tag: 'ELEM+',
     upside: '+35% daño elemental · +15% prob. quemar/congelar',
@@ -30,7 +30,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   spectral_legion: {
     id: 'spectral_legion',
     category: 'direct',
-    categoryLabel: '✦ TOMO DIRECTO',
+    categoryLabel: 'TOMO DIRECTO',
     name: 'Tomo de la Legión',
     tag: 'INVO+',
     upside: '+40% daño y +25% vel. de Invocaciones · Lente ×1.75',
@@ -40,7 +40,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   piercing_munitions: {
     id: 'piercing_munitions',
     category: 'direct',
-    categoryLabel: '✦ TOMO DIRECTO',
+    categoryLabel: 'TOMO DIRECTO',
     name: 'Tomo Perforante',
     tag: 'PERF+',
     upside: '+2 perforación · +25% vel. bala · +20% daño arma',
@@ -50,7 +50,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   synergy_convergence: {
     id: 'synergy_convergence',
     category: 'direct',
-    categoryLabel: '✦ TOMO DIRECTO',
+    categoryLabel: 'TOMO DIRECTO',
     name: 'Tomo de Convergencia',
     tag: 'COMBO',
     upside: 'Otorga 1 carta clave de Sinergia al instante · +15% cadencia',
@@ -62,7 +62,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   strategist_tome: {
     id: 'strategist_tome',
     category: 'tactical',
-    categoryLabel: '◈ TOMO TÁCTICO',
+    categoryLabel: 'TOMO TÁCTICO',
     name: 'Tomo del Estratega',
     tag: 'CTRL+',
     upside: '+4 Rerolls · 4 cartas en cada Level-Up · +20% XP',
@@ -72,7 +72,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   clockmaker_tome: {
     id: 'clockmaker_tome',
     category: 'tactical',
-    categoryLabel: '◈ TOMO TÁCTICO',
+    categoryLabel: 'TOMO TÁCTICO',
     name: 'Tomo del Relojero',
     tag: 'CD-25%',
     upside: '-25% cooldown en todas las pasivas · -15% recarga',
@@ -82,7 +82,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   abyssal_magnet: {
     id: 'abyssal_magnet',
     category: 'tactical',
-    categoryLabel: '◈ TOMO TÁCTICO',
+    categoryLabel: 'TOMO TÁCTICO',
     name: 'Tomo del Imán Abisal',
     tag: 'IMÁN+',
     upside: '+65% radio de imán · +20% luz · aspira toda la XP del mapa',
@@ -92,10 +92,10 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   living_bastion: {
     id: 'living_bastion',
     category: 'tactical',
-    categoryLabel: '◈ TOMO TÁCTICO',
+    categoryLabel: 'TOMO TÁCTICO',
     name: 'Tomo del Bastión',
-    tag: '+♥ DEF',
-    upside: '+1 ♥ máximo · cura 2 ♥ · +0.35s invulnerabilidad',
+    tag: '+HP DEF',
+    upside: '+1 corazón máximo · cura 2 corazones · +0.35s invulnerabilidad',
     description: 'Refuerza tu margen defensivo o te prepara para aceptar un Pacto Maldito.',
     accent: 'sage'
   },
@@ -104,29 +104,29 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   pact_of_glass: {
     id: 'pact_of_glass',
     category: 'pact',
-    categoryLabel: '☠ PACTO MALDITO',
+    categoryLabel: 'PACTO MALDITO',
     name: 'Pacto de Cristal',
     tag: 'GLASS',
     upside: '×1.65 daño final (arma y habilidades) · +1 perforación',
-    downside: 'Tu vida máxima queda fijada en 1 ♥ (Escudo Sagrado sigue activo)',
+    downside: 'Tu vida máxima queda fijada en 1 corazón (Escudo Sagrado sigue activo)',
     description: 'Glass Cannon absoluto: multiplicador real de daño, pero cada esquiva es vital.',
     accent: 'crimson'
   },
   pact_of_colossus: {
     id: 'pact_of_colossus',
     category: 'pact',
-    categoryLabel: '☠ PACTO MALDITO',
+    categoryLabel: 'PACTO MALDITO',
     name: 'Pacto del Cañón Colosal',
     tag: 'COLOS',
     upside: '+75% daño arma · +55% tamaño bala · +2 perf. · +50% empuje',
-    downside: '-32% cadencia de disparo · -1 ♥ máximo (mín. 1 ♥)',
+    downside: '-32% cadencia de disparo · -1 corazón máximo (mín. 1)',
     description: 'Convierte cada disparo en un cañonazo devastador que premia apuntar bien.',
     accent: 'crimson'
   },
   pact_of_pinball: {
     id: 'pact_of_pinball',
     category: 'pact',
-    categoryLabel: '☠ PACTO MALDITO',
+    categoryLabel: 'PACTO MALDITO',
     name: 'Pacto del Rebote Frenético',
     tag: 'REBO+',
     upside: '+4 rebotes · +30% vel. bala · +20% cadencia',
@@ -137,7 +137,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   pact_of_broken_chamber: {
     id: 'pact_of_broken_chamber',
     category: 'pact',
-    categoryLabel: '☠ PACTO MALDITO',
+    categoryLabel: 'PACTO MALDITO',
     name: 'Pacto de Recámara Rota',
     tag: 'RÁFAG',
     upside: '+2 proyectiles por disparo · -25% tiempo de recarga',
@@ -148,7 +148,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   pact_of_blind_eclipse: {
     id: 'pact_of_blind_eclipse',
     category: 'pact',
-    categoryLabel: '☠ PACTO MALDITO',
+    categoryLabel: 'PACTO MALDITO',
     name: 'Pacto del Eclipse Ciego',
     tag: 'ECLIP',
     upside: '+55% daño total · +18% velocidad de movimiento',
@@ -159,7 +159,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
   pact_of_iron_stance: {
     id: 'pact_of_iron_stance',
     category: 'pact',
-    categoryLabel: '☠ PACTO MALDITO',
+    categoryLabel: 'PACTO MALDITO',
     name: 'Pacto de Postura Firme',
     tag: 'POSTU',
     upside: 'Quieto: +50% daño · +30% cadencia · +35% empuje',

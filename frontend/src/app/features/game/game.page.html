@@ -15,17 +15,30 @@
     <div class="hud-left">
       <div class="hearts-row" aria-label="Corazones de vida">
         @for (filled of presenter.heartIcons(); track $index) {
-          <span class="heart" [class.heart--empty]="!filled">{{ filled ? '♥' : '♡' }}</span>
+          <span class="heart" [class.heart--empty]="!filled">
+            <app-dawn-icon
+              [name]="filled ? 'heart' : 'heart_empty'"
+              [tone]="filled ? 'crimson' : 'slate'"
+              [size]="18"
+            />
+          </span>
         }
         @if (presenter.holyShieldReady()) {
-          <span class="shield-badge" title="Escudo Sagrado activo">◈ ESCUDO</span>
+          <span class="shield-badge" title="Escudo Sagrado activo">
+            <app-dawn-icon name="shield" tone="void" [size]="12" />
+            <span>ESCUDO</span>
+          </span>
         } @else if (presenter.hasHolyShield()) {
           <span class="shield-badge shield-badge--charging" title="Recargando Escudo Sagrado">
-            ◈ {{ presenter.holyShieldCooldownSec() }}s
+            <app-dawn-icon name="shield" tone="sage" [size]="12" />
+            <span>{{ presenter.holyShieldCooldownSec() }}s</span>
           </span>
         }
         @if (presenter.empoweredMagShots() > 0) {
-          <span class="empowered-badge" title="Cargador potenciado (+35% daño)">★ +35%</span>
+          <span class="empowered-badge" title="Cargador potenciado (+35% daño)">
+            <app-dawn-icon name="star" tone="void" [size]="11" />
+            <span>+35%</span>
+          </span>
         }
       </div>
 
@@ -66,8 +79,14 @@
 
     <div class="hud-right">
       <div class="counters">
-        <span class="counter counter--kills">☠ {{ presenter.kills() }}</span>
-        <span class="counter counter--souls">✦ {{ presenter.gold() }}</span>
+        <span class="counter counter--kills">
+          <app-dawn-icon name="skull" tone="crimson" [size]="13" />
+          <span>{{ presenter.kills() }}</span>
+        </span>
+        <span class="counter counter--souls">
+          <app-dawn-icon name="soul" tone="cream" [size]="13" />
+          <span>{{ presenter.gold() }}</span>
+        </span>
         @if (presenter.showFps()) {
           <span class="counter counter--fps">{{ presenter.fps() }} FPS</span>
         }
@@ -81,7 +100,11 @@
             aria-label="Girar pantalla"
             (click)="presenter.toggleOrientation()"
           >
-            {{ presenter.orientationMode() === 'landscape' ? '▯ VERT' : '▭ HORIZ' }}
+            <app-dawn-icon
+              [name]="presenter.orientationMode() === 'landscape' ? 'portrait' : 'landscape'"
+              [size]="12"
+            />
+            <span>{{ presenter.orientationMode() === 'landscape' ? 'VERT' : 'HORIZ' }}</span>
           </button>
         }
         <button
@@ -93,10 +116,16 @@
           {{ presenter.autoFire() ? 'AUTO: ON' : 'AUTO: OFF' }}
         </button>
         <button type="button" class="dawn-btn hud-btn" (click)="presenter.toggleMute()">
-          {{ presenter.muted() ? 'SFX OFF' : 'SFX ON' }}
+          <app-dawn-icon [name]="presenter.muted() ? 'sound_off' : 'sound_on'" [size]="12" />
+          <span>{{ presenter.muted() ? 'SFX OFF' : 'SFX ON' }}</span>
         </button>
-        <button type="button" class="dawn-btn hud-btn" (click)="presenter.togglePause()">
-          {{ presenter.phase() === 'paused' ? '▶' : 'II' }}
+        <button
+          type="button"
+          class="dawn-btn hud-btn"
+          aria-label="Pausar o reanudar"
+          (click)="presenter.togglePause()"
+        >
+          <app-dawn-icon [name]="presenter.phase() === 'paused' ? 'play' : 'pause'" [size]="12" />
         </button>
         <button type="button" class="dawn-btn dawn-btn--crimson hud-btn" (click)="goHome()">
           SALIR
@@ -106,7 +135,11 @@
   </header>
 
   @if (presenter.synergyBanner(); as banner) {
-    <div class="synergy-toast">★ {{ banner }} ★</div>
+    <div class="synergy-toast">
+      <app-dawn-icon name="star" tone="void" [size]="13" />
+      <span>{{ banner }}</span>
+      <app-dawn-icon name="star" tone="void" [size]="13" />
+    </div>
   }
 
   <!-- Canvas 2D estilizado de alto rendimiento (listeners nativos en GamePresenter) -->
@@ -147,7 +180,8 @@
             [disabled]="presenter.rerollsLeft() <= 0 || presenter.modalInputLocked()"
             (click)="presenter.rerollUpgrades()"
           >
-            ↻ REROLL ({{ presenter.rerollsLeft() }})
+            <app-dawn-icon name="refresh" [size]="12" />
+            <span>REROLL ({{ presenter.rerollsLeft() }})</span>
           </button>
         </div>
         <h2>ELEGÍ UNA MEJORA</h2>
@@ -170,17 +204,26 @@
               @if (option.upside || option.downside) {
                 <div class="tradeoff-rows">
                   @if (option.upside) {
-                    <span class="tradeoff-up">▲ {{ option.upside }}</span>
+                    <span class="tradeoff-up">
+                      <app-dawn-icon name="arrow_up" tone="cream" [size]="11" />
+                      <span>{{ option.upside }}</span>
+                    </span>
                   }
                   @if (option.downside) {
-                    <span class="tradeoff-down">▼ {{ option.downside }}</span>
+                    <span class="tradeoff-down">
+                      <app-dawn-icon name="arrow_down" tone="crimson" [size]="11" />
+                      <span>{{ option.downside }}</span>
+                    </span>
                   }
                 </div>
               } @else {
                 <p class="upgrade-desc">{{ option.description }}</p>
               }
               @if (option.synergyHint) {
-                <span class="synergy-hint">★ DESBLOQUEA {{ option.synergyHint }}</span>
+                <span class="synergy-hint">
+                  <app-dawn-icon name="star" tone="crimson" [size]="11" />
+                  <span>DESBLOQUEA {{ option.synergyHint }}</span>
+                </span>
               }
             </button>
           }
@@ -197,7 +240,10 @@
           class="modal modal--chest dawn-panel"
           [class.modal--guard]="presenter.modalInputLocked()"
         >
-          <span class="dawn-badge dawn-badge--crimson">TOMO DEL JEFE · +50 ✦ ALMAS</span>
+          <span class="dawn-badge dawn-badge--crimson">
+            <app-dawn-icon name="soul" tone="crimson" [size]="12" />
+            <span>TOMO DEL JEFE · +50 ALMAS</span>
+          </span>
           <h2>ELEGÍ TU RECOMPENSA</h2>
 
           <div class="upgrade-list">
@@ -218,18 +264,32 @@
                     class="chest-cat-pill"
                     [class]="'chest-cat-pill chest-cat-pill--' + opt.category"
                   >
-                    {{ opt.categoryLabel }}
+                    <app-dawn-icon
+                      [name]="opt.category === 'pact' ? 'skull' : opt.category === 'tactical' ? 'tactical' : 'soul'"
+                      tone="void"
+                      [size]="11"
+                    />
+                    <span>{{ opt.categoryLabel }}</span>
                   </span>
                 </div>
                 <div class="tradeoff-rows">
-                  <span class="tradeoff-up">▲ {{ opt.upside }}</span>
+                  <span class="tradeoff-up">
+                    <app-dawn-icon name="arrow_up" tone="cream" [size]="11" />
+                    <span>{{ opt.upside }}</span>
+                  </span>
                   @if (opt.downside) {
-                    <span class="tradeoff-down">▼ {{ opt.downside }}</span>
+                    <span class="tradeoff-down">
+                      <app-dawn-icon name="arrow_down" tone="crimson" [size]="11" />
+                      <span>{{ opt.downside }}</span>
+                    </span>
                   }
                 </div>
                 <p class="upgrade-desc">{{ opt.description }}</p>
                 @if (opt.synergyPreview) {
-                  <span class="synergy-hint">★ {{ opt.synergyPreview }}</span>
+                  <span class="synergy-hint">
+                    <app-dawn-icon name="star" tone="crimson" [size]="11" />
+                    <span>{{ opt.synergyPreview }}</span>
+                  </span>
                 }
               </button>
             }
@@ -323,7 +383,9 @@
       </div>
     } @else {
       <div class="overlay" role="dialog" aria-label="Juego en pausa">
-        @if (presenter.pauseSubView() === 'codex') {
+        @if (presenter.pauseSubView() === 'patch_notes') {
+          <app-patch-notes-modal (closed)="presenter.openPauseSubView('menu')" />
+        } @else if (presenter.pauseSubView() === 'codex') {
           <div class="modal modal--wide dawn-panel">
             <span class="dawn-badge dawn-badge--cream">GUÍA DE PARTIDA</span>
             <h2>MI BUILD, RAMAS Y SINERGIAS</h2>
@@ -343,14 +405,15 @@
                 class="dawn-btn"
                 (click)="presenter.openPauseSubView('menu')"
               >
-                ← PAUSA
+                <span>← PAUSA</span>
               </button>
               <button
                 type="button"
                 class="dawn-btn dawn-btn--crimson"
                 (click)="presenter.togglePause()"
               >
-                ▶ REANUDAR
+                <app-dawn-icon name="play" [size]="12" />
+                <span>REANUDAR</span>
               </button>
             </div>
           </div>
@@ -397,11 +460,14 @@
                 [class.dawn-btn--sage]="presenter.touchSettings().swapped"
                 (click)="presenter.toggleSwapTouchSides()"
               >
-                {{
-                  presenter.touchSettings().swapped
-                    ? '⇄ IZQ: APUNTAR · DER: MOVER'
-                    : '⇄ IZQ: MOVER · DER: APUNTAR'
-                }}
+                <app-dawn-icon name="swap" [size]="13" />
+                <span>
+                  {{
+                    presenter.touchSettings().swapped
+                      ? 'IZQ: APUNTAR · DER: MOVER'
+                      : 'IZQ: MOVER · DER: APUNTAR'
+                  }}
+                </span>
               </button>
             </div>
 
@@ -411,14 +477,15 @@
                 class="dawn-btn dawn-btn--sage"
                 (click)="presenter.openPauseSubView('layout_editor')"
               >
-                ✥ UBICAR EN PANTALLA
+                <app-dawn-icon name="move" [size]="13" />
+                <span>UBICAR EN PANTALLA</span>
               </button>
               <button
                 type="button"
                 class="dawn-btn dawn-btn--crimson"
                 (click)="presenter.openPauseSubView('menu')"
               >
-                ← VOLVER A PAUSA
+                <span>← VOLVER A PAUSA</span>
               </button>
             </div>
           </div>
@@ -427,30 +494,48 @@
             <h2>PAUSA</h2>
             <div class="modal-actions">
               <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.togglePause()">
-                ▶ REANUDAR
+                <app-dawn-icon name="play" [size]="13" />
+                <span>REANUDAR</span>
               </button>
               <button
                 type="button"
                 class="dawn-btn"
                 (click)="presenter.openPauseSubView('codex')"
               >
-                📖 MI BUILD Y RAMAS
+                <app-dawn-icon name="book" tone="cream" [size]="13" />
+                <span>MI BUILD Y RAMAS</span>
               </button>
               <button
                 type="button"
                 class="dawn-btn dawn-btn--sage"
                 (click)="presenter.openPauseSubView('controls')"
               >
-                ⚙ CONTROLES TÁCTILES
+                <app-dawn-icon name="gear" tone="cream" [size]="13" />
+                <span>CONTROLES TÁCTILES</span>
+              </button>
+              <button
+                type="button"
+                class="dawn-btn"
+                (click)="presenter.openPauseSubView('patch_notes')"
+              >
+                <app-dawn-icon name="scroll" tone="cream" [size]="13" />
+                <span>NOTAS DE PARCHE</span>
               </button>
               <button type="button" class="dawn-btn" (click)="restart()">
-                ↻ REINICIAR
+                <app-dawn-icon name="refresh" [size]="13" />
+                <span>REINICIAR</span>
               </button>
               <button type="button" class="dawn-btn" (click)="goHome()">
                 MENÚ PRINCIPAL
               </button>
             </div>
-            <span class="pause-version">ASCII SURVIVOR · {{ presenter.appVersion }}</span>
+            <button
+              type="button"
+              class="pause-version"
+              (click)="presenter.openPauseSubView('patch_notes')"
+            >
+              ASCII SURVIVOR · {{ presenter.appVersion }}
+            </button>
           </div>
         }
       </div>
@@ -478,7 +563,8 @@
 
         <div class="modal-actions">
           <button type="button" class="dawn-btn dawn-btn--crimson" (click)="restart()">
-            ↻ JUGAR DE NUEVO
+            <app-dawn-icon name="refresh" [size]="13" />
+            <span>JUGAR DE NUEVO</span>
           </button>
           <button type="button" class="dawn-btn" (click)="goHome()">
             MENÚ PRINCIPAL

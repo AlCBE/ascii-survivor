@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { DawnIconComponent } from '../../../../shared/components/dawn-icon/dawn-icon.component';
 import {
   CodexBossTomeEntry,
   CodexBranchTree,
@@ -13,6 +14,7 @@ export type CodexTab = 'build' | 'trees' | 'synergies';
   selector: 'app-build-codex-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DawnIconComponent],
   templateUrl: './build-codex-panel.component.html',
   styleUrl: './build-codex-panel.component.scss'
 })

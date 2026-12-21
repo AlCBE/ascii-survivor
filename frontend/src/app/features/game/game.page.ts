@@ -9,6 +9,8 @@ import {
   signal
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
+import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { BuildCodexPanelComponent } from './components/build-codex-panel/build-codex-panel.component';
 import { ALL_WEAPON_IDS } from './engine/catalog';
 import { PrimaryWeaponId } from './models/game.models';
@@ -19,7 +21,7 @@ import { GamePresenter } from './presenter/game.presenter';
   selector: 'app-game-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BuildCodexPanelComponent],
+  imports: [BuildCodexPanelComponent, DawnIconComponent, PatchNotesModalComponent],
   providers: [GamePresenter],
   templateUrl: './game.page.html',
   styleUrl: './game.page.scss'

@@ -108,7 +108,7 @@ export function generateUpgradeOptions(
         id: 'heal:heart',
         kind: 'heal',
         title: 'Sangre Nocturna',
-        tag: '+♥',
+        tag: '+HP',
         levelLabel: 'CURAR',
         description: 'Restaura 1 corazón perdido inmediatamente.',
         accent: 'crimson'
@@ -288,7 +288,7 @@ export function resolveTomeChestReward(
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
   return {
     title: 'TOMO ANCESTRAL',
-    subtitle: 'Todas las mejoras completadas. Recuperás 1 ♥ y almas extra.',
+    subtitle: 'Todas las mejoras completadas. Recuperás 1 corazón y almas extra.',
     highlight: '+1 CORAZÓN',
     goldBonus: goldBonus + 60
   };

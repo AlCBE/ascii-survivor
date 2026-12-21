@@ -105,7 +105,7 @@ export class GameEngine {
     );
     if (unlockedSynergy) {
       const def = SYNERGY_CATALOG.find((s) => s.id === unlockedSynergy);
-      this.state.lastSynergyBanner = def ? `★ SINERGIA: ${def.name}` : null;
+      this.state.lastSynergyBanner = def ? `SINERGIA: ${def.name}` : null;
       this.state.synergyBannerTimer = 3.5;
     }
 

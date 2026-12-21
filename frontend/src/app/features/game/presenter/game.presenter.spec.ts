@@ -357,7 +357,7 @@ describe('GamePresenter', () => {
         id: 'tome:strategist_tome',
         tomeId: 'strategist_tome',
         category: 'tactical',
-        categoryLabel: '◈ TOMO TÁCTICO',
+        categoryLabel: 'TOMO TÁCTICO',
         title: 'Tomo del Estratega',
         tag: 'CTRL+',
         upside: '+4 Rerolls',
@@ -483,5 +483,33 @@ describe('GamePresenter', () => {
     // Assert: volvió a disparar inmediatamente sin necesidad de soltar y volver a hacer click
     expect(presenter.phase()).toBe('playing');
     expect(presenter.ammo()).toBe(5);
+  });
+
+  it('handleKeyDown_EscapeEnSubvistasDePausa_RetrocedeJerarquicamenteAntesDeReanudar', () => {
+    // Arrange
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    // Act & Assert: playing -> paused(menu) -> layout_editor -> Escape -> controls -> Escape -> menu -> Escape -> playing
+    presenter.handleKeyDown('Escape');
+    expect(presenter.phase()).toBe('paused');
+    expect(presenter.pauseSubView()).toBe('menu');
+
+    presenter.openPauseSubView('layout_editor');
+    presenter.handleKeyDown('Escape');
+    expect(presenter.phase()).toBe('paused');
+    expect(presenter.pauseSubView()).toBe('controls');
+
+    presenter.handleKeyDown('Escape');
+    expect(presenter.phase()).toBe('paused');
+    expect(presenter.pauseSubView()).toBe('menu');
+
+    presenter.openPauseSubView('patch_notes');
+    presenter.handleKeyDown('Escape');
+    expect(presenter.phase()).toBe('paused');
+    expect(presenter.pauseSubView()).toBe('menu');
+
+    presenter.handleKeyDown('Escape');
+    expect(presenter.phase()).toBe('playing');
   });
 });

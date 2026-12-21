@@ -208,7 +208,7 @@ export function buildSynergyGuide(
       : ownedCount > 0
         ? 'partial'
         : 'locked';
-    const progressLabel = isActive ? '★ ACTIVA' : `${ownedCount}/${requirements.length}`;
+    const progressLabel = isActive ? 'ACTIVA' : `${ownedCount}/${requirements.length}`;
 
     return {
       id: syn.id,

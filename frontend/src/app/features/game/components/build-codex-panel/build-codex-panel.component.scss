@@ -92,15 +92,27 @@
 }
 
 .codex-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
   font-size: 0.69rem;
   font-weight: 700;
   color: var(--dawn-cream);
 }
 
 .codex-down {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
   font-size: 0.68rem;
   font-weight: 700;
   color: var(--dawn-crimson);
+}
+
+.codex-inline-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 .owned-list,
@@ -229,6 +241,9 @@
 }
 
 .syn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
   font-size: 0.61rem;
   font-weight: 700;
   color: var(--dawn-crimson);
@@ -249,6 +264,9 @@
 
 .status-pill {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-size: 0.6rem;
   font-weight: 700;
   padding: 0.08rem 0.35rem;
@@ -276,6 +294,9 @@
 }
 
 .req-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
   font-size: 0.66rem;
   padding: 0.16rem 0.42rem;
   border-radius: 3px;
