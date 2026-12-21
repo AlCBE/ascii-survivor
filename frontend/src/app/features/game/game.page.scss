@@ -214,22 +214,20 @@
 }
 
 .up-chip {
-  font-size: 0.66rem;
-  font-weight: 700;
-  padding: 0.15rem 0.4rem;
-  border-radius: 3px;
-  background-color: rgba(37, 33, 48, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 4px;
+  background-color: rgba(37, 33, 48, 0.9);
   border: 1.5px solid var(--dawn-cream);
-  color: var(--dawn-cream);
 
   &--crimson {
     border-color: var(--dawn-crimson);
-    color: var(--dawn-crimson);
   }
 
   &--sage {
     border-color: var(--dawn-sage);
-    color: var(--dawn-cream);
   }
 }
 
@@ -460,6 +458,35 @@
   &--sage {
     border-color: var(--dawn-sage);
   }
+}
+
+.upgrade-card-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.upgrade-card-art {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upgrade-fallback-art {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--dawn-slate);
+  border: 1.5px solid var(--dawn-sage);
+  border-radius: 4px;
+}
+
+.upgrade-card-body {
+  flex: 1;
+  min-width: 0;
 }
 
 .upgrade-head {
@@ -815,8 +842,16 @@
       gap: 0.6rem;
     }
 
+    .upgrade-card-row {
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.45rem;
+    }
+
     .upgrade-head {
       flex-wrap: wrap;
+      justify-content: center;
     }
   }
 }

@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { DawnIconComponent } from '../../../../shared/components/dawn-icon/dawn-icon.component';
 import {
+  DawnUpgradeIconComponent,
+  resolveBranchIconId
+} from '../../../../shared/components/dawn-upgrade-icon/dawn-upgrade-icon.component';
+import {
   CodexBossTomeEntry,
   CodexBranchTree,
   CodexSynergyEntry,
@@ -14,7 +18,7 @@ export type CodexTab = 'build' | 'trees' | 'synergies';
   selector: 'app-build-codex-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DawnIconComponent],
+  imports: [DawnIconComponent, DawnUpgradeIconComponent],
   templateUrl: './build-codex-panel.component.html',
   styleUrl: './build-codex-panel.component.scss'
 })
@@ -42,6 +46,8 @@ export class BuildCodexPanelComponent {
   readonly activeSynergyCount = computed(
     () => this.synergyGuide().filter((s) => s.status === 'active').length
   );
+
+  readonly branchIconId = resolveBranchIconId;
 
   selectTab(tab: CodexTab): void {
     this._selectedTab.set(tab);

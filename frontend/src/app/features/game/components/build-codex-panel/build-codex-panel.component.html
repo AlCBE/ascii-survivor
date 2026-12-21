@@ -91,6 +91,7 @@
           @for (item of ownedUpgrades(); track item.id) {
             <article class="owned-card" [class]="'owned-card owned-card--' + item.accent">
               <div class="owned-head">
+                <app-dawn-upgrade-icon [iconId]="item.id" [scale]="1" [tone]="item.accent" />
                 <span class="codex-tag">{{ item.tag }}</span>
                 <strong>{{ item.name }}</strong>
                 <span class="tier-pill">{{ item.tierLabel }} · {{ item.branchLabel }}</span>
@@ -128,6 +129,7 @@
         @for (tree of branchTrees(); track tree.branch) {
           <section class="branch-card">
             <header class="branch-head">
+              <app-dawn-upgrade-icon [iconId]="branchIconId(tree.branch)" [scale]="1" tone="crimson" />
               <strong>{{ tree.branchLabel }}</strong>
               @if (mode() === 'in_game') {
                 <span class="branch-progress">{{ tree.ownedCount }}/{{ tree.totalCount }}</span>
@@ -139,6 +141,7 @@
             <div class="tree-tier">
               <div class="node-box" [class]="'node-box node-box--' + tree.t1.status">
                 <div class="node-top">
+                  <app-dawn-upgrade-icon [iconId]="tree.t1.id" [scale]="1" [tone]="tree.t1.accent" />
                   <span class="tier-mini">T1</span>
                   <strong>{{ tree.t1.name }}</strong>
                   @if (mode() === 'in_game' && tree.t1.status === 'owned') {
@@ -163,6 +166,7 @@
               @for (node of tree.t2; track node.id) {
                 <div class="node-box" [class]="'node-box node-box--' + node.status">
                   <div class="node-top">
+                    <app-dawn-upgrade-icon [iconId]="node.id" [scale]="1" [tone]="node.accent" />
                     <span class="tier-mini">T2</span>
                     <strong>{{ node.name }}</strong>
                     @if (mode() === 'in_game' && node.status === 'owned') {
@@ -187,6 +191,7 @@
             <div class="tree-tier">
               <div class="node-box" [class]="'node-box node-box--' + tree.t3.status">
                 <div class="node-top">
+                  <app-dawn-upgrade-icon [iconId]="tree.t3.id" [scale]="1" [tone]="tree.t3.accent" />
                   <span class="tier-mini tier-mini--t3">T3</span>
                   <strong>{{ tree.t3.name }}</strong>
                   @if (mode() === 'in_game' && tree.t3.status === 'owned') {
@@ -206,6 +211,7 @@
         @for (syn of synergyGuide(); track syn.id) {
           <article class="synergy-card" [class]="'synergy-card synergy-card--' + syn.status">
             <div class="synergy-head">
+              <app-dawn-upgrade-icon [iconId]="syn.id" [scale]="1" tone="crimson" />
               <strong class="codex-inline-icon">
                 <app-dawn-icon name="star" tone="crimson" [size]="12" />
                 <span>{{ syn.name }}</span>
@@ -223,6 +229,7 @@
             <div class="req-row">
               @for (req of syn.requirements; track req.id; let isLast = $last) {
                 <span class="req-chip" [class.req-chip--owned]="req.owned">
+                  <app-dawn-upgrade-icon [iconId]="req.id" [scale]="1" [framed]="false" />
                   @if (req.owned) {
                     <app-dawn-icon name="check" tone="crimson" [size]="10" />
                   }

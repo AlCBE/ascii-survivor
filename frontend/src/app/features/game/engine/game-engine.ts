@@ -1676,7 +1676,7 @@ export class GameEngine {
     if (enemy.burnTimer > 0 && this.hasUpgrade('combustion')) {
       const blastDmg = Math.round(
         calculateElementalDamage(24, stats.totalShotDamage, 0.25, 28) *
-          stats.elementalDamageMultiplier
+        stats.elementalDamageMultiplier
       );
       this.triggerDeathExplosion(enemy, 78, blastDmg, DAWN_PALETTE.crimson, false, stats, sounds);
     }
@@ -1685,7 +1685,7 @@ export class GameEngine {
     if (enemy.chillTimer > 0 && this.hasUpgrade('glacial_shatter')) {
       const shatterDmg = Math.round(
         calculateElementalDamage(18, stats.totalShotDamage, 0.18, 22) *
-          stats.elementalDamageMultiplier
+        stats.elementalDamageMultiplier
       );
       this.triggerDeathExplosion(enemy, 86, shatterDmg, DAWN_PALETTE.cream, true, stats, sounds);
     }

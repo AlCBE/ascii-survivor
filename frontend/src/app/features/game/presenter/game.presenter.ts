@@ -40,6 +40,7 @@ import {
 import { renderDawnFrame } from '../rendering/canvas-renderer';
 
 export interface ActiveUpgradeChip {
+  id: UpgradeId;
   tag: string;
   name: string;
   level: number;
@@ -1025,7 +1026,7 @@ export class GamePresenter {
         for (const [id, lvl] of Object.entries(p.upgrades) as [UpgradeId, number][]) {
           if (!lvl) continue;
           const def = UPGRADE_CATALOG[id];
-          chips.push({ tag: def.tag, name: def.name, level: lvl, accent: def.accent });
+          chips.push({ id, tag: def.tag, name: def.name, level: lvl, accent: def.accent });
         }
         this.activeUpgrades.set(chips);
       }

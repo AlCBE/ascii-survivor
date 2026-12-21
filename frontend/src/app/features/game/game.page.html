@@ -63,9 +63,19 @@
           title="Ver detalles de tu build y ramas"
           (click)="presenter.openCodex()"
         >
-          @for (chip of presenter.activeUpgrades(); track chip.name) {
-            <span class="up-chip" [class]="'up-chip up-chip--' + chip.accent">
-              {{ chip.tag }}
+          @for (chip of presenter.activeUpgrades(); track chip.id) {
+            <span
+              class="up-chip"
+              [class]="'up-chip up-chip--' + chip.accent"
+              [attr.title]="chip.name"
+            >
+              <app-dawn-upgrade-icon
+                [iconId]="chip.id"
+                [scale]="1"
+                [framed]="false"
+                [tone]="chip.accent"
+                [ariaLabel]="chip.name"
+              />
             </span>
           }
         </button>
@@ -195,36 +205,57 @@
               [disabled]="presenter.modalInputLocked()"
               (click)="presenter.chooseUpgrade(option.id)"
             >
-              <div class="upgrade-head">
-                <span class="upgrade-key">[{{ idx + 1 }}]</span>
-                <span class="upgrade-tag">{{ option.tag }}</span>
-                <strong class="upgrade-title">{{ option.title }}</strong>
-                <span class="upgrade-lvl">{{ option.levelLabel }}</span>
-              </div>
-              @if (option.upside || option.downside) {
-                <div class="tradeoff-rows">
-                  @if (option.upside) {
-                    <span class="tradeoff-up">
-                      <app-dawn-icon name="arrow_up" tone="cream" [size]="11" />
-                      <span>{{ option.upside }}</span>
-                    </span>
-                  }
-                  @if (option.downside) {
-                    <span class="tradeoff-down">
-                      <app-dawn-icon name="arrow_down" tone="crimson" [size]="11" />
-                      <span>{{ option.downside }}</span>
+              <div class="upgrade-card-row">
+                <div class="upgrade-card-art">
+                  @if (option.upgradeId; as upgId) {
+                    <app-dawn-upgrade-icon
+                      [iconId]="upgId"
+                      [scale]="presenter.pendingUpgrades().length >= 4 ? 1 : 2"
+                      [tone]="option.accent"
+                    />
+                  } @else {
+                    <span class="upgrade-fallback-art">
+                      <app-dawn-icon
+                        [name]="option.kind === 'heal' ? 'heart' : 'soul'"
+                        [tone]="option.accent"
+                        [size]="24"
+                      />
                     </span>
                   }
                 </div>
-              } @else {
-                <p class="upgrade-desc">{{ option.description }}</p>
-              }
-              @if (option.synergyHint) {
-                <span class="synergy-hint">
-                  <app-dawn-icon name="star" tone="crimson" [size]="11" />
-                  <span>DESBLOQUEA {{ option.synergyHint }}</span>
-                </span>
-              }
+                <div class="upgrade-card-body">
+                  <div class="upgrade-head">
+                    <span class="upgrade-key">[{{ idx + 1 }}]</span>
+                    <span class="upgrade-tag">{{ option.tag }}</span>
+                    <strong class="upgrade-title">{{ option.title }}</strong>
+                    <span class="upgrade-lvl">{{ option.levelLabel }}</span>
+                  </div>
+                  @if (option.upside || option.downside) {
+                    <div class="tradeoff-rows">
+                      @if (option.upside) {
+                        <span class="tradeoff-up">
+                          <app-dawn-icon name="arrow_up" tone="cream" [size]="11" />
+                          <span>{{ option.upside }}</span>
+                        </span>
+                      }
+                      @if (option.downside) {
+                        <span class="tradeoff-down">
+                          <app-dawn-icon name="arrow_down" tone="crimson" [size]="11" />
+                          <span>{{ option.downside }}</span>
+                        </span>
+                      }
+                    </div>
+                  } @else {
+                    <p class="upgrade-desc">{{ option.description }}</p>
+                  }
+                  @if (option.synergyHint) {
+                    <span class="synergy-hint">
+                      <app-dawn-icon name="star" tone="crimson" [size]="11" />
+                      <span>DESBLOQUEA {{ option.synergyHint }}</span>
+                    </span>
+                  }
+                </div>
+              </div>
             </button>
           }
         </div>
