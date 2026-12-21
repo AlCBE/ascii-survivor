@@ -100,6 +100,7 @@ Este documento está dividido en dos partes:
   - Primera línea: `<tipo>(<alcance>): <resumen conciso>` (`feat`, `fix`, `refactor`, `test`, `chore`, `docs`).
   - Cuerpo obligatorio con lista detallada (`- ...`) describiendo todos los cambios realizados, incluso arreglos pequeños de errores, y la verificación ejecutada (build/tests/coverage).
 - **Registro obligatorio de errores (`docs/BUGS_AND_ISSUES_LOG.md`):** todo bug detectado (en pruebas, simulacros o uso real) debe registrarse en `docs/BUGS_AND_ISSUES_LOG.md` (en la sección de pendientes al detectarse, y movido a solucionados con causa raíz, solución y test de regresión al corregirse).
+- **Notas de Parche y versionado sincronizados:** todo cambio visible para jugadores debe actualizar `APP_VERSION` (`frontend/src/app/core/app-version.ts`), `frontend/package.json` y agregar su entrada correspondiente en `PATCH_NOTES` (`frontend/src/app/core/patch-notes.ts`).
 
 ---
 
@@ -129,7 +130,7 @@ Este documento está dividido en dos partes:
    - El loop de renderizado debe ejecutarse fuera de Change Detection de Angular y evitar asignaciones innecesarias por frame.
 2. **Mecánicas estilo *20 Minutes Till Dawn* (solo Armas con Pasiva Única, sin sistema de Personajes):**
    - Control **Twin-Stick** (PC y móvil): movimiento suave + apuntado 360° y disparo, con **cargador de munición y recarga (`R`)** y leve reducción de velocidad al disparar.
-   - **Cuenta regresiva hasta el amanecer (`20:00 → 00:00`)** y vida en **Corazones discretos (`♥`)**.
+   - **Cuenta regresiva hasta el amanecer (`20:00 → 00:00`)** y vida en **Corazones discretos** (renderizados con `<app-dawn-icon name="heart" />`).
    - **Identidad en las Armas:** no existe selector de personajes separado; cada arma incorpora su propia pasiva única desde el segundo 0, su debilidad táctica y (al implementarse) evoluciones de arma.
    - **Árboles de mejoras y sinergias** + Tomos de Jefe + **Meta-progresión** con Runas permanentes **reembolsables al 100% gratis**.
 3. **Validación Anti-Cheat obligatoria en `Domain`:**
@@ -165,4 +166,42 @@ Todo contenido nuevo de jugabilidad (armas, mejoras, sinergias, evoluciones, ene
    - Los **Jefes** deben ser únicos por Acto (`04:00`, `09:00`, `14:00`, `18:30`), con barra de vida fija en HUD, **2 Fases (`<50% HP`)** de patrones telegrafiados, reducción temporal de enemigos comunes durante el duelo, y **muerte satisfactoria** (hit-stop breve, onda limpia-pantalla, lluvia de XP `#F3D7BF`, Tomo elegible y valle de respiro de `10s`).
 6. **Bichos Especiales Raros (Sub-Jefes de Reliquia) y Ascensiones de Sinergia:**
    - Aparición muy rara (`1–2` máx. por partida de 20 min, nunca antes de `02:30`, incentivada por limpieza activa) con dificultad justa de Sub-Jefe (`35–45%` HP de Jefe, `TTK 6–11s`, aviso visual + flecha direccional en `#F3D7BF` y patrones telegrafiados).
-   - Sus drops normales son **Reliquias Únicas de alivio táctico** (hacen más llevadera la oleada sin romper el balance global); además, si el jugador ya desbloqueó una Sinergia, pueden otorgar el drop mítico exclusivo **★ Sinergia Ascendida** (máx. `1` por partida, salto notable `+75–110%` en esa sinergia respetando *Hard Caps* y 60–120 FPS).
+   - Sus drops normales son **Reliquias Únicas de alivio táctico** (hacen más llevadera la oleada sin romper el balance global); además, si el jugador ya desbloqueó una Sinergia, pueden otorgar el drop mítico exclusivo **Sinergia Ascendida** (máx. `1` por partida, salto notable `+75–110%` en esa sinergia respetando *Hard Caps* y 60–120 FPS).
+
+---
+
+## 7. Reglas Obligatorias de Diseño Visual e Iconografía
+
+Toda pantalla, componente, modal, tarjeta, texto visible y efecto del Canvas debe cumplir este estándar para mantener coherencia visual absoluta en PC, Android e iOS:
+
+1. **Paleta Nocturna Estricta de 5 Colores (Prohibido introducir colores externos):**
+   - Usar únicamente los 5 tokens definidos en `frontend/src/styles.scss` (y sus constantes espejo en `canvas-renderer.ts`):
+     - `--dawn-void` (`#252130`): fondo principal, noche profunda, texto invertido sobre badges claros/carmesí y sombras sólidas estilo 2D.
+     - `--dawn-slate` (`#2B3346`): paneles (`.dawn-panel`), superficies elevadas, botones base, suelo y estados vacíos/inactivos.
+     - `--dawn-sage` (`#57705D`): barra de XP, metadatos secundarios, botones tácticos, bosque, invocaciones y badges de correcciones.
+     - `--dawn-cream` (`#F3D7BF`): texto principal, bordes de alto contraste, héroe, balas, gemas de XP, luz cálida y ventajas positivas.
+     - `--dawn-crimson` (`#F2506E`): CTA principal, corazones de vida, peligros/telegrafiados, sinergias activas, castigos/Pactos Malditos y badge `ACTUAL`.
+   - Solo se permiten opacidades (`rgba(...)`) derivadas de estos 5 colores hex para overlays de modales y capas translúcidas del HUD. **Prohibido** añadir amarillos, verdes neón, azules, dorados o rojos ajenos a la paleta.
+2. **Estandarización Iconográfica (Prohibidos los Emojis del SO y Glifos Dependientes de Plataforma):**
+   - **Prohibido** insertar emojis de color nativos ni símbolos Unicode cuyo renderizado varíe según el sistema operativo (`♥`, `♡`, `★`, `✦`, `◈`, `☠`, `📖`, `⚙`, `🔊`, `🔇`, `▶`, `⏸`, `↻`, `▲`, `▼`, `✓`, `⇄`, `✥`, etc.) en plantillas HTML, catálogos visibles, botones o texto del Canvas 2D.
+   - **Fuente única de verdad:** toda iconografía de interfaz debe renderizarse mediante el componente `<app-dawn-icon>` (`frontend/src/app/shared/components/dawn-icon/dawn-icon.component.ts`).
+   - **Contrato para agregar nuevos íconos a `DawnIconComponent`:**
+     - Grilla pixel-art fija **`viewBox="0 0 16 16"`** con **`shape-rendering="crispEdges"`**, construida solo con primitivas geométricas simples (`<rect>`, `<polygon>`) en coordenadas enteras (sin curvas realistas, degradados ni filtros pesados).
+     - Coloreado exclusivo vía `fill="currentColor"` y propiedad `[tone]` (`'inherit' | 'cream' | 'crimson' | 'sage' | 'slate' | 'void'`), nunca colores hardcodeados fuera de los 5 tokens.
+     - Íconos decorativos con `aria-hidden="true"`; todo botón de solo ícono debe declarar `aria-label` descriptivo.
+     - Todo ícono nuevo debe registrarse en `DawnIconName` y quedar verificado en `dawn-icon.component.spec.ts`.
+   - **Canvas 2D:** dibujar exclusivamente primitivas geométricas y texto ASCII puro (sin fallback a fuentes emoji).
+3. **Sistema de Diseño, Tipografía y Semántica Visual:**
+   - **Tipografía:** monoespaciada única (`var(--dawn-font-mono)`), títulos y badges en mayúsculas con `letter-spacing` definido (`0.06em–0.14em`), priorizando lectura rápida en combate.
+   - **Primitivas compartidas:** reutilizar siempre `.dawn-panel`, `.dawn-btn` (`--crimson`, `--sage`) y `.dawn-badge` (`--crimson`, `--sage`, `--cream`) de `src/styles.scss`; evitar redefinir botones o paneles ad-hoc por feature.
+   - **Alineación ícono + texto:** todo elemento que combine `<app-dawn-icon>` y texto debe usar `display: inline-flex` (o `flex`) con alineación centrada (`align-items: center`, o `flex-start` en ítems multilínea) y `gap` consistente (`0.25rem–0.5rem`).
+   - **Semántica fija por tipo de información:**
+     - Ventajas / mejoras (`upside`): ícono `arrow_up` en tono `cream`.
+     - Castigos / intercambios (`downside`): ícono `arrow_down` en tono `crimson` y acento carmesí.
+     - Sinergias / logros: ícono `star` en tono `crimson` (o `void` sobre fondo carmesí).
+     - Categorías de Tomo de Jefe: `soul` (Directo / `cream`), `tactical` (Táctico / `sage`), `skull` (Pacto Maldito / `crimson`).
+4. **HUD No Invasivo, Diseño Responsivo y Presupuesto de Rendimiento:**
+   - **Área de juego despejada:** el HUD es compacto, translúcido y nunca debe obstruir la zona central de combate ni los controles táctiles en móvil.
+   - **Paridad Vertical / Horizontal:** toda nueva vista o modal debe soportar escritorio, móvil vertical y móvil horizontal (incluido `.arena-shell--virtual-landscape`) sin cortes ni desbordes, usando scroll interno controlado (`max-height: 88dvh–92dvh`) y distribución horizontal de cartas cuando la altura es baja.
+   - **Navegación coherente en modales:** todo modal secundario (Notas de Parche, Códice, Controles) debe ofrecer cierre explícito, soporte de `Escape` jerárquico (sin reanudar la partida de golpe si se abrió desde Pausa) y no dejar teclas ni punteros trabados.
+   - **Rendimiento de UI:** usar `ChangeDetectionStrategy.OnPush` en componentes de UI/modales y mantener cada archivo `.scss` dentro del presupuesto `anyComponentStyle` de `angular.json` (`< 12 kB` sin warnings en `ng build`).
