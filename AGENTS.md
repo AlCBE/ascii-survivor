@@ -101,7 +101,9 @@ Este documento está dividido en dos partes:
   - Cuerpo obligatorio con lista detallada (`- ...`) describiendo todos los cambios realizados, incluso arreglos pequeños de errores, y la verificación ejecutada (build/tests/coverage).
 - **Registro obligatorio de errores (`docs/BUGS_AND_ISSUES_LOG.md`):** todo bug detectado (en pruebas, simulacros o uso real) debe registrarse en `docs/BUGS_AND_ISSUES_LOG.md` (en la sección de pendientes al detectarse, y movido a solucionados con causa raíz, solución y test de regresión al corregirse).
 - **Notas de Parche y versionado sincronizados:** todo cambio visible para jugadores debe actualizar `APP_VERSION` (`frontend/src/app/core/app-version.ts`), `frontend/package.json` y agregar su entrada correspondiente en `PATCH_NOTES` (`frontend/src/app/core/patch-notes.ts`).
-- **Control de deploys y créditos (Netlify):** **NO hacer `git push` a `main` automáticamente** en cambios intermedios o en pruebas de arte/balance. Desarrollar y probar siempre en local (`ng serve`) o en rama `dev`; hacer merge/push a `main` **únicamente cuando el usuario confirme explícitamente** que quiere publicar una nueva versión en producción.
+- **Flujo de ramas `dev` → `main` (ahorro de créditos de Netlify):**
+  - Trabajar, commitear y hacer `git push origin dev` siempre sobre la rama **`dev`** (respaldo en GitHub sin disparar deploys de producción en Netlify).
+  - **Prohibido hacer merge o `git push` a `main` automáticamente:** solo pasar `dev` → `main` y pushear a `origin/main` cuando el usuario confirme explícitamente que quiere publicar una nueva versión en producción (y sin abrir Pull Requests innecesarios que disparen Deploy Previews).
 
 ---
 
