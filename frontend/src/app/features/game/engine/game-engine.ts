@@ -234,6 +234,7 @@ export class GameEngine {
         shotsFired: 0,
         reloadsCompleted: 0,
         empoweredMagShots: 0,
+        aceIgnitionTimer: 0,
         rerollsLeft: this.config.baseRerolls + weapon.startingRerollsBonus,
         freshClipTimer: 0,
         generatorTimer: 0,
@@ -292,6 +293,7 @@ export class GameEngine {
     if (p.invulnerableTimer > 0) p.invulnerableTimer = Math.max(0, p.invulnerableTimer - dt);
     if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 28);
     if (p.muzzleFlashTimer > 0) p.muzzleFlashTimer = Math.max(0, p.muzzleFlashTimer - dt);
+    if (p.aceIgnitionTimer > 0) p.aceIgnitionTimer = Math.max(0, p.aceIgnitionTimer - dt);
     if (p.freshClipTimer > 0) p.freshClipTimer = Math.max(0, p.freshClipTimer - dt);
     if (p.generatorTimer > 0) p.generatorTimer = Math.max(0, p.generatorTimer - dt);
     if (p.fireHealCooldown > 0) p.fireHealCooldown = Math.max(0, p.fireHealCooldown - dt);
@@ -477,6 +479,9 @@ export class GameEngine {
     // Pasivas únicas de arma activas desde el segundo 0
     if (p.weaponId === 'revolver' && p.reloadsCompleted % 4 === 0) {
       p.empoweredMagShots = p.maxAmmo;
+      p.aceIgnitionTimer = 1.25;
+      this.addShake(3.2);
+      this.spawnParticles(p.x, p.y, DAWN_PALETTE.crimson, 8, 130);
       this.spawnFloatingText(p.x, p.y - 24, '* AS CARGADO', DAWN_PALETTE.cream);
     } else if (p.weaponId === 'shotgun') {
       this.triggerShotgunFireWave(stats, sounds);
@@ -497,15 +502,27 @@ export class GameEngine {
     const waveDmg = Math.round(
       calculateElementalDamage(18, stats.totalShotDamage, 0.12, 14) * stats.elementalDamageMultiplier
     );
+    // Cap de 2 huracanes simultáneos para mantener 60-120 FPS en builds de recarga ultrarrápida
+    const hurricaneIndices: number[] = [];
+    for (let i = 0; i < this.state.shockwaves.length; i++) {
+      if (this.state.shockwaves[i].kind === 'fire_hurricane') {
+        hurricaneIndices.push(i);
+      }
+    }
+    if (hurricaneIndices.length >= 2) {
+      this.state.shockwaves.splice(hurricaneIndices[0], 1);
+    }
     this.state.shockwaves.push({
       x: p.x,
       y: p.y,
       radius: 16,
       maxRadius: radius,
       color: DAWN_PALETTE.crimson,
-      life: 0.25,
-      maxLife: 0.25
+      life: 1.85,
+      maxLife: 1.85,
+      kind: 'fire_hurricane'
     });
+    this.addShake(4.2);
 
     const rSq = radius * radius;
     for (const enemy of this.state.enemies) {
@@ -554,6 +571,7 @@ export class GameEngine {
 
     const hasLastStandBonus = isLastBullet && this.hasUpgrade('last_stand');
     const shotDamage = hasLastStandBonus ? Math.round(stats.damage * 1.65) : stats.damage;
+    const isEmpoweredShot = p.weaponId === 'revolver' && p.empoweredMagShots > 0;
 
     const muzzleDist = 20;
     const startX = p.x + Math.cos(p.aimAngle) * muzzleDist;
@@ -584,6 +602,7 @@ export class GameEngine {
           isFireball: false,
           isFrostShard: false,
           isSplinter: false,
+          isEmpowered: isEmpoweredShot,
           hitEnemyIds: []
         },
         true
@@ -860,6 +879,16 @@ export class GameEngine {
     if (vortex) {
       vortex.life -= dt;
       if (vortex.life <= 0) {
+        this.state.shockwaves.push({
+          x: vortex.x,
+          y: vortex.y,
+          radius: 4,
+          maxRadius: 32,
+          color: DAWN_PALETTE.cream,
+          life: 0.24,
+          maxLife: 0.24,
+          kind: 'vortex_collapse'
+        });
         this.state.vortex = null;
       } else {
         const rSq = vortex.radius * vortex.radius;
@@ -1111,9 +1140,30 @@ export class GameEngine {
       enemy.x,
       enemy.y - enemy.radius - 4,
       `${appliedDamage}`,
-      DAWN_PALETTE.cream
+      bullet.isEmpowered ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream
     );
-    this.spawnParticles(bullet.x, bullet.y, DAWN_PALETTE.cream, 3, 95);
+    if (bullet.isEmpowered) {
+      this.spawnParticles(bullet.x, bullet.y, DAWN_PALETTE.crimson, 5, 135);
+      this.spawnParticles(bullet.x, bullet.y, DAWN_PALETTE.cream, 3, 110);
+      let aceImpacts = 0;
+      for (let k = 0; k < this.state.shockwaves.length; k++) {
+        if (this.state.shockwaves[k].kind === 'ace_impact') aceImpacts++;
+      }
+      if (aceImpacts < 6) {
+        this.state.shockwaves.push({
+          x: enemy.x,
+          y: enemy.y,
+          radius: 8,
+          maxRadius: 30,
+          color: DAWN_PALETTE.crimson,
+          life: 0.24,
+          maxLife: 0.24,
+          kind: 'ace_impact'
+        });
+      }
+    } else {
+      this.spawnParticles(bullet.x, bullet.y, DAWN_PALETTE.cream, 3, 95);
+    }
 
     if (!sounds.includes('hit')) {
       sounds.push('hit');
@@ -1819,13 +1869,19 @@ export class GameEngine {
       target.hp -= damage;
       target.hitFlashTimer = 0.1;
       this.spawnFloatingText(target.x, target.y - target.radius - 6, `!${damage}`, DAWN_PALETTE.cream);
+      if (this.state.lightningArcs.length >= 24) {
+        this.state.lightningArcs.shift();
+      }
+      const isDivineStrike = i === 0;
+      const arcLife = isDivineStrike ? 0.28 : 0.22;
       this.state.lightningArcs.push({
         x1: fromX,
         y1: fromY,
         x2: target.x,
         y2: target.y,
-        life: 0.18,
-        maxLife: 0.18
+        life: arcLife,
+        maxLife: arcLife,
+        isDivineStrike
       });
 
       // Energizado (T2a Rayo): 22% chance de recargar 2 balas (CD 0.45s)

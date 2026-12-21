@@ -283,6 +283,7 @@ export interface PlayerState {
   shotsFired: number;
   reloadsCompleted: number;
   empoweredMagShots: number;
+  aceIgnitionTimer: number;
   rerollsLeft: number;
   freshClipTimer: number;
   generatorTimer: number;
@@ -366,6 +367,7 @@ export interface BulletState {
   isFireball: boolean;
   isFrostShard: boolean;
   isSplinter: boolean;
+  isEmpowered?: boolean;
   hitEnemyIds: number[];
 }
 
@@ -403,7 +405,10 @@ export interface LightningArcState {
   y2: number;
   life: number;
   maxLife: number;
+  isDivineStrike?: boolean;
 }
+
+export type ShockwaveKind = 'ring' | 'fire_hurricane' | 'vortex_collapse' | 'ace_impact';
 
 export interface ShockwaveState {
   x: number;
@@ -413,6 +418,7 @@ export interface ShockwaveState {
   color: string;
   life: number;
   maxLife: number;
+  kind?: ShockwaveKind;
 }
 
 export interface XpGemState {

@@ -30,6 +30,7 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
           'Sprite Sheet oficial pixel-art (`dawn-entities.png`, 5.4 KB, 29 frames, escala entera 2x sin mixels) con ciclos de caminata reales para personajes con piernas (Héroe 3 frames, Sombra, Cultista y Bruto) y vuelo/flotación con sombra dinámica para Ojo Errante, Jefe El Vigía Abisal, Cofre y Espíritu Nocturno.',
           'Animaciones de ataque únicas para cada enemigo (zarpazo carmesí de Sombra, báculo ritual elevado de Cultista, golpe pesado con polvo de Bruto, mirada dilatada de Ojo Errante y embestida con estela carmesí del Jefe).',
           '4 animaciones de recarga exclusivas en el Héroe (1 por arma): giro de tambor con casquillos en Revólver, quiebre de doble cañón con cartuchos en Escopeta, tensado de cuerda con virote carmesí en Ballesta y cambio de cargador con chispa eléctrica en Subfusiles.',
+          '4 efectos visuales (VFX) pixel-art exclusivos en la paleta de 5 colores: Huracán de Fuego giratorio en Escopeta (Onda Incendiaria), Agujero Negro Cósmico con estrellas y planetas en Ballesta (Vórtice Lunar), Relámpago Divino desde el cielo en Subfusiles/Rayo (Chispa Viva) y Poder Demoníaco con sello ritual, Archidemonio 36×32, revólver en llamas y cometas infernales en Revólver (As bajo la Manga).',
           'Ilustraciones pixel-art dedicadas de las 4 armas principales en las tarjetas de selección de la pantalla de inicio.'
         ]
       },

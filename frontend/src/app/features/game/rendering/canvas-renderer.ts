@@ -18,6 +18,17 @@ import {
   computeWeaponReloadPose,
   drawWeaponReloadOverlay
 } from './weapon-reload-renderer';
+import {
+  drawAceImpactFlareVfx,
+  drawCosmicVortexVfx,
+  drawDemonicRevolverAura,
+  drawDivineLightningArcs,
+  drawEmpoweredFlameBullet,
+  drawFireHurricaneVfx,
+  drawIgnitedRevolverEffects,
+  drawPixelFlamePlume,
+  drawVortexCollapseVfx
+} from './weapon-vfx-renderer';
 
 export interface RenderViewport {
   width: number;
@@ -373,6 +384,7 @@ export function renderDawnFrame(
   drawSummons(ctx, state, camX, camY);
   drawHero(ctx, state, camX, camY);
   drawBullets(ctx, state, camX, camY, width, height);
+  drawImpactFlares(ctx, state, camX, camY);
   drawParticles(ctx, state, camX, camY);
 
   // Halo nocturno estable (sin pulso ni sacudida al disparar para evitar mareo)
@@ -387,7 +399,7 @@ export function renderDawnFrame(
 
   drawGlowingEnemyEyesAndTelegraphs(ctx, state, camX, camY, width, height);
   drawEnemyBullets(ctx, state, camX, camY);
-  drawLightningArcs(ctx, state, camX, camY);
+  drawLightningArcs(ctx, state, camX, camY, height);
   drawFloatingTexts(ctx, state, camX, camY);
 
   if (viewport.isTouchMode) {
@@ -456,29 +468,7 @@ function drawVortex(
   const v = state.vortex;
   if (!v) return;
 
-  const sx = v.x - camX;
-  const sy = v.y - camY;
-  const spin = state.elapsedSeconds * 5;
-  const ratio = Math.max(0, v.life / v.maxLife);
-
-  ctx.globalAlpha = 0.28 + ratio * 0.35;
-  ctx.fillStyle = DAWN_PALETTE.void;
-  ctx.beginPath();
-  ctx.arc(sx, sy, v.radius * 0.72, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = DAWN_PALETTE.cream;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(sx, sy, v.radius, spin, spin + Math.PI * 1.4);
-  ctx.stroke();
-
-  ctx.strokeStyle = DAWN_PALETTE.crimson;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(sx, sy, v.radius * 0.5, -spin * 1.4, -spin * 1.4 + Math.PI * 1.3);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+  drawCosmicVortexVfx(ctx, v.x - camX, v.y - camY, v, state.elapsedSeconds);
 }
 
 function drawShockwaves(
@@ -489,16 +479,43 @@ function drawShockwaves(
 ): void {
   if (state.shockwaves.length === 0) return;
 
-  ctx.lineWidth = 3;
   for (let i = 0; i < state.shockwaves.length; i++) {
     const sw = state.shockwaves[i];
+    if (sw.kind === 'ace_impact' || sw.kind === 'vortex_collapse') {
+      continue;
+    }
+    const sx = sw.x - camX;
+    const sy = sw.y - camY;
+    if (sw.kind === 'fire_hurricane') {
+      drawFireHurricaneVfx(ctx, sx, sy, sw, state.elapsedSeconds);
+      continue;
+    }
+    ctx.lineWidth = 3;
     ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife) * 0.8;
     ctx.strokeStyle = sw.color;
     ctx.beginPath();
-    ctx.arc(sw.x - camX, sw.y - camY, sw.radius, 0, Math.PI * 2);
+    ctx.arc(sx, sy, sw.radius, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+}
+
+function drawImpactFlares(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  if (state.shockwaves.length === 0) return;
+
+  for (let i = 0; i < state.shockwaves.length; i++) {
+    const sw = state.shockwaves[i];
+    if (sw.kind === 'ace_impact') {
+      drawAceImpactFlareVfx(ctx, sw.x - camX, sw.y - camY, sw, state.elapsedSeconds);
+    } else if (sw.kind === 'vortex_collapse') {
+      drawVortexCollapseVfx(ctx, sw.x - camX, sw.y - camY, sw);
+    }
+  }
 }
 
 function drawGems(
@@ -784,6 +801,8 @@ function drawEnemiesCached(
   const usePixelArt = pixelSpriteStore.isReady();
   const playerX = state.player.x;
 
+  let detailedBurnFlames = 0;
+
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
     const sx = e.x - camX;
@@ -989,6 +1008,8 @@ function drawHero(
   const weaponSpriteId = WEAPON_SPRITE_MAP[p.weaponId];
   const weaponSprite = pixelSpriteStore.getSprite(weaponSpriteId, 'normal');
 
+  drawDemonicRevolverAura(ctx, sx, sy + bob, p.aimAngle, p, state.elapsedSeconds);
+
   ctx.fillStyle = 'rgba(37, 33, 48, 0.65)';
   ctx.beginPath();
   ctx.ellipse(sx, sy + (heroSprite ? 20 : 15), heroSprite ? 16 : 13, 5, 0, 0, Math.PI * 2);
@@ -1134,6 +1155,8 @@ function drawHero(
     ctx.restore();
   }
 
+  drawIgnitedRevolverEffects(ctx, sx, sy + bob, p.aimAngle, p.recoil, p, state.elapsedSeconds);
+
   if (p.isReloading) {
     const w = 38;
     const progress = 1 - Math.max(0, p.reloadTimer / Math.max(0.01, p.reloadDuration));
@@ -1165,7 +1188,7 @@ function drawBullets(
   ctx.fillStyle = DAWN_PALETTE.cream;
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
-    if (b.isFireball) continue;
+    if (b.isFireball || b.isEmpowered) continue;
     const sx = b.x - camX;
     const sy = b.y - camY;
     if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
@@ -1176,12 +1199,22 @@ function drawBullets(
   ctx.fillStyle = DAWN_PALETTE.crimson;
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
-    if (!b.isFireball) continue;
+    if (!b.isFireball || b.isEmpowered) continue;
     const sx = b.x - camX;
     const sy = b.y - camY;
     if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
     const d = b.radius * 1.4;
     ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
+  }
+
+  // Balas demoníacas "As bajo la Manga" (cometas en fuego rojo pixel-art)
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (!b.isEmpowered) continue;
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) continue;
+    drawEmpoweredFlameBullet(ctx, b, camX, camY, state.elapsedSeconds);
   }
 }
 
@@ -1197,6 +1230,7 @@ function strokeBulletBatch(
   let hasAny = false;
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
+    if (b.isEmpowered) continue;
     const bGroup = b.isFireball ? 'crimson' : b.fromGhost || b.isFrostShard ? 'sage' : 'cream';
     if (bGroup !== group) continue;
     const sx = b.x - camX;
@@ -1287,6 +1321,8 @@ function drawGlowingEnemyEyesAndTelegraphs(
     }
   }
 
+  let detailedBurnFlames = 0;
+
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
     const sx = e.x - camX;
@@ -1320,10 +1356,22 @@ function drawGlowingEnemyEyesAndTelegraphs(
     }
 
     if (e.burnTimer > 0) {
-      ctx.fillStyle = DAWN_PALETTE.crimson;
-      ctx.fillRect(sx - 3, sy - e.radius - 9, 6, 4);
-      ctx.fillStyle = DAWN_PALETTE.cream;
-      ctx.fillRect(sx - 1.5, sy - e.radius - 8, 3, 2);
+      if (detailedBurnFlames < 16) {
+        detailedBurnFlames += 1;
+        drawPixelFlamePlume(
+          ctx,
+          sx,
+          sy - e.radius - 4,
+          6 + Math.sin(state.elapsedSeconds * 15 + e.id) * 1.2,
+          state.elapsedSeconds * 14 + e.id
+        );
+      } else {
+        const flick = (Math.floor(state.elapsedSeconds * 14 + e.id) % 2) * 2;
+        ctx.fillStyle = DAWN_PALETTE.crimson;
+        ctx.fillRect(sx - 3, sy - e.radius - 10 - flick, 6, 5);
+        ctx.fillStyle = DAWN_PALETTE.cream;
+        ctx.fillRect(sx - 1.5, sy - e.radius - 8 - flick, 3, 2);
+      }
       ctx.fillStyle = DAWN_PALETTE.crimson;
     }
 
@@ -1379,32 +1427,17 @@ function drawLightningArcs(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
   camX: number,
-  camY: number
+  camY: number,
+  viewportHeight: number
 ): void {
-  const arcs = state.lightningArcs;
-  if (arcs.length === 0) return;
-
-  for (let i = 0; i < arcs.length; i++) {
-    const arc = arcs[i];
-    const x1 = arc.x1 - camX;
-    const y1 = arc.y1 - camY;
-    const x2 = arc.x2 - camX;
-    const y2 = arc.y2 - camY;
-    const midX = (x1 + x2) / 2 + (y2 - y1) * 0.14;
-    const midY = (y1 + y2) / 2 - (x2 - x1) * 0.14;
-
-    ctx.strokeStyle = DAWN_PALETTE.crimson;
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(midX, midY);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    ctx.strokeStyle = DAWN_PALETTE.cream;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
+  drawDivineLightningArcs(
+    ctx,
+    state.lightningArcs,
+    camX,
+    camY,
+    viewportHeight,
+    state.elapsedSeconds
+  );
 }
 
 function drawFloatingTexts(
@@ -1418,10 +1451,14 @@ function drawFloatingTexts(
 
   ctx.font = '700 13px "Cascadia Mono", Consolas, monospace';
   ctx.textAlign = 'center';
-  ctx.fillStyle = DAWN_PALETTE.cream;
+  let lastColor = '';
 
   for (let i = 0; i < list.length; i++) {
     const t = list[i];
+    if (t.color !== lastColor) {
+      lastColor = t.color;
+      ctx.fillStyle = lastColor;
+    }
     ctx.fillText(t.text, t.x - camX, t.y - camY);
   }
 }

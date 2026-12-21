@@ -597,4 +597,70 @@ describe('GameEngine (Till Dawn)', () => {
     expect(engine.getState().player.glassAegisBoostTimer).toBeGreaterThanOrEqual(1.9);
     expect(engine.getState().gems[0].magnetized).toBe(true);
   });
+
+  it('step_PasivasDeArmas_EmitenMetadatosVfxHuracanColapsoRelampagoDivinoYAsDemoniaco', () => {
+    // 1. Escopeta Ceniza emite shockwave kind='fire_hurricane' con tope de 2 simultáneos
+    const shg = new GameEngine({}, GameMother.crearRng([0.5]), 'shotgun');
+    const shgMut = shg.getState() as { player: { ammo: number }; shockwaves: { kind?: string }[] };
+    for (let cycle = 0; cycle < 3; cycle++) {
+      shgMut.player.ammo = 1;
+      shg.step(0.02, GameMother.crearInput({ reloadRequested: true }));
+      for (let i = 0; i < 35; i++) {
+        shg.step(0.05, GameMother.crearInput());
+        if (!shg.getState().player.isReloading) break;
+      }
+    }
+    const hurricanes = shg.getState().shockwaves.filter((sw) => sw.kind === 'fire_hurricane');
+    expect(hurricanes.length).toBeGreaterThanOrEqual(1);
+    expect(hurricanes.length).toBeLessThanOrEqual(2);
+
+    // 2. Ballesta emite kind='vortex_collapse' al expirar el Vórtice Lunar
+    const xbw = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
+    const xbwMut = xbw.getState() as {
+      vortex: { x: number; y: number; radius: number; life: number; maxLife: number } | null;
+    };
+    xbwMut.vortex = { x: 100, y: 0, radius: 120, life: 0.02, maxLife: 2.6 };
+    xbw.step(0.05, GameMother.crearInput());
+    expect(xbw.getState().vortex).toBeNull();
+    expect(xbw.getState().shockwaves.some((sw) => sw.kind === 'vortex_collapse')).toBe(true);
+
+    // 3. Revólver en 4ta recarga enciende aceIgnitionTimer, marca balas isEmpowered y detona ace_impact
+    const rev = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const revMut = rev.getState() as {
+      player: { ammo: number; reloadsCompleted: number };
+      enemies: unknown[];
+    };
+    revMut.player.reloadsCompleted = 3;
+    revMut.player.ammo = 1;
+    rev.step(0.02, GameMother.crearInput({ reloadRequested: true }));
+    for (let i = 0; i < 30; i++) {
+      rev.step(0.05, GameMother.crearInput());
+      if (!rev.getState().player.isReloading) break;
+    }
+    expect(rev.getState().player.aceIgnitionTimer).toBeGreaterThan(1.0);
+    revMut.enemies.push(GameMother.crearEnemy({ id: 950, x: 95, y: 0, hp: 200, maxHp: 200 }));
+    rev.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    expect(rev.getState().bullets.some((b) => b.isEmpowered)).toBe(true);
+    for (let i = 0; i < 8; i++) {
+      rev.step(0.02, GameMother.crearInput());
+    }
+    expect(rev.getState().shockwaves.some((sw) => sw.kind === 'ace_impact')).toBe(true);
+
+    // 4. SMG / Rayo en Cadena marca el impacto primario como isDivineStrike y saltos secundarios como false
+    const smg = new GameEngine({}, GameMother.crearRng([0.05]), 'smg');
+    const smgMut = smg.getState() as {
+      player: { upgrades: Record<string, number>; shotsFired: number };
+      enemies: unknown[];
+    };
+    smgMut.player.upgrades = { chain_lightning: 1 };
+    smgMut.player.shotsFired = 2;
+    smgMut.enemies.push(
+      GameMother.crearEnemy({ id: 960, x: 70, y: 0, hp: 200 }),
+      GameMother.crearEnemy({ id: 961, x: 140, y: 20, hp: 200 })
+    );
+    smg.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    const arcs = smg.getState().lightningArcs;
+    expect(arcs.some((a) => a.isDivineStrike === true)).toBe(true);
+    expect(arcs.some((a) => a.isDivineStrike === false)).toBe(true);
+  });
 });

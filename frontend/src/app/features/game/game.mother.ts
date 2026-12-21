@@ -61,6 +61,7 @@ export class GameMother {
       shotsFired: 0,
       reloadsCompleted: 0,
       empoweredMagShots: 0,
+      aceIgnitionTimer: 0,
       rerollsLeft: 4,
       freshClipTimer: 0,
       generatorTimer: 0,

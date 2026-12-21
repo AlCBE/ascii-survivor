@@ -280,4 +280,94 @@ describe('canvas-renderer (Gemas de XP)', () => {
     pixelSpriteStore.resetForTesting();
     vi.restoreAllMocks();
   });
+
+  it('renderDawnFrame_ConTodosLosVfxDeArmasYVeinteEnemigosQuemados_RenderizaSinErroresYRespetaTope', () => {
+    // Arrange: activa los 4 VFX de armas + 20 enemigos quemándose (prueba rama detallada <=16 y fallback >16)
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng(), 'revolver');
+    const state = engine.getState() as {
+      elapsedSeconds: number;
+      vortex: { x: number; y: number; radius: number; life: number; maxLife: number } | null;
+      shockwaves: {
+        x: number;
+        y: number;
+        radius: number;
+        maxRadius: number;
+        color: string;
+        life: number;
+        maxLife: number;
+        kind?: 'ring' | 'fire_hurricane' | 'vortex_collapse' | 'ace_impact';
+      }[];
+      lightningArcs: {
+        x1: number;
+        y1: number;
+        x2: number;
+        y2: number;
+        life: number;
+        maxLife: number;
+        isDivineStrike?: boolean;
+      }[];
+      player: { empoweredMagShots: number; aceIgnitionTimer: number };
+      bullets: unknown[];
+      enemies: unknown[];
+    };
+    state.elapsedSeconds = 1.5;
+    state.player.empoweredMagShots = 5;
+    state.player.aceIgnitionTimer = 0.9;
+    state.vortex = { x: 140, y: -30, radius: 118, life: 1.4, maxLife: 2.6 };
+    state.shockwaves.push(
+      { x: 0, y: 0, radius: 55, maxRadius: 108, color: DAWN_PALETTE.crimson, life: 1.2, maxLife: 1.85, kind: 'fire_hurricane' },
+      { x: 140, y: -30, radius: 12, maxRadius: 32, color: DAWN_PALETTE.cream, life: 0.14, maxLife: 0.24, kind: 'vortex_collapse' },
+      { x: 80, y: 10, radius: 14, maxRadius: 30, color: DAWN_PALETTE.crimson, life: 0.18, maxLife: 0.24, kind: 'ace_impact' },
+      { x: -40, y: 20, radius: 30, maxRadius: 70, color: DAWN_PALETTE.cream, life: 0.12, maxLife: 0.24, kind: 'ring' }
+    );
+    state.lightningArcs.push(
+      { x1: 0, y1: 0, x2: 110, y2: 20, life: 0.22, maxLife: 0.28, isDivineStrike: true },
+      { x1: 110, y1: 20, x2: 170, y2: -10, life: 0.16, maxLife: 0.22, isDivineStrike: false }
+    );
+    state.bullets.push({
+      id: 9001,
+      x: 50,
+      y: 0,
+      prevX: 35,
+      prevY: 0,
+      vx: 620,
+      vy: 0,
+      radius: 4.5,
+      damage: 32,
+      life: 0.9,
+      pierce: 1,
+      bouncesLeft: 0,
+      knockback: 20,
+      fromGhost: false,
+      amplifiedByLens: false,
+      isFireball: false,
+      isFrostShard: false,
+      isSplinter: false,
+      isEmpowered: true,
+      hitEnemyIds: []
+    });
+    for (let i = 0; i < 20; i++) {
+      state.enemies.push(
+        GameMother.crearEnemy({
+          id: 9100 + i,
+          x: -160 + (i % 5) * 60,
+          y: -100 + Math.floor(i / 5) * 55,
+          burnTimer: 2.5,
+          burnStacks: 1
+        })
+      );
+    }
+
+    const { ctx, fillRects } = createFakeCanvasContext();
+
+    // Act
+    renderDawnFrame(
+      ctx,
+      { width: 800, height: 600, mouseX: 460, mouseY: 300, lightRadius: 240 },
+      engine.getState()
+    );
+
+    // Assert: renderiza todos los efectos pixel-art sin arrojar errores
+    expect(fillRects.length).toBeGreaterThan(300);
+  });
 });
