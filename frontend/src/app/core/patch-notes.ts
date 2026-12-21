@@ -20,8 +20,31 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-21',
-    title: 'Notas de Parche e Iconografía Unificada',
+    title: 'Pixel Art Fase 1 — Sprite Sheet Oficial (5 Colores)',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          'Sprite Sheet oficial pixel-art (`dawn-entities.png`, 3.8 KB, escala entera 2x sin mixels) para el Héroe (2 frames de paso), las 4 Armas en mano rotando 360° con pivote en empuñadura, Sombra, Ojo Errante, Cultista, Bruto, Jefe El Vigía Abisal, Cofre de Jefe y Espíritu Nocturno.',
+          'Ilustraciones pixel-art dedicadas de las 4 armas principales en las tarjetas de selección de la pantalla de inicio.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          'Ojos, runas de Jefe y sello del Cofre en `#F2506E` extraídos en capa emisiva 1:1 para brillar sobre la penumbra nocturna con alineación exacta por píxel.',
+          'Variantes de golpe (`flash` crema) y congelamiento (`chill` escarcha) pre-horneadas en memoria una sola vez para mantener 60–120 FPS estables.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.7.0',
+    date: '2026-12-21',
+    title: 'Notas de Parche e Iconografía Unificada',
     sections: [
       {
         kind: 'added',

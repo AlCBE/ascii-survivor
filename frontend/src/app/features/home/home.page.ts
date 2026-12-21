@@ -5,6 +5,13 @@ import { PatchNotesModalComponent } from '../../shared/components/patch-notes-mo
 import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/build-codex-panel.component';
 import { ALL_WEAPON_IDS, WEAPON_CATALOG } from '../game/engine/catalog';
 import { PrimaryWeaponId } from '../game/models/game.models';
+import {
+  DAWN_SPRITE_ATLAS,
+  DAWN_SPRITE_SHEET_HEIGHT,
+  DAWN_SPRITE_SHEET_WIDTH,
+  DAWN_SPRITE_SHEET_URL,
+  WEAPON_ICON_SPRITE_MAP
+} from '../game/rendering/sprite-atlas';
 import { HomePresenter } from './presenter/home.presenter';
 
 @Component({
@@ -24,6 +31,18 @@ export class HomePage implements OnInit {
   readonly showCodex = signal(false);
   readonly showPatchNotes = signal(false);
   readonly weapons = ALL_WEAPON_IDS.map((id) => WEAPON_CATALOG[id]);
+
+  weaponSpriteStyle(weaponId: PrimaryWeaponId): Record<string, string> {
+    const frame = DAWN_SPRITE_ATLAS[WEAPON_ICON_SPRITE_MAP[weaponId]];
+    const scale = 2;
+    return {
+      width: `${frame.w * scale}px`,
+      height: `${frame.h * scale}px`,
+      backgroundImage: `url('${DAWN_SPRITE_SHEET_URL}')`,
+      backgroundSize: `${DAWN_SPRITE_SHEET_WIDTH * scale}px ${DAWN_SPRITE_SHEET_HEIGHT * scale}px`,
+      backgroundPosition: `-${frame.x * scale}px -${frame.y * scale}px`
+    };
+  }
 
   toggleCodex(): void {
     this.showCodex.update((v) => !v);

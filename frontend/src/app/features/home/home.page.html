@@ -37,6 +37,9 @@
           [class.weapon-card--active]="selectedWeapon() === weapon.id"
           (click)="selectedWeapon.set(weapon.id)"
         >
+          <div class="weapon-art-socket" aria-hidden="true">
+            <span class="weapon-pixel-sprite" [style]="weaponSpriteStyle(weapon.id)"></span>
+          </div>
           <div class="weapon-card-head">
             <span class="weapon-tag">{{ weapon.tag }}</span>
             <strong>{{ weapon.name }}</strong>

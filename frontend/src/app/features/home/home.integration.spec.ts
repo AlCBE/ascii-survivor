@@ -27,6 +27,7 @@ describe('HomePage (Integration)', () => {
     expect(el.textContent).toContain('API ONLINE');
     expect(el.textContent).toContain('TILL DAWN EDITION');
     expect(el.textContent).toContain(APP_VERSION);
+    expect(el.querySelectorAll('.weapon-pixel-sprite').length).toBe(4);
     expect(el.textContent).toContain('Tormenta de Recarga');
     expect(el.textContent).toContain('Manos Rápidas');
 

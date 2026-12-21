@@ -3,6 +3,7 @@ import { GameEngine } from '../engine/game-engine';
 import { GameMother } from '../game.mother';
 import { DAWN_PALETTE } from '../models/game.models';
 import { renderDawnFrame, XP_GEM_FILL_COLOR } from './canvas-renderer';
+import { pixelSpriteStore } from './pixel-sprite-store';
 
 interface RecordedFillRect {
   color: string;
@@ -36,6 +37,8 @@ function createFakeCanvasContext(): {
     restore: vi.fn(),
     translate: vi.fn(),
     rotate: vi.fn(),
+    scale: vi.fn(),
+    imageSmoothingEnabled: true,
     beginPath: vi.fn(),
     closePath: vi.fn(),
     moveTo: vi.fn(),
@@ -198,5 +201,56 @@ describe('canvas-renderer (Gemas de XP)', () => {
     const baseStrokes = (emptyCtx.ctx.stroke as ReturnType<typeof vi.fn>).mock.calls.length;
     const withBulletsStrokes = (bulletsCtx.ctx.stroke as ReturnType<typeof vi.fn>).mock.calls.length;
     expect(withBulletsStrokes - baseStrokes).toBe(3);
+  });
+
+  it('renderDawnFrame_ConPixelSpriteStoreActivo_DibujaHeroeArmaEnemigosCofreYEspirituSinSuavizado', () => {
+    // Arrange: simular Sprite Sheet cargado en memoria y probar rama completa de pixel art
+    const fakeOffscreen = createFakeCanvasContext().ctx as unknown as Record<string, unknown>;
+    fakeOffscreen['getImageData'] = vi.fn(() => ({
+      data: new Uint8ClampedArray([0xf2, 0x50, 0x6e, 255])
+    }) as unknown as ImageData);
+    fakeOffscreen['putImageData'] = vi.fn();
+    fakeOffscreen['createRadialGradient'] = vi.fn(() => ({ addColorStop: vi.fn() }));
+
+    const origCreate = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      if (tag === 'canvas') {
+        return {
+          width: 0,
+          height: 0,
+          getContext: () => fakeOffscreen
+        } as unknown as HTMLCanvasElement;
+      }
+      return origCreate(tag);
+    });
+    pixelSpriteStore.setSourceForTesting({} as CanvasImageSource);
+
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng());
+    const state = engine.getState();
+    state.player.vx = 120;
+    state.player.walkPhase = 2.5;
+    state.player.aimAngle = Math.PI; // apuntando a la izquierda (voltea arma verticalmente)
+    state.player.muzzleFlashTimer = 0.04;
+    state.player.upgrades.ghost_summon = 1;
+    state.enemies.push(
+      GameMother.crearEnemy({ id: 501, kind: 'shadow', x: 60, y: 0 }),
+      GameMother.crearEnemy({ id: 502, kind: 'boss', x: -80, y: 0, isBoss: true, radius: 30, hp: 500, maxHp: 500 })
+    );
+    state.chests.push({ id: 701, x: 40, y: 30 });
+    const { ctx } = createFakeCanvasContext();
+
+    // Act
+    renderDawnFrame(
+      ctx,
+      { width: 800, height: 600, mouseX: 200, mouseY: 300, lightRadius: 210 },
+      state
+    );
+
+    // Assert: drawImage usado para sprites pixel-art y suavizado desactivado (cero mixels/blur)
+    expect((ctx.drawImage as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(8);
+    expect(ctx.imageSmoothingEnabled).toBe(false);
+
+    pixelSpriteStore.resetForTesting();
+    vi.restoreAllMocks();
   });
 });
