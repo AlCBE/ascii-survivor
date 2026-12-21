@@ -383,4 +383,105 @@ describe('GamePresenter', () => {
     expect(presenter.ownedBossTomes()[0].id).toBe('strategist_tome');
     expect(presenter.rerollsLeft()).toBe(8);
   });
+
+  it('handleKeyDownYKeyUp_DesfaseCodeRepeatYMeta_NuncaDejaTeclasTrabadasNiGastaRerolls', () => {
+    // Arrange: regresión de FIXED-15 (teclas trabadas por desfase key/code, repeat del SO y Meta)
+    let nowMs = 5000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    const engine = (presenter as unknown as {
+      engine: {
+        getState: () => {
+          phase: string;
+          pendingUpgrades: unknown[];
+          player: { x: number; vx: number };
+        };
+      };
+    }).engine;
+
+    // Act 1: presionar con code 'KeyD' y soltar con 'D' sin code (ej. Shift/CapsLock) NO deja 'keyd' trabada
+    presenter.handleKeyDown('d', 'KeyD');
+    presenter.handleKeyUp('D');
+    presenter.stepOnceForTesting(0.05);
+    expect(engine.getState().player.x).toBe(0);
+
+    // Act 2: tecla Meta limpia direcciones retenidas (evita caminata infinita si SO roba keyup)
+    presenter.handleKeyDown('w', 'KeyW');
+    presenter.handleKeyDown('Meta', 'MetaLeft');
+    presenter.stepOnceForTesting(0.05);
+    expect(engine.getState().player.vx).toBe(0);
+
+    // Act 3: en level_up, auto-repeat (repeat=true) en 'r' y '1' NO gasta rerolls ni elige carta;
+    // pero Shift+1 ('!' con code 'Digit1', repeat=false) sí selecciona tras 400ms
+    const state = engine.getState();
+    state.phase = 'level_up';
+    state.pendingUpgrades = [
+      {
+        id: 'upgrade:heavy_caliber',
+        kind: 'upgrade',
+        upgradeId: 'heavy_caliber',
+        title: 'Calibre Pesado',
+        tag: 'DMG+',
+        levelLabel: 'T1',
+        description: '',
+        accent: 'crimson'
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+    nowMs += MODAL_INPUT_GUARD_MS + 50;
+
+    const rerollsBefore = presenter.rerollsLeft();
+    presenter.handleKeyDown('r', 'KeyR', true);
+    presenter.handleKeyDown('1', 'Digit1', true);
+    expect(presenter.rerollsLeft()).toBe(rerollsBefore);
+    expect(presenter.phase()).toBe('level_up');
+
+    presenter.handleKeyDown('!', 'Digit1', false);
+
+    // Assert
+    expect(presenter.phase()).toBe('playing');
+    expect(presenter.activeUpgrades().length).toBe(1);
+  });
+
+  it('modalLevelUp_PunteroYTouchAlAparecerYReanudar_LimpiaAlEntrarYSincronizaMouseButtons', () => {
+    // Arrange: regresión de FIXED-15 (touch trabado al abrir modal y click mantenido tras elegir con teclado)
+    let nowMs = 8000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { phase: string; pendingUpgrades: unknown[] } };
+    }).engine;
+
+    // Act 1: entrar a level_up ignora nuevos mousedown/touchstart mientras el modal está abierto
+    const state = engine.getState();
+    state.phase = 'level_up';
+    state.pendingUpgrades = [
+      {
+        id: 'upgrade:quick_hands',
+        kind: 'upgrade',
+        upgradeId: 'quick_hands',
+        title: 'Manos Rápidas',
+        tag: 'REC-',
+        levelLabel: 'T1',
+        description: '',
+        accent: 'cream'
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+    presenter.handleMouseDown(0);
+
+    // Act 2: elegir carta con teclado [1] y mover mouse manteniendo botón izquierdo (buttons = 1)
+    nowMs += MODAL_INPUT_GUARD_MS + 20;
+    presenter.handleKeyDown('1', 'Digit1', false);
+    presenter.handleMouseMove(700, 300, 1);
+    presenter.stepOnceForTesting(0.02);
+
+    // Assert: volvió a disparar inmediatamente sin necesidad de soltar y volver a hacer click
+    expect(presenter.phase()).toBe('playing');
+    expect(presenter.ammo()).toBe(5);
+  });
 });

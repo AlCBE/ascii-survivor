@@ -62,6 +62,31 @@ function normalizeDirectionKey(keyOrCode: string): DirectionAxis | null {
   return null;
 }
 
+function toCanonicalDirectionToken(key: string, code?: string): string | null {
+  const raw = (code && normalizeDirectionKey(code) !== null ? code : key).toLowerCase();
+  if (raw === 'w' || raw === 'keyw') return 'keyw';
+  if (raw === 's' || raw === 'keys') return 'keys';
+  if (raw === 'a' || raw === 'keya') return 'keya';
+  if (raw === 'd' || raw === 'keyd') return 'keyd';
+  if (raw === 'arrowup' || raw === 'arrowdown' || raw === 'arrowleft' || raw === 'arrowright') {
+    return raw;
+  }
+  return null;
+}
+
+function resolveOptionHotkeyIndex(key: string, code?: string): number {
+  if (/^[1-9]$/.test(key)) {
+    return Number(key) - 1;
+  }
+  if (code) {
+    const match = /^(?:Digit|Numpad)([1-9])$/i.exec(code);
+    if (match) {
+      return Number(match[1]) - 1;
+    }
+  }
+  return -1;
+}
+
 @Injectable()
 export class GamePresenter {
   private readonly sound = inject(ChiptuneSoundService);
@@ -320,24 +345,47 @@ export class GamePresenter {
   }
 
   togglePause(): void {
+    const current = this.engine.getState().phase;
+    if (current !== 'playing' && current !== 'paused') {
+      return;
+    }
     this.engine.togglePause();
-    this.pauseSubView.set('menu');
+    const applyUi = () => this.pauseSubView.set('menu');
+    if (NgZone.isInAngularZone()) {
+      applyUi();
+    } else {
+      this.ngZone.run(applyUi);
+    }
+    this.blurActiveElement();
     this.lastTimestamp = null;
     this.simAccumulator = 0;
     this.fpsWindowStart = null;
     this.fpsFrames = 0;
     this.clearTransientPointerInput();
+    this.syncDirectionalKeysFromHeld();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
   }
 
   toggleAutoFire(): void {
-    this.autoFire.update((v) => !v);
+    const applyUi = () => this.autoFire.update((v) => !v);
+    if (NgZone.isInAngularZone()) {
+      applyUi();
+    } else {
+      this.ngZone.run(applyUi);
+    }
+    this.blurActiveElement();
     this.input.firing = this.mousePressed || this.autoFire();
   }
 
   toggleMute(): void {
-    this.sound.toggleMute();
+    const applyUi = () => this.sound.toggleMute();
+    if (NgZone.isInAngularZone()) {
+      applyUi();
+    } else {
+      this.ngZone.run(applyUi);
+    }
+    this.blurActiveElement();
   }
 
   requestReload(): void {
@@ -351,6 +399,7 @@ export class GamePresenter {
       return;
     }
     if (this.engine.rerollUpgrades()) {
+      this.blurActiveElement();
       this.syncSignalsIfChanged(true);
     }
   }
@@ -411,15 +460,19 @@ export class GamePresenter {
     this.syncSignalsIfChanged(true);
   }
 
-  handleMouseMove(clientX: number, clientY: number): void {
+  handleMouseMove(clientX: number, clientY: number, buttons?: number): void {
     const mapped = this.orientationController.mapPoint(clientX, clientY);
     this.mouseX = mapped.x;
     this.mouseY = mapped.y;
+    if (typeof buttons === 'number' && this.engine.getState().phase === 'playing') {
+      this.mousePressed = (buttons & 1) === 1;
+      this.input.firing = this.mousePressed || this.autoFire();
+    }
     this.recomputeAimAngle();
   }
 
   handleMouseDown(button: number): void {
-    if (button !== 0) return;
+    if (button !== 0 || this.engine.getState().phase !== 'playing') return;
     this.mousePressed = true;
     this.input.firing = true;
   }
@@ -431,6 +484,9 @@ export class GamePresenter {
   }
 
   handleTouchStart(pointerId: number, clientX: number, clientY: number): void {
+    if (this.engine.getState().phase !== 'playing') {
+      return;
+    }
     if (!this.isTouchMode()) {
       this.ngZone.run(() => this.enableTouchMode());
     }
@@ -440,6 +496,9 @@ export class GamePresenter {
   }
 
   handleTouchMove(pointerId: number, clientX: number, clientY: number): void {
+    if (this.engine.getState().phase !== 'playing') {
+      return;
+    }
     const mapped = this.orientationController.mapPoint(clientX, clientY);
     this.touchController.onTouchMove(pointerId, mapped.x, mapped.y);
   }
@@ -452,17 +511,30 @@ export class GamePresenter {
     this.clearAllInput();
   }
 
-  handleKeyDown(key: string, code?: string): void {
+  handleKeyDown(key: string, code?: string, repeat = false): void {
     const k = key.toLowerCase();
 
-    // Siempre registrar teclas de movimiento físicas sin importar en qué fase/modal estemos (OPEN-02)
-    const dirAxis = normalizeDirectionKey(code ?? key) ?? normalizeDirectionKey(key);
-    if (dirAxis !== null) {
-      this.heldDirectionKeys.add(this.resolveHeldKeyToken(key, code));
+    // Tecla Meta (Windows/Cmd) suele robar los eventos keyup del SO -> limpiar preventivamente
+    if (k === 'meta') {
+      this.clearAllInput();
+      return;
+    }
+
+    // Siempre registrar teclas de movimiento físicas sin importar en qué fase/modal estemos (OPEN-02 / FIXED-15)
+    const canonicalDir = toCanonicalDirectionToken(key, code);
+    if (canonicalDir !== null) {
+      this.heldDirectionKeys.add(canonicalDir);
       this.syncDirectionalKeysFromHeld();
     }
 
-    if (k === 'escape' || k === 'p') {
+    // Ignorar auto-repeat del SO en teclas de acción (evita gastar rerolls, saltar cartas o pausar en bucle)
+    if (repeat) {
+      return;
+    }
+
+    const currentPhase = this.engine.getState().phase;
+
+    if ((k === 'escape' || k === 'p') && (currentPhase === 'playing' || currentPhase === 'paused')) {
       this.togglePause();
       return;
     }
@@ -472,17 +544,17 @@ export class GamePresenter {
       return;
     }
 
-    if (k === 'f' && this.phase() === 'playing') {
+    if (k === 'f' && currentPhase === 'playing') {
       this.toggleAutoFire();
       return;
     }
 
-    if (k === 'r' && this.phase() === 'playing') {
+    if (k === 'r' && currentPhase === 'playing') {
       this.input.reloadRequested = true;
       return;
     }
 
-    if (this.phase() === 'level_up') {
+    if (currentPhase === 'level_up') {
       if (this.isModalInputBlocked()) {
         return;
       }
@@ -490,22 +562,22 @@ export class GamePresenter {
         this.rerollUpgrades();
         return;
       }
-      const idx = Number(k) - 1;
-      const option = this.pendingUpgrades()[idx];
+      const idx = resolveOptionHotkeyIndex(key, code);
+      const option = idx >= 0 ? this.pendingUpgrades()[idx] : undefined;
       if (option) {
         this.chooseUpgrade(option.id);
       }
       return;
     }
 
-    if (this.phase() === 'chest') {
+    if (currentPhase === 'chest') {
       if (this.isModalInputBlocked()) {
         return;
       }
       const chestOptions = this.pendingChestOptions();
       if (chestOptions.length > 0) {
-        const idx = Number(k) - 1;
-        const option = chestOptions[idx];
+        const idx = resolveOptionHotkeyIndex(key, code);
+        const option = idx >= 0 ? chestOptions[idx] : undefined;
         if (option) {
           this.chooseChestOption(option.id);
         }
@@ -519,8 +591,10 @@ export class GamePresenter {
   }
 
   handleKeyUp(key: string, code?: string): void {
-    const token = this.resolveHeldKeyToken(key, code);
-    this.heldDirectionKeys.delete(token);
+    const canonicalDir = toCanonicalDirectionToken(key, code);
+    if (canonicalDir !== null) {
+      this.heldDirectionKeys.delete(canonicalDir);
+    }
     this.heldDirectionKeys.delete(key.toLowerCase());
     if (code) {
       this.heldDirectionKeys.delete(code.toLowerCase());
@@ -571,10 +645,13 @@ export class GamePresenter {
       return;
     }
 
-    const onMove = (e: MouseEvent) => this.handleMouseMove(e.clientX, e.clientY);
+    const onMove = (e: MouseEvent) => this.handleMouseMove(e.clientX, e.clientY, e.buttons);
     const onDown = (e: MouseEvent) => this.handleMouseDown(e.button);
     const onUp = (e: MouseEvent) => this.handleMouseUp(e.button);
-    const onContext = (e: MouseEvent) => e.preventDefault();
+    const onContext = (e: MouseEvent) => {
+      e.preventDefault();
+      this.clearAllInput();
+    };
 
     const onTouchStart = (e: TouchEvent) => {
       e.preventDefault();
@@ -600,7 +677,7 @@ export class GamePresenter {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
         e.preventDefault();
       }
-      this.handleKeyDown(e.key, e.code);
+      this.handleKeyDown(e.key, e.code, e.repeat);
     };
     const onKeyUp = (e: KeyboardEvent) => this.handleKeyUp(e.key, e.code);
     const onBlur = () => this.handleBlur();
@@ -615,10 +692,10 @@ export class GamePresenter {
       this.ngZone.run(() => this.applyViewportMetrics(metrics));
     };
 
-    canvas.addEventListener('mousemove', onMove, { passive: true });
+    window.addEventListener('mousemove', onMove, { passive: true });
     canvas.addEventListener('mousedown', onDown);
     window.addEventListener('mouseup', onUp, { passive: true });
-    canvas.addEventListener('contextmenu', onContext);
+    window.addEventListener('contextmenu', onContext);
     canvas.addEventListener('touchstart', onTouchStart, { passive: false });
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
@@ -633,10 +710,10 @@ export class GamePresenter {
     window.addEventListener('orientationchange', onPhysicalChange, { passive: true });
 
     this.cleanupListeners.push(
-      () => canvas.removeEventListener('mousemove', onMove),
+      () => window.removeEventListener('mousemove', onMove),
       () => canvas.removeEventListener('mousedown', onDown),
       () => window.removeEventListener('mouseup', onUp),
-      () => canvas.removeEventListener('contextmenu', onContext),
+      () => window.removeEventListener('contextmenu', onContext),
       () => canvas.removeEventListener('touchstart', onTouchStart),
       () => canvas.removeEventListener('touchmove', onTouchMove),
       () => window.removeEventListener('touchend', onTouchEnd),
@@ -858,6 +935,9 @@ export class GamePresenter {
 
     if (enteringGuardedModal) {
       this.modalUnlockAtMs = performance.now() + MODAL_INPUT_GUARD_MS;
+      // Limpiar inmediatamente puntero/joystick táctil al aparecer el modal (conservando teclas físicas WASD)
+      this.clearTransientPointerInput();
+      this.blurActiveElement();
     }
 
     const guardActive =
@@ -936,16 +1016,14 @@ export class GamePresenter {
       return true;
     }
     if (this.modalInputLocked()) {
-      this.modalInputLocked.set(false);
+      const unlock = () => this.modalInputLocked.set(false);
+      if (NgZone.isInAngularZone()) {
+        unlock();
+      } else {
+        this.ngZone.run(unlock);
+      }
     }
     return false;
-  }
-
-  private resolveHeldKeyToken(key: string, code?: string): string {
-    if (code && normalizeDirectionKey(code) !== null) {
-      return code.toLowerCase();
-    }
-    return key.toLowerCase();
   }
 
   private syncDirectionalKeysFromHeld(): void {

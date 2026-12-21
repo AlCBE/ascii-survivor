@@ -15,6 +15,22 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-15] Casos borde de teclas trabadas, auto-repeat y puntero al abrir o elegir cartas en modales
+- **Síntoma:** Al aparecer el cartel de Level-Up / Cofre de Jefe o al elegir una carta, existían 7 situaciones borde donde teclas o disparo podían quedar trabados o cortados:
+  1. **Desfase de token `key` vs `code` (`w`/`W` vs `KeyW`):** si `keydown` guardaba `'keyw'` y `keyup` llegaba sin `code` (o con `Shift`/`CapsLock`), `'keyw'` no se eliminaba de `heldDirectionKeys` dejando al héroe caminando solo.
+  2. **Auto-repeat del sistema operativo (`e.repeat = true`):** mantener `R`, `1–4`, `Escape`, `P` o `F` quemaba todos los rerolls, elegía cartas consecutivas tras una Super-Gema o pausaba/despausaba en bucle.
+  3. **Click derecho en el modal/HUD (`contextmenu`) y tecla `Meta`:** `contextmenu` solo se prevenía en `<canvas>` y no en la capa `.overlay`; un click derecho accidental abría el menú del navegador y robaba el `keyup` de `WASD`.
+  4. **Foco retenido en botones de HUD/Modal (`REROLL`, `AUTO`, `SFX`, `PAUSA`):** podían quedar enfocados y dispararse con `Enter` tras volver al combate; además atajos por teclado corrían fuera de `NgZone` con `OnPush`.
+  5. **Click izquierdo mantenido al elegir carta con teclado (`1–4`):** `clearTransientPointerInput()` ponía `mousePressed = false` sin re-sincronizar `(e.buttons & 1)` al mover el mouse, cortando el disparo hasta volver a hacer click.
+  6. **Joystick táctil sin limpiar al *aparecer* el modal:** solo se reseteaba al cerrar y el canvas aceptaba toques durante `level_up`/`chest`.
+  7. **Atajos `1–4` con `Shift` o `Numpad`:** `Number(key)` fallaba con `Shift+1` (`!`) o teclado numérico.
+- **Solución (`game.presenter.ts`):**
+  - Tokenización canónica estricta `toCanonicalDirectionToken()` (`keyw/keys/keya/keyd/arrow*`) idéntica en `keydown` y `keyup`.
+  - Ignorar `e.repeat` en todas las teclas de acción; limpiar inputs en `Meta` y `contextmenu` a nivel `window`; `blurActiveElement()` + `ngZone.run` en acciones de botones/teclado.
+  - Limpieza inmediata de puntero/touch en `enteringGuardedModal` (conservando `heldDirectionKeys`), bloqueo de `mousedown`/`touchstart` en canvas fuera de `playing`, y listener `window.mousemove` sincronizando `mousePressed = (e.buttons & 1) === 1`.
+  - Soporte de `Digit1..9` y `Numpad1..9` en `resolveOptionHotkeyIndex()`.
+- **Tests de regresión:** `handleKeyDownYKeyUp_DesfaseCodeRepeatYMeta_NuncaDejaTeclasTrabadasNiGastaRerolls` y `modalLevelUp_PunteroYTouchAlAparecerYReanudar_LimpiaAlEntrarYSincronizaMouseButtons` en `game.presenter.spec.ts`.
+
 ### [FIXED-14] Exceso de cofres cada 90s (8/8 sinergias repetidas) y balance de ramas Trade-Off / Pactos *(antes `OPEN-05`)*
 - **Síntoma original:** Con `bossIntervalSeconds = 90` (`13` cofres gratis en 20 min) todas las victorias desbloqueaban el catálogo entero (`8/8` sinergias) sin decisiones reales ni variedad entre partidas. Adicionalmente, en el primer simulacro de 96 partidas con las nuevas ramas de intercambio se detectaron 2 desbalances antes de publicar:
   1. **Glass Cannon (`Pacto de Cristal`) demasiado castigado (`3%` win rate):** `Filo de Cristal` y `Sangre Fría` restaban `-1 ♥` dos veces antes del min 2, y el bono de `Corazón de Vidrio` / `Pacto de Cristal` era aditivo (insuficiente para compensar `1 ♥`).
