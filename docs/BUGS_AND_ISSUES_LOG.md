@@ -15,6 +15,19 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-16] Tirones / caída de FPS al elegir cartas (readbacks GPU + VSync 60Hz + marcador FPS)
+- **Síntoma:** Al elegir una mejora en Level-Up (especialmente ramas como *Escarcha Nocturna* o *Invocaciones*) se percibía un tirón/caída de FPS, y el marcador de FPS (`F3`) abría el buscador de Chrome (`Ctrl+F`) o tardaba/mentía frente a frames salteados en 60Hz.
+- **Causa raíz (4 factores combinados):**
+  1. **Readbacks síncronos de GPU en `DawnPixelSpriteStore`:** al elegir mejoras como *Escarcha* (`chill`) o aparecer nuevos frames de ataque/invocación, `bakeVariant()` llamaba `ctx.getImageData()` sobre canvases acelerados por GPU sin `{ willReadFrequently: true }`, forzando flushes GPU→CPU en pleno combate.
+  2. **Salto de frames por borde VSync 60Hz (`16.3–16.65ms < 16.6667ms`):** en `GamePresenter.processAnimationFrame()`, cuando el tick de 60Hz llegaba décimas de milisegundo antes de `1/60s`, `simAccumulator < fixedStep` salteaba `renderCurrentFrame()` y en el frame siguiente corría 2 pasos de golpe; además el 1er frame tras cerrar un modal retornaba sin dibujar.
+  3. **Reconstrucción síncrona del Códice al cerrar el modal:** `chooseUpgrade()` recalculaba los 4 arreglos del códice (`buildBranchTrees`, `buildSynergyGuide`, `buildOwnedUpgradesList`, `buildOwnedBossTomesList`) aunque el panel de Códice estuviera cerrado.
+  4. **Marcador FPS y tecla `F3`:** `F3` no ejecutaba `e.preventDefault()` (abriendo el buscador de Chrome y robando foco); el contador sumaba ticks `rAF` aun sin renderizar y solo refrescaba cada `1000ms`.
+- **Solución:**
+  - `pixel-sprite-store.ts`: `prewarmAllInGameSprites()` pre-hornea una sola vez al cargar la hoja todas las variantes (`normal`, `flash`, `chill`, `emissive`) con `{ willReadFrequently: true }` → **0 `getImageData` durante combate**.
+  - `game.presenter.ts`: tolerancia VSync `FIXED_STEP_VSYNC_EPSILON_SEC = 0.0012` (1.2ms), renderizado en cada frame activo (incluido el 1er frame al salir de un modal), `e.preventDefault()` para `F3`, contador real de frames pintados con ventana responsiva de `500ms`, y Códice migrado a Angular `computed()` 100% lazy basado en `buildVersion`.
+  - `canvas-renderer.ts`: camino rápido sin `save/restore` en `drawAnchoredPixelSprite()` cuando no hay espejo ni inclinación.
+- **Tests de regresión:** `prewarmAllInGameSprites_AlCargarTextura_PrehorneaTodasLasVariantesConWillReadFrequentlyYCeroReadbacksPosteriores` (`pixel-sprite-store.spec.ts`) y `stepFrameForTesting_ConJitterVsync60HzYCambioARendimiento30Fps_MideFpsRealesSinSaltarFrames` (`game.presenter.spec.ts`).
+
 ### [FIXED-15] Casos borde de teclas trabadas, auto-repeat y puntero al abrir o elegir cartas en modales
 - **Síntoma:** Al aparecer el cartel de Level-Up / Cofre de Jefe o al elegir una carta, existían 7 situaciones borde donde teclas o disparo podían quedar trabados o cortados:
   1. **Desfase de token `key` vs `code` (`w`/`W` vs `KeyW`):** si `keydown` guardaba `'keyw'` y `keyup` llegaba sin `code` (o con `Shift`/`CapsLock`), `'keyw'` no se eliminaba de `heldDirectionKeys` dejando al héroe caminando solo.

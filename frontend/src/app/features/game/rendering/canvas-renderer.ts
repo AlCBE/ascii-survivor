@@ -598,8 +598,17 @@ function drawAnchoredPixelSprite(
   const dx = -Math.round(drawW * frame.anchorX);
   const dy = -Math.round(drawH * frame.anchorY);
 
+  if (ctx.imageSmoothingEnabled) {
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  // Camino rápido sin save/restore ni matriz cuando no requiere rotación ni espejo
+  if (!facingLeft && tiltRad === 0) {
+    ctx.drawImage(sprite, rx + dx, ry + dy, drawW, drawH);
+    return;
+  }
+
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
   ctx.translate(rx, ry);
   if (tiltRad !== 0) {
     ctx.rotate(tiltRad);

@@ -50,6 +50,9 @@ export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex' | 'pa
 
 export const MODAL_INPUT_GUARD_MS = 400;
 const HUD_COMBAT_SYNC_INTERVAL_MS = 66;
+const FPS_WINDOW_MS = 500;
+// Tolerancia de VSync (1.2ms) para que monitores de 60Hz (ticks de 16.0–16.65ms) no salteen frames ni dupliquen pasos
+const FIXED_STEP_VSYNC_EPSILON_SEC = 0.0012;
 
 type DirectionAxis = 'up' | 'down' | 'left' | 'right';
 
@@ -150,10 +153,24 @@ export class GamePresenter {
   readonly holyShieldReady = signal(false);
   readonly holyShieldCooldownSec = signal(0);
   readonly empoweredMagShots = signal(0);
-  readonly ownedUpgradesDetail = signal<CodexUpgradeNode[]>([]);
-  readonly ownedBossTomes = signal<CodexBossTomeEntry[]>([]);
-  readonly branchTrees = signal<CodexBranchTree[]>(buildBranchTrees({}));
-  readonly synergyGuide = signal<CodexSynergyEntry[]>(buildSynergyGuide({}, []));
+  private readonly buildVersion = signal(0);
+  readonly ownedUpgradesDetail = computed<CodexUpgradeNode[]>(() => {
+    this.buildVersion();
+    return buildOwnedUpgradesList(this.engine.getState().player.upgrades);
+  });
+  readonly ownedBossTomes = computed<CodexBossTomeEntry[]>(() => {
+    this.buildVersion();
+    return buildOwnedBossTomesList(this.engine.getState().player.bossTomes);
+  });
+  readonly branchTrees = computed<CodexBranchTree[]>(() => {
+    this.buildVersion();
+    return buildBranchTrees(this.engine.getState().player.upgrades);
+  });
+  readonly synergyGuide = computed<CodexSynergyEntry[]>(() => {
+    this.buildVersion();
+    const p = this.engine.getState().player;
+    return buildSynergyGuide(p.upgrades, p.synergies);
+  });
   readonly xp = signal(0);
   readonly xpToNext = signal(calculateXpToNextLevel(1));
   readonly level = signal(1);
@@ -686,7 +703,7 @@ export class GamePresenter {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'F3'].includes(e.key)) {
         e.preventDefault();
       }
       this.handleKeyDown(e.key, e.code, e.repeat);
@@ -767,9 +784,11 @@ export class GamePresenter {
 
     if (this.lastTimestamp === null) {
       this.lastTimestamp = now;
-      if (this.fpsWindowStart === null) {
-        this.fpsWindowStart = now;
-      }
+      this.fpsWindowStart = now;
+      this.fpsFrames = 0;
+      // Pintar inmediatamente el primer frame al reanudar desde un modal (evita 1 frame congelado)
+      this.renderCurrentFrame();
+      this.renderedFrozenFrame = false;
       return;
     }
 
@@ -782,6 +801,13 @@ export class GamePresenter {
     this.renderedFrozenFrame = false;
 
     const fixedStep = BALANCE_LIMITS.FIXED_SIM_STEP_SECONDS;
+    if (
+      this.simAccumulator >= fixedStep - FIXED_STEP_VSYNC_EPSILON_SEC &&
+      this.simAccumulator < fixedStep
+    ) {
+      this.simAccumulator = fixedStep;
+    }
+
     let stepped = false;
     while (this.simAccumulator >= fixedStep && this.engine.getState().phase === 'playing') {
       this.syncInputForFrame();
@@ -795,8 +821,9 @@ export class GamePresenter {
       }
     }
 
+    // Renderizar cada frame de pantalla en playing (fluidez real en 60/120/144Hz + medición honesta de FPS pintados)
+    this.renderCurrentFrame();
     if (stepped) {
-      this.renderCurrentFrame();
       this.syncSignalsIfChanged(false, now);
     }
 
@@ -804,8 +831,9 @@ export class GamePresenter {
       this.fpsWindowStart = now;
     }
     this.fpsFrames += 1;
-    if (now - this.fpsWindowStart >= 1000) {
-      const measured = Math.round((this.fpsFrames * 1000) / (now - this.fpsWindowStart));
+    const elapsedWindowMs = now - this.fpsWindowStart;
+    if (elapsedWindowMs >= FPS_WINDOW_MS) {
+      const measured = Math.round((this.fpsFrames * 1000) / elapsedWindowMs);
       this.fpsFrames = 0;
       this.fpsWindowStart = now;
       if (measured !== this.fps()) {
@@ -986,15 +1014,12 @@ export class GamePresenter {
         this.pendingChestOptions.set(state.pendingChestOptions);
       }
 
-      // Solo reconstruir chips, códice y árboles cuando cambia realmente la build (0x/seg en combate)
+      // Solo reconstruir chips ligeros y marcar buildVersion (el códice pesado es computed() 100% lazy)
       if (buildChanged) {
         const weaponDef = WEAPON_CATALOG[p.weaponId];
         this.weaponName.set(weaponDef.name);
         this.currentWeapon.set(weaponDef);
-        this.ownedUpgradesDetail.set(buildOwnedUpgradesList(p.upgrades));
-        this.ownedBossTomes.set(buildOwnedBossTomesList(p.bossTomes));
-        this.branchTrees.set(buildBranchTrees(p.upgrades));
-        this.synergyGuide.set(buildSynergyGuide(p.upgrades, p.synergies));
+        this.buildVersion.update((v) => v + 1);
 
         const chips: ActiveUpgradeChip[] = [];
         for (const [id, lvl] of Object.entries(p.upgrades) as [UpgradeId, number][]) {

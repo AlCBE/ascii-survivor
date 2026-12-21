@@ -512,4 +512,34 @@ describe('GamePresenter', () => {
     presenter.handleKeyDown('Escape');
     expect(presenter.phase()).toBe('playing');
   });
+
+  it('stepFrameForTesting_ConJitterVsync60HzYCambioARendimiento30Fps_MideFpsRealesSinSaltarFrames', () => {
+    // Arrange: regresión de FIXED-16 (ticks de 16.3ms < 16.67ms antes salteaban frames en 60Hz y el FPS tardaba 1s)
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+
+    // Act 1: 64 frames con jitter típico de VSync Windows 60Hz (16.3ms por frame ~1.04s)
+    let t = 2000;
+    presenter.stepFrameForTesting(t);
+    for (let i = 0; i < 64; i++) {
+      t += 16.3;
+      presenter.stepFrameForTesting(t);
+    }
+    const fpsAt60HzJitter = presenter.fps();
+    const remainingAfterJitter = presenter.remainingSeconds();
+
+    // Act 2: caída real a 30 FPS durante 1.0s (30 frames de 33.33ms) debe reflejarse rápido en el marcador
+    for (let i = 0; i < 30; i++) {
+      t += 1000 / 30;
+      presenter.stepFrameForTesting(t);
+    }
+    const fpsAt30 = presenter.fps();
+
+    // Assert: sin saltos ni caídas falsas a 60Hz y medición fiel a 30 FPS en ventana de 500ms
+    expect(fpsAt60HzJitter).toBeGreaterThanOrEqual(58);
+    expect(fpsAt60HzJitter).toBeLessThanOrEqual(63);
+    expect(remainingAfterJitter).toBeLessThan(1199.1);
+    expect(fpsAt30).toBeGreaterThanOrEqual(28);
+    expect(fpsAt30).toBeLessThanOrEqual(32);
+  });
 });

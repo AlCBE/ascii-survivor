@@ -116,4 +116,57 @@ describe('sprite-atlas & DawnPixelSpriteStore', () => {
     store.resetForTesting();
     expect(store.isReady()).toBe(false);
   });
+
+  it('prewarmAllInGameSprites_AlCargarTextura_PrehorneaTodasLasVariantesConWillReadFrequentlyYCeroReadbacksPosteriores', () => {
+    // Arrange: regresión de FIXED-16 (stalls de GPU por getImageData perezoso al elegir Escarcha/mejoras)
+    const store = new DawnPixelSpriteStore();
+    const getImageDataSpy = vi.fn(() => ({
+      data: new Uint8ClampedArray([0xf2, 0x50, 0x6e, 255])
+    }) as unknown as ImageData);
+    const getContextCalls: unknown[] = [];
+
+    const fakeCtx = {
+      imageSmoothingEnabled: true,
+      drawImage: vi.fn(),
+      getImageData: getImageDataSpy,
+      putImageData: vi.fn()
+    };
+    const origCreate = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      if (tag === 'canvas') {
+        return {
+          width: 0,
+          height: 0,
+          getContext: (type: string, opts?: unknown) => {
+            getContextCalls.push({ type, opts });
+            return fakeCtx;
+          }
+        } as unknown as HTMLCanvasElement;
+      }
+      return origCreate(tag);
+    });
+
+    store.setSourceForTesting({} as CanvasImageSource);
+
+    // Act 1: pre-hornear al cargar la hoja
+    store.prewarmAllInGameSprites();
+    const readbacksDuringPrewarm = getImageDataSpy.mock.calls.length;
+
+    // Act 2: simular combate tras elegir Escarcha Nocturna (chill + flash + emissive en varios enemigos)
+    expect(store.getSprite('shadow', 'chill')).not.toBeNull();
+    expect(store.getSprite('eyebat_atk', 'flash')).not.toBeNull();
+    expect(store.getSprite('boss_atk', 'emissive')).not.toBeNull();
+    expect(store.getSprite('ghost_summon', 'normal')).not.toBeNull();
+
+    // Assert: CERO getImageData adicionales durante combate y todos los readbacks usaron willReadFrequently
+    expect(readbacksDuringPrewarm).toBeGreaterThan(0);
+    expect(getImageDataSpy.mock.calls.length).toBe(readbacksDuringPrewarm);
+    const readbackContexts = getContextCalls.filter(
+      (c) => (c as { opts?: { willReadFrequently?: boolean } }).opts?.willReadFrequently === true
+    );
+    expect(readbackContexts.length).toBe(readbacksDuringPrewarm);
+
+    vi.restoreAllMocks();
+    store.resetForTesting();
+  });
 });

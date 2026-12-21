@@ -38,7 +38,15 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
         label: 'MEJORADO',
         items: [
           'Ojos, runas de Jefe y sello del Cofre en `#F2506E` extraídos en capa emisiva 1:1 para brillar sobre la penumbra nocturna con alineación exacta por píxel.',
-          'Variantes de golpe (`flash` crema) y congelamiento (`chill` escarcha) pre-horneadas en memoria una sola vez para mantener 60–120 FPS estables.'
+          'Variantes de golpe (`flash` crema) y congelamiento (`chill` escarcha) pre-horneadas al cargar la hoja (`willReadFrequently`) para eliminar tirones al elegir mejoras.'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          'Eliminada la caída/tirón de FPS al elegir cartas (pre-horneado de sprites sin readbacks GPU en combate, Códice lazy con computed() y tolerancia VSync 60Hz sin frames salteados).',
+          'Corregido el marcador de FPS (`F3`): ahora bloquea el buscador del navegador, mide únicamente frames realmente pintados y actualiza cada 500ms.'
         ]
       }
     ]
