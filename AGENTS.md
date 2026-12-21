@@ -116,6 +116,7 @@ Este documento está dividido en dos partes:
   - `tests/AsciiSurvivor.UnitTests` y `tests/AsciiSurvivor.IntegrationTests`.
 - **`frontend/`**: Angular 22 con **estética 2D estilizada nocturna (estilo *20 Minutes Till Dawn*)** usando estrictamente la paleta de 5 colores (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E` en `src/styles.scss`), Canvas 2D de alto rendimiento (60–120 FPS, `NgZone.runOutsideAngular`, iluminación nocturna radial, separación de hordas), sonido retro opcional con Web Audio API y `proxy.conf.json` hacia `/api` y `/hubs`.
 - **`docs/GAME_BALANCE_GUIDE.md`**: Biblia matemática de balanceo, presupuestos de poder (*Power Budgets*), curva de dificultad justa y checklist de validación para nuevo contenido.
+- **`docs/PIXEL_ART_STYLE_GUIDE.md`**: Biblia de dirección de arte pixel-art y reglas obligatorias para generación con Nano Banana (paleta estricta de 5 colores, densidad de píxeles, plantillas de prompts, post-proceso de cuantización y QA artístico).
 - **`docs/BUGS_AND_ISSUES_LOG.md`**: Registro vivo obligatorio de todos los errores detectados (solucionados y pendientes).
 - **`docs/GAME_REFERENCES.md`**: Referencias de diseño (*Vampire Survivors*, *20 Minutes Till Dawn* y *Disfigure*).
 - **`docs/PROJECT_MEMORY.md`**: Memoria técnica del proyecto para continuidad entre PCs.
@@ -190,7 +191,7 @@ Toda pantalla, componente, modal, tarjeta, texto visible y efecto del Canvas deb
      - Coloreado exclusivo vía `fill="currentColor"` y propiedad `[tone]` (`'inherit' | 'cream' | 'crimson' | 'sage' | 'slate' | 'void'`), nunca colores hardcodeados fuera de los 5 tokens.
      - Íconos decorativos con `aria-hidden="true"`; todo botón de solo ícono debe declarar `aria-label` descriptivo.
      - Todo ícono nuevo debe registrarse en `DawnIconName` y quedar verificado en `dawn-icon.component.spec.ts`.
-   - **Canvas 2D:** dibujar exclusivamente primitivas geométricas y texto ASCII puro (sin fallback a fuentes emoji).
+   - **Canvas 2D y Sprites Pixel-Art (Nano Banana):** los efectos/texto del Canvas usan primitivas geométricas y ASCII puro; toda generación de sprites pixel-art (Héroe, monstruos, jefes, armas o emblemas de cartas) con Nano Banana **debe cumplir estrictamente** [docs/PIXEL_ART_STYLE_GUIDE.md](docs/PIXEL_ART_STYLE_GUIDE.md) (referencia maestra ancla, fondo chroma `#FF00FF`, remuestreo *nearest-neighbor* sin mixels, cuantización exacta a los 5 colores, alfa binario y empaquetado en Sprite Sheets).
 3. **Sistema de Diseño, Tipografía y Semántica Visual:**
    - **Tipografía:** monoespaciada única (`var(--dawn-font-mono)`), títulos y badges en mayúsculas con `letter-spacing` definido (`0.06em–0.14em`), priorizando lectura rápida en combate.
    - **Primitivas compartidas:** reutilizar siempre `.dawn-panel`, `.dawn-btn` (`--crimson`, `--sage`) y `.dawn-badge` (`--crimson`, `--sage`, `--cream`) de `src/styles.scss`; evitar redefinir botones o paneles ad-hoc por feature.
