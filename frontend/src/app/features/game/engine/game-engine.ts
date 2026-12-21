@@ -1220,8 +1220,18 @@ export class GameEngine {
         continue;
       }
 
-      enemy.animPhase += dt * 6;
       const chillFactor = resolveChillSpeedFactor(enemy.chillTimer, enemy.isBoss, hasGlacialShatter);
+      const animSpeed =
+        enemy.kind === 'shadow'
+          ? 9.2
+          : enemy.kind === 'eyebat'
+            ? 8.4
+            : enemy.kind === 'cultist'
+              ? 6.4
+              : enemy.kind === 'brute'
+                ? 4.8
+                : 4.2;
+      enemy.animPhase += dt * animSpeed * chillFactor;
       const toPx = p.x - enemy.x;
       const toPy = p.y - enemy.y;
       const dist = Math.hypot(toPx, toPy) || 1;
@@ -1241,11 +1251,17 @@ export class GameEngine {
 
         if (isRangedEnemyKind(enemy.kind)) {
           this.updateFairRangedEnemyAttack(enemy, dt, dist, toPx / dist, toPy / dist, stats, hasBossActive);
+        } else if (dist <= enemy.radius + 54 && enemy.meleeAnimCooldown <= 0) {
+          enemy.attackAnimTimer = enemy.kind === 'brute' ? 0.36 : 0.28;
+          enemy.meleeAnimCooldown = enemy.kind === 'brute' ? 0.95 : 0.72;
         }
       }
 
       const touchDist = enemy.radius + BALANCE_LIMITS.PLAYER_HURT_HITBOX_RADIUS;
       if (toPx * toPx + toPy * toPy <= touchDist * touchDist) {
+        if (!enemy.isBoss && !isRangedEnemyKind(enemy.kind)) {
+          enemy.attackAnimTimer = Math.max(enemy.attackAnimTimer, enemy.kind === 'brute' ? 0.36 : 0.28);
+        }
         this.damagePlayer(sounds);
       }
 
@@ -1273,6 +1289,10 @@ export class GameEngine {
 
   private tickEnemyStatuses(enemy: EnemyState, dt: number): void {
     if (enemy.hitFlashTimer > 0) enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
+    if (enemy.attackAnimTimer > 0) enemy.attackAnimTimer = Math.max(0, enemy.attackAnimTimer - dt);
+    if (enemy.meleeAnimCooldown > 0) {
+      enemy.meleeAnimCooldown = Math.max(0, enemy.meleeAnimCooldown - dt);
+    }
     if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
     if (enemy.frostbiteCooldown > 0) {
       enemy.frostbiteCooldown = Math.max(0, enemy.frostbiteCooldown - dt);
@@ -1357,6 +1377,7 @@ export class GameEngine {
   }
 
   private emitRangedEnemyProjectiles(enemy: EnemyState): void {
+    enemy.attackAnimTimer = 0.28;
     const baseAngle = Math.atan2(enemy.telegraphAimY, enemy.telegraphAimX);
     if (enemy.kind === 'cultist') {
       const spread = BALANCE_LIMITS.CULTIST_FAN_HALF_SPREAD_RAD;
@@ -1426,6 +1447,7 @@ export class GameEngine {
         boss.vx = 0;
         boss.vy = 0;
         boss.dashTimer = 3.5;
+        boss.attackAnimTimer = 0.24;
       }
       return;
     }

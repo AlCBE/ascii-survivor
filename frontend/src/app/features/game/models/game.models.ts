@@ -334,6 +334,8 @@ export interface EnemyState {
   frostbiteCooldown: number;
   scytheHitCooldown: number;
   animPhase: number;
+  attackAnimTimer: number;
+  meleeAnimCooldown: number;
   shootTimer: number;
   shootTelegraphTimer: number;
   telegraphAimX: number;

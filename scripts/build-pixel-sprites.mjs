@@ -409,31 +409,65 @@ function downscaleNearest(sprite, targetMaxW, targetMaxH) {
 // ============================================================================
 
 /**
- * Derives a pixel-locked stride frame from Nano Banana's approved Hero sprite:
- * - Preserves hat, head, scarf, and upper torso 100% seamlessly (ZERO gaps!)
- * - Flutters the trailing cloak hem 1px backward and alternates boot stride cleanly
+ * Derives TWO distinct, pixel-locked walk stride frames (`hero_1` & `hero_2`)
+ * from Nano Banana's approved Hero sprite so leg movement is clearly readable in motion:
+ * - Upper body (hat, head, scarf) stays 100% locked (zero face drift)
+ * - `hero_1`: right foot planted forward (+2px), left foot back (-2px), cloak billows back (-2px)
+ * - `hero_2`: legs crossed/swapped (left foot tucked forward, right foot lifted back), cloak sweeps tight (+1px)
  */
-function deriveHeroWalkFrame(hero) {
-  const w = hero.w + 2;
-  const h = hero.h;
-  const out = new Int8Array(w * h).fill(-1);
-  const cloakHemStart = Math.floor(hero.h * 0.68);
-  const legsStart = Math.floor(hero.h * 0.85);
+function deriveHeroWalkFrames(hero) {
+  const cloakStart = Math.floor(hero.h * 0.60);
+  const legsStart = Math.floor(hero.h * 0.80);
 
+  // Frame 1: Wide Stride A (front boot extended +2px, back boot -2px, cloak flying back)
+  const w1 = hero.w + 4;
+  const h1 = hero.h;
+  const g1 = new Int8Array(w1 * h1).fill(-1);
+  for (let y = 0; y < hero.h; y++) {
+    for (let x = 0; x < hero.w; x++) {
+      const v = hero.grid[y * hero.w + x];
+      if (v < 0) continue;
+      let dx = x + 2;
+      let dy = y;
+      if (y >= legsStart) {
+        if (x >= hero.w * 0.48) {
+          dx = Math.min(w1 - 1, x + 4); // front leg lunges forward +2px
+        } else {
+          dx = Math.max(0, x); // back leg pushes back -2px
+          dy = Math.max(0, y - 1); // slight heel lift
+        }
+      } else if (y >= cloakStart && x < hero.w * 0.46) {
+        dx = Math.max(0, x + 1); // cloak hem flutters backward
+      }
+      g1[dy * w1 + dx] = v;
+    }
+  }
+
+  // Frame 2: Stride B (opposite leg lift + forward tuck, cloak trailing upward 1px)
+  const w2 = hero.w + 2;
+  const h2 = hero.h;
+  const g2 = new Int8Array(w2 * h2).fill(-1);
   for (let y = 0; y < hero.h; y++) {
     for (let x = 0; x < hero.w; x++) {
       const v = hero.grid[y * hero.w + x];
       if (v < 0) continue;
       let dx = x + 1;
+      let dy = y;
       if (y >= legsStart) {
-        dx = x >= hero.w * 0.48 ? Math.min(w - 1, x + 2) : Math.max(0, x);
-      } else if (y >= cloakHemStart && x < hero.w * 0.45) {
-        dx = Math.max(0, x);
+        if (x >= hero.w * 0.48) {
+          dx = Math.max(0, x); // right leg swings inward & lifts 1px
+          dy = Math.max(0, y - 1);
+        } else {
+          dx = Math.min(w2 - 1, x + 2); // left leg steps forward under center
+        }
+      } else if (y >= cloakStart && x < hero.w * 0.42) {
+        dy = Math.max(0, y - 1); // trailing cloak bounce
       }
-      out[y * w + dx] = v;
+      g2[dy * w2 + dx] = v;
     }
   }
-  return trimGrid(out, w, h);
+
+  return [trimGrid(g1, w1, h1), trimGrid(g2, w2, h2)];
 }
 
 /**
@@ -446,18 +480,190 @@ function enhanceShadowSageRim(shadow) {
   for (let y = 2; y < h - 3; y++) {
     for (let x = 2; x < w - 2; x++) {
       const i = y * w + x;
-      if (shadow.grid[i] !== 1) continue; // only slate interior pixels
-      // Check if directly below or right of a dark void outline exposed to NW light
+      if (shadow.grid[i] !== 1) continue;
       const upVoid = shadow.grid[(y - 1) * w + x] === 0;
       const upOut = y >= 2 && shadow.grid[(y - 2) * w + x] < 0;
       const leftVoid = shadow.grid[y * w + (x - 1)] === 0;
       const leftOut = x >= 2 && shadow.grid[y * w + (x - 2)] < 0;
       if ((upVoid && upOut) || (leftVoid && leftOut)) {
-        out[i] = 2; // Sage (#57705D)
+        out[i] = 2;
       }
     }
   }
   return { w, h, grid: out };
+}
+
+/**
+ * Derives scuttling walk frame (`shadow_1`) and claw-lunge attack frame (`shadow_atk`)
+ * from Nano Banana's Shadow Imp while preserving exact 5-color pixel cohesion.
+ */
+function deriveShadowAnimFrames(shadow) {
+  const { w, h, grid } = shadow;
+  const legsY = Math.floor(h * 0.68);
+  const clawX = Math.floor(w * 0.65);
+
+  // Walk Frame 1: alternate legs scuttling (front foot pulls back, back foot kicks forward + hunched lean)
+  const w1 = w + 2;
+  const g1 = new Int8Array(w1 * h).fill(-1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = grid[y * w + x];
+      if (v < 0) continue;
+      let dx = x + 1;
+      let dy = y;
+      if (y >= legsY) {
+        if (x < w * 0.5) {
+          dx = Math.min(w1 - 1, x + 3); // back leg pushes forward
+          dy = Math.max(0, y - 1);
+        } else {
+          dx = Math.max(0, x - 1); // front leg pulls back
+        }
+      } else if (x >= clawX && y >= Math.floor(h * 0.42)) {
+        dy = Math.max(0, y - 1); // claws reach slightly higher
+      }
+      g1[dy * w1 + dx] = v;
+    }
+  }
+
+  // Attack Frame: lunging forward low with crimson-tipped slashing claws!
+  const wa = w + 4;
+  const ga = new Int8Array(wa * h).fill(-1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = grid[y * w + x];
+      if (v < 0) continue;
+      let dx = x + (y < legsY ? 2 : 0); // upper body lunges forward +2px
+      let dy = y < Math.floor(h * 0.45) ? Math.min(h - 1, y + 1) : y; // crouches predatory
+      if (x >= clawX && y >= Math.floor(h * 0.35) && y < legsY + 2) {
+        dx = Math.min(wa - 1, x + 4); // front claws extend aggressively forward
+      }
+      ga[dy * wa + dx] = v;
+    }
+  }
+  // Add bright crimson slash tips strictly on the foremost lower claw pixels (never snout/face)
+  for (let y = Math.floor(h * 0.56); y < legsY + 1; y++) {
+    for (let x = wa - 1; x >= Math.floor(wa * 0.78); x--) {
+      if (ga[y * wa + x] >= 0) {
+        ga[y * wa + x] = 4; // Crimson (#F2506E) claw flash
+        break;
+      }
+    }
+  }
+
+  return {
+    walk1: trimGrid(g1, w1, h),
+    attack: trimGrid(ga, wa, h)
+  };
+}
+
+/**
+ * Derives flying wing-flap DOWN frame (`eyebat_1`) and glaring crimson attack frame (`eyebat_atk`)
+ * from Nano Banana's Eyebat so it genuinely flaps its wings while flying!
+ */
+function deriveEyebatAnimFrames(eyebat) {
+  const { w, h, grid } = eyebat;
+  const eyeCenterY = Math.floor(h * 0.62);
+  const eyeTopY = Math.floor(h * 0.40);
+  const leftWingEnd = Math.floor(w * 0.44);
+  const rightWingStart = Math.floor(w * 0.64);
+
+  // Frame 1 (Wings Flapped DOWN): mirror all upper wing pixels cleanly downward around wing hinge
+  const h1 = h + 6;
+  const g1 = new Int8Array(w * h1).fill(-1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = grid[y * w + x];
+      if (v < 0) continue;
+      const isOuterWing = x < leftWingEnd || x > rightWingStart || y < eyeTopY;
+      if (isOuterWing && y < eyeCenterY) {
+        const distFromHinge = eyeCenterY - y;
+        const ny = Math.min(h1 - 1, eyeCenterY + Math.round(distFromHinge * 0.65) - 2);
+        g1[ny * w + x] = v;
+      } else {
+        const ny = Math.max(0, y - 1);
+        g1[ny * w + x] = v;
+      }
+    }
+  }
+
+  // Attack Frame: wings swept tightly back/up + central crimson eye dilated with cream glint!
+  const ga = new Int8Array(grid);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = leftWingEnd; x <= rightWingStart; x++) {
+      const i = y * w + x;
+      if (grid[i] === 4) {
+        // Dilate crimson eye by 1px into adjacent dark inner ring for unmistakable firing glare
+        const ns = [i - 1, i + 1, i - w, i + w];
+        for (const n of ns) {
+          if (grid[n] === 1 || grid[n] === 2) ga[n] = 4;
+        }
+      }
+    }
+  }
+
+  return {
+    flap1: trimGrid(g1, w, h1),
+    attack: trimGrid(ga, w, h)
+  };
+}
+
+/**
+ * Derives undulating floating tentacle frame (`boss_1`) and enraged crimson attack frame (`boss_atk`)
+ * from Nano Banana's El Vigia Abisal Boss!
+ */
+function deriveBossAnimFrames(boss) {
+  const { w, h, grid } = boss;
+  const tentacleStartY = Math.floor(h * 0.56);
+
+  // Frame 1 (Floating Tentacle Wave): sinusoidal horizontal sway on lower tentacles while crown stays regal
+  const w1 = w + 4;
+  const g1 = new Int8Array(w1 * h).fill(-1);
+  for (let y = 0; y < h; y++) {
+    const wave =
+      y >= tentacleStartY
+        ? Math.round(Math.sin(((y - tentacleStartY) / Math.max(1, h - tentacleStartY)) * Math.PI * 1.6) * 2)
+        : 0;
+    for (let x = 0; x < w; x++) {
+      const v = grid[y * w + x];
+      if (v < 0) continue;
+      const nx = Math.max(0, Math.min(w1 - 1, x + 2 + wave));
+      g1[y * w1 + nx] = v;
+    }
+  }
+
+  // Attack Frame: enlarged blazing central crimson eye + intensified runic fissures + flared lower tentacles!
+  const wa = w + 4;
+  const ga = new Int8Array(wa * h).fill(-1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = grid[y * w + x];
+      if (v < 0) continue;
+      let nx = x + 2;
+      if (y >= tentacleStartY) {
+        // Flare outer tentacles outward menacingly during dash/charge
+        nx += x < w * 0.5 ? -1 : 1;
+      }
+      nx = Math.max(0, Math.min(wa - 1, nx));
+      ga[y * wa + nx] = v;
+    }
+  }
+  // Dilate central crimson eye & runic marks by 1px for unmistakable boss charge/dash rage
+  const gaCopy = new Int8Array(ga);
+  for (let y = Math.floor(h * 0.25); y < Math.floor(h * 0.72); y++) {
+    for (let x = Math.floor(wa * 0.22); x < Math.floor(wa * 0.78); x++) {
+      const i = y * wa + x;
+      if (gaCopy[i] === 4) {
+        if (gaCopy[i - 1] === 1 || gaCopy[i - 1] === 2) ga[i - 1] = 4;
+        if (gaCopy[i + 1] === 1 || gaCopy[i + 1] === 2) ga[i + 1] = 4;
+        if (gaCopy[i - wa] === 1 || gaCopy[i - wa] === 2) ga[i - wa] = 4;
+      }
+    }
+  }
+
+  return {
+    float1: trimGrid(g1, w1, h),
+    attack: trimGrid(ga, wa, h)
+  };
 }
 
 // ============================================================================
@@ -476,8 +682,8 @@ function parseAsciiSprite(rows) {
   return trimGrid(grid, w, h);
 }
 
-// Cultist (25x28): 3/4 facing RIGHT hooded ritualist, ragged sage/slate mantle, crimson eyes & orb staff
-const CULTIST_SPRITE = parseAsciiSprite([
+// Cultist Walk Frame 0: grounded step A (left boot forward, staff vertical)
+const CULTIST_SPRITE_0 = parseAsciiSprite([
   '.......VVV...............',
   '......VGGV...............',
   '.....VGSGV...............',
@@ -502,13 +708,72 @@ const CULTIST_SPRITE = parseAsciiSprite([
   '.VGGSSSSVVVSSSSSSSV.VSV..',
   '.VGSSSSSVVVVSSSSSSV.VSV..',
   '.VSSSSSSVVVVSSSSSV..VSV..',
-  '.VSVSSSVV.VVSSSVVV..VSV..',
-  '.VV.VVVV...VVVV.....VVV..',
-  '.....VV.....VV...........'
+  '..VGV..VVV..VVGGV...VSV..',
+  '..VVV........VVVV...VVV..',
+  '.........................'
 ]);
 
-// Brute (34x32): 3/4 facing RIGHT hunched gothic ogre-tank with jagged ivory back spikes, sage armor & crimson eyes
-const BRUTE_SPRITE = parseAsciiSprite([
+// Cultist Walk Frame 1: opposite step B (robe swings, boots swap, staff bobbed up 1px)
+const CULTIST_SPRITE_1 = parseAsciiSprite([
+  '.......VVV..........VVV..',
+  '......VGGV.........VRCRV.',
+  '.....VGSGV.........VRRRV.',
+  '.....VGSGV.........VVRVV.',
+  '....VGGSSVV.........VCV..',
+  '....VGVSSVV.........VGV..',
+  '...VGGVVVVVV........VGV..',
+  '...VGVVVVRVRV.......VGV..',
+  '...VSVVVVVVV........VGV..',
+  '..VGGVSSSSSVV.......VGV..',
+  '..VGGGSSSSSSVV......VGV..',
+  '.VGGGSSVVSSSSVV.....VGV..',
+  '.VGGSSVRRVSSSSVV....VGV..',
+  '.VGSSSVRRVSSGGSVVVVVVGV..',
+  '.VSSSSVVVVSSGGSSVVV.VSV..',
+  '.VSSSSVVVVSSSSSSSV..VSV..',
+  '..VGSSVVVVSSSSSSSV..VSV..',
+  '..VGGSSVVVSSSSSSSV..VSV..',
+  '..VGGSSSVVVSSSSSSV..VSV..',
+  '..VGSSSSVVVSSSSSSV..VSV..',
+  '..VGSSSSSVVVSSSSSSV.VSV..',
+  '..VSSSSSSVVVSSSSSSV.VSV..',
+  '...VSSSSSVVVVSSSSV..VSV..',
+  '.....VVGGV..VGV.....VSV..',
+  '.....VVVV...VVV.....VVV..',
+  '.........................'
+]);
+
+// Cultist Attack Frame: raises glowing crimson ritual orb staff high, hood eyes blazing, arms raised!
+const CULTIST_SPRITE_ATK = parseAsciiSprite([
+  '...................VVVV..',
+  '..................VRCRRV.',
+  '.......VVV.......VRRRRRV.',
+  '......VGGV.......VRRRRRV.',
+  '.....VGSGV........VRRRV..',
+  '.....VGSGV.........VCV...',
+  '....VGGSSVV........VGV...',
+  '....VGVSSVV........VGV...',
+  '...VGGVVVVVV......VVGV...',
+  '...VGVVVRRVRRV...VGGSV...',
+  '...VSVVVVVVVV...VGGSSV...',
+  '..VGGVSSSSSVVV.VGGSSV....',
+  '..VGGGSSSSSSVVVGGSSV.....',
+  '.VGGGSSVRRVSSSSSSSV......',
+  '.VGGSSVRRRRVSSSSSV.......',
+  '.VGSSSVVRRVVSSSSSV.......',
+  '.VSSSSVVVVVVSSSSSV.......',
+  '..VGGSVVVVVSSSSSSV.......',
+  '..VGGSSVVVVSSSSSSV.......',
+  '..VGSSSSVVVSSSSSSSV......',
+  '.VGGSSSSVVVVSSSSSSV......',
+  '.VGSSSSSVVVVSSSSSSV......',
+  '.VSSSSSSVVVVSSSSSV.......',
+  '..VGV..VVV..VVGGV........',
+  '..VVV........VVVV........'
+]);
+
+// Brute Walk Frame 0: right foot planted forward, left foot back
+const BRUTE_SPRITE_0 = parseAsciiSprite([
   '.......VV.........................',
   '......VCCV......VV................',
   '......VCSV.....VCCV...............',
@@ -531,16 +796,81 @@ const BRUTE_SPRITE = parseAsciiSprite([
   '.......VVGGSSSSSSSSSV.VVSSSVVV....',
   '.......VGGSSSSSSSSSV...VVSVVV.....',
   '.......VGSSSVVVSSSSV....VVVV......',
-  '......VGGSSVV.VVSSSV..............',
-  '......VGSSSV...VGSSV..............',
-  '......VGSSSV...VGSSSV.............',
-  '.....VGGSSSV...VGGSSV.............',
-  '.....VGSSSSV...VGSSSV.............',
-  '.....VSSSSVV...VSSSSVV............',
-  '.....VVVVVV....VVVVVV.............'
+  '.....VVGGSSV..VVSSSVV.............',
+  '....VVGSSSV....VGSSSVV............',
+  '....VGSSSV......VGSSSV............',
+  '...VGGSSSV......VGGSSSV...........',
+  '...VGSSSSV.......VGSSSV...........',
+  '...VSSSSVV.......VSSSSVV..........',
+  '...VVVVVV........VVVVVV...........'
 ]);
 
-// Boss Chest / Occult Coffer (22x20): Dark wood/iron coffer, ivory clasps, glowing crimson seal
+// Brute Walk Frame 1: heavy stomp stride (left foot steps forward, right leg lifted 2px, shoulders rocked!)
+const BRUTE_SPRITE_1 = parseAsciiSprite([
+  '........VV........................',
+  '.......VCCV......VV...............',
+  '.......VCSV.....VCCV..............',
+  '.....VVGGSV....VVCSV..............',
+  '....VGGGGSSVVVVGGSSVV.............',
+  '...VGGSSSSSSSSGGGSSSVV............',
+  '..VGGSSGGGGSSSSGGSSSSVV...........',
+  '..VGSSGGGGGSSSSVVVVSSSVV..........',
+  '.VGGSSGGSSSSSVVVVVVVSSSVV.........',
+  '.VGSSGGSSSSSVVVRVVRVVSSSV.........',
+  '.VGSSGSSSSSSVVVVVVVVVSSSVV........',
+  '.VGSSSSSVVVSSSSVVVVSSSSGGVV.......',
+  '.VSSSSSVVVVSSSSSCCVSSSGGGSVV......',
+  '.VSSSSVVVVSSSSSVVVVSSSGGGSSVV.....',
+  '.VSVSSVVVVSSSSGGGGGSSSGGSSSSVV....',
+  '..VVSSVVVVSSSGGSSSSSSSGSSSSSSVV...',
+  '...VSSVV.VVSSGSSSSSSSSGSSSSSSSV...',
+  '...VVVV..VVSSGSSSSSSSSVSSSSSSSV...',
+  '.........VVSSSSSSSSSSSVVSSSSSSV...',
+  '........VVGGSSSSSSSSSV.VVSSSVVV...',
+  '........VGGSSSSSSSSSV...VVSVVV....',
+  '........VGSSSVVVSSSSV....VVVV.....',
+  '........VVGSSVVVVSSSV.............',
+  '.........VGSSSV.VGSSSV............',
+  '.........VGSSSV..VVSSVV...........',
+  '........VGGSSSV...VVVV............',
+  '........VGSSSSV...................',
+  '........VSSSSVV...................',
+  '........VVVVVV....................'
+]);
+
+// Brute Attack Frame: massive overhead double-arm slam pose + blazing crimson eyes!
+const BRUTE_SPRITE_ATK = parseAsciiSprite([
+  '....................VVVVVV........',
+  '.......VV..........VVGGGGSV.......',
+  '......VCCV......VV.VGGSSSSV.......',
+  '......VCSV.....VCCVVGGSSSSSV......',
+  '....VVGGSV....VVCSVVGSSSSSSV......',
+  '...VGGGGSSVVVVGGSSVVGSSSSSSV......',
+  '..VGGSSSSSSSSGGGSSSVVSSSSSSV......',
+  '.VGGSSGGGGSSSSGGSSSSVVSSSSV.......',
+  '.VGSSGGGGGSSSSVVVVSSSVVSSV........',
+  'VGGSSGGSSSSSVVVVVVVSSSVVV.........',
+  'VGSSGGSSSSSVVRRRVRVVSSSV..........',
+  'VGSSGSSSSSSVVVVVVVVVSSSVV.........',
+  'VGSSSSSVVVSSSSVVVVSSSSGGVV........',
+  'VSSSSSVVVVSSSSSCCVSSSGGGSVV.......',
+  'VSSSSVVVVSSSSSVVVVSSSGGGSSVV......',
+  'VSVSSVVVVSSSSGGGGGSSSGGSSSSVV.....',
+  '.VVSSVVVVSSSGGSSSSSSSGSSSSSSVV....',
+  '..VSSVV.VVSSGSSSSSSSSGSSSSSSSV....',
+  '..VVVV..VVSSGSSSSSSSSVSSSSSSSV....',
+  '........VVSSSSSSSSSSSVVSSSSSSV....',
+  '.......VVGGSSSSSSSSSV.VVSSSVVV....',
+  '.......VGGSSSSSSSSSV...VVSVVV.....',
+  '.......VGSSSVVVSSSSV....VVVV......',
+  '.....VVGGSSV..VVSSSVV.............',
+  '....VGGSSSV....VGGSSSV............',
+  '....VGSSSSV.....VGSSSV............',
+  '....VSSSSVV.....VSSSSVV...........',
+  '....VVVVVV......VVVVVV............'
+]);
+
+// Boss Chest / Occult Coffer (22x18): Dark wood/iron coffer, ivory clasps, glowing crimson seal
 const CHEST_SPRITE = parseAsciiSprite([
   '....VVVVVVVVVVVVVV....',
   '..VVCCGGSSSSSSGGCCVV..',
@@ -562,8 +892,8 @@ const CHEST_SPRITE = parseAsciiSprite([
   '..VVVVVVVVVVVVVVVVVV..'
 ]);
 
-// Ghost Summon Buddy (18x19): Cute-gothic 3/4 facing RIGHT floating nocturnal wisp in cream + sage
-const GHOST_SUMMON_SPRITE = parseAsciiSprite([
+// Ghost Summon Frame 0 (floating wisp tail left)
+const GHOST_SUMMON_0 = parseAsciiSprite([
   '.....VVVVVV.......',
   '...VVCCCCCCVV.....',
   '..VCCCCCCCCCCV....',
@@ -581,6 +911,27 @@ const GHOST_SUMMON_SPRITE = parseAsciiSprite([
   'VV..VVVSGGGSVV....',
   '......VV.VVVV.....',
   '..........VV......'
+]);
+
+// Ghost Summon Frame 1 (floating wisp tail fluttering right/curled)
+const GHOST_SUMMON_1 = parseAsciiSprite([
+  '.....VVVVVV.......',
+  '...VVCCCCCCVV.....',
+  '..VCCCCCCCCCCV....',
+  '.VCCCCGGGGCCCCV...',
+  '.VCCGGCCCCCCGGCV..',
+  'VCCGGCCCCCCCCGGCV.',
+  'VCCGCCCCVVCCVVGCV.',
+  'VCCGCCCCVVCCVVGCV.',
+  'VCCGGCCCCCCCCGGCV.',
+  '.VSCGGCCCCCCGGSCV.',
+  '.VSCGGGGGGGGGGSCV.',
+  '..VSCGGGGGGGGSCV..',
+  '..VSSCGGGGGGSSCV..',
+  '...VSSGGGGGGSSCV..',
+  '..VVSVVSGGGGSVVV..',
+  '..VV..VVVGGGGSV...',
+  '........VVVVVV....'
 ]);
 
 // ============================================================================
@@ -603,11 +954,14 @@ const weaponsPitch = detectNativePitch(weaponsImg, weaponsMask, 6.0, 10.5);
 console.log(`Weapons BMP: ${weaponsImg.width}x${weaponsImg.height}, pitch=${weaponsPitch.toFixed(2)}`);
 
 const hero0 = extractGridSprite(pilotImg, pilotMask, 3, 2, 0, 0, pilotPitch);
-const hero1 = deriveHeroWalkFrame(hero0);
+const [hero1, hero2] = deriveHeroWalkFrames(hero0);
 const shadowRaw = extractGridSprite(pilotImg, pilotMask, 3, 2, 1, 0, pilotPitch);
-const shadow = enhanceShadowSageRim(shadowRaw);
-const eyebat = extractGridSprite(pilotImg, pilotMask, 3, 2, 2, 0, pilotPitch);
-const boss = extractGridSprite(pilotImg, pilotMask, 3, 2, 0, 1, pilotPitch);
+const shadow0 = enhanceShadowSageRim(shadowRaw);
+const { walk1: shadow1, attack: shadowAtk } = deriveShadowAnimFrames(shadow0);
+const eyebat0 = extractGridSprite(pilotImg, pilotMask, 3, 2, 2, 0, pilotPitch);
+const { flap1: eyebat1, attack: eyebatAtk } = deriveEyebatAnimFrames(eyebat0);
+const boss0 = extractGridSprite(pilotImg, pilotMask, 3, 2, 0, 1, pilotPitch);
+const { float1: boss1, attack: bossAtk } = deriveBossAnimFrames(boss0);
 
 // Full-detail native pixel-art weapon icons (~42-48px) for Home cards & Codex
 const revFull = extractGridSprite(weaponsImg, weaponsMask, 2, 2, 0, 0, weaponsPitch);
@@ -683,15 +1037,34 @@ console.log(
 // Canonical entity catalog to pack into dawn-entities.png
 // ALL in-game sprites share exact 2x integer texel scale (ZERO mixels!)
 const ENTRIES = [
+  // Hero: idle + 2 alternating leg stride frames
   { id: 'hero_0', sprite: hero0, scale: 2, anchorX: 0.5, anchorY: 0.62 },
   { id: 'hero_1', sprite: hero1, scale: 2, anchorX: 0.5, anchorY: 0.62 },
-  { id: 'shadow', sprite: shadow, scale: 2, anchorX: 0.5, anchorY: 0.55 },
-  { id: 'eyebat', sprite: eyebat, scale: 2, anchorX: 0.5, anchorY: 0.5 },
-  { id: 'cultist', sprite: CULTIST_SPRITE, scale: 2, anchorX: 0.44, anchorY: 0.56 },
-  { id: 'brute', sprite: BRUTE_SPRITE, scale: 2, anchorX: 0.48, anchorY: 0.56 },
-  { id: 'boss', sprite: boss, scale: 2, anchorX: 0.5, anchorY: 0.52 },
+  { id: 'hero_2', sprite: hero2, scale: 2, anchorX: 0.5, anchorY: 0.62 },
+  // Shadow Imp (walker): 2 walk frames + claw-lunge attack frame
+  { id: 'shadow', sprite: shadow0, scale: 2, anchorX: 0.5, anchorY: 0.55 },
+  { id: 'shadow_1', sprite: shadow1, scale: 2, anchorX: 0.5, anchorY: 0.55 },
+  { id: 'shadow_atk', sprite: shadowAtk, scale: 2, anchorX: 0.45, anchorY: 0.55 },
+  // Eyebat (flier): wings UP + wings DOWN + glaring fire attack frame
+  { id: 'eyebat', sprite: eyebat0, scale: 2, anchorX: 0.5, anchorY: 0.5 },
+  { id: 'eyebat_1', sprite: eyebat1, scale: 2, anchorX: 0.5, anchorY: 0.5 },
+  { id: 'eyebat_atk', sprite: eyebatAtk, scale: 2, anchorX: 0.5, anchorY: 0.5 },
+  // Cultist (walker): 2 step frames + raised-staff casting attack frame
+  { id: 'cultist', sprite: CULTIST_SPRITE_0, scale: 2, anchorX: 0.44, anchorY: 0.56 },
+  { id: 'cultist_1', sprite: CULTIST_SPRITE_1, scale: 2, anchorX: 0.44, anchorY: 0.56 },
+  { id: 'cultist_atk', sprite: CULTIST_SPRITE_ATK, scale: 2, anchorX: 0.44, anchorY: 0.58 },
+  // Brute (heavy walker): 2 stomp frames + overhead double-arm slam attack frame
+  { id: 'brute', sprite: BRUTE_SPRITE_0, scale: 2, anchorX: 0.48, anchorY: 0.56 },
+  { id: 'brute_1', sprite: BRUTE_SPRITE_1, scale: 2, anchorX: 0.48, anchorY: 0.56 },
+  { id: 'brute_atk', sprite: BRUTE_SPRITE_ATK, scale: 2, anchorX: 0.48, anchorY: 0.58 },
+  // Boss El Vigia Abisal (floater): 2 undulating tentacle frames + enraged crimson attack frame
+  { id: 'boss', sprite: boss0, scale: 2, anchorX: 0.5, anchorY: 0.52 },
+  { id: 'boss_1', sprite: boss1, scale: 2, anchorX: 0.5, anchorY: 0.52 },
+  { id: 'boss_atk', sprite: bossAtk, scale: 2, anchorX: 0.5, anchorY: 0.52 },
+  // Boss Chest & Ghost Summon (floaters)
   { id: 'chest', sprite: CHEST_SPRITE, scale: 2, anchorX: 0.5, anchorY: 0.5 },
-  { id: 'ghost_summon', sprite: GHOST_SUMMON_SPRITE, scale: 2, anchorX: 0.5, anchorY: 0.5 },
+  { id: 'ghost_summon', sprite: GHOST_SUMMON_0, scale: 2, anchorX: 0.5, anchorY: 0.5 },
+  { id: 'ghost_summon_1', sprite: GHOST_SUMMON_1, scale: 2, anchorX: 0.5, anchorY: 0.5 },
   // Compact 2x in-hand weapons (zero mixels next to 2x Hero!)
   { id: 'weapon_revolver', sprite: revolverHand, scale: 2, anchorX: 0.28, anchorY: 0.55, muzzleX: 0.96, muzzleY: 0.25 },
   { id: 'weapon_shotgun', sprite: shotgunHand, scale: 2, anchorX: 0.26, anchorY: 0.55, muzzleX: 0.97, muzzleY: 0.32 },
@@ -706,7 +1079,7 @@ const ENTRIES = [
 
 // Simple shelf packer with 2px transparent bleed padding between sprites
 const PAD = 2;
-const MAX_SHEET_W = 256;
+const MAX_SHEET_W = 384;
 let curX = PAD;
 let curY = PAD;
 let rowH = 0;
@@ -798,12 +1171,27 @@ const atlasLines = [
   }),
   '};',
   '',
+  'export interface EnemyAnimationSet {',
+  '  readonly locMode: \'walk\' | \'float\';',
+  '  readonly frame0: DawnSpriteId;',
+  '  readonly frame1: DawnSpriteId;',
+  '  readonly attack: DawnSpriteId;',
+  '}',
+  '',
   'export const ENEMY_SPRITE_MAP: Readonly<Record<EnemyKind, DawnSpriteId>> = {',
   "  shadow: 'shadow',",
   "  eyebat: 'eyebat',",
   "  cultist: 'cultist',",
   "  brute: 'brute',",
   "  boss: 'boss'",
+  '};',
+  '',
+  'export const ENEMY_ANIMATION_MAP: Readonly<Record<EnemyKind, EnemyAnimationSet>> = {',
+  "  shadow: { locMode: 'walk', frame0: 'shadow', frame1: 'shadow_1', attack: 'shadow_atk' },",
+  "  eyebat: { locMode: 'float', frame0: 'eyebat', frame1: 'eyebat_1', attack: 'eyebat_atk' },",
+  "  cultist: { locMode: 'walk', frame0: 'cultist', frame1: 'cultist_1', attack: 'cultist_atk' },",
+  "  brute: { locMode: 'walk', frame0: 'brute', frame1: 'brute_1', attack: 'brute_atk' },",
+  "  boss: { locMode: 'float', frame0: 'boss', frame1: 'boss_1', attack: 'boss_atk' }",
   '};',
   '',
   'export const WEAPON_SPRITE_MAP: Readonly<Record<PrimaryWeaponId, DawnSpriteId>> = {',
@@ -870,38 +1258,21 @@ if (previewOutPath) {
   for (let y = 20; y < 340; y += 72) rect(20, y, 920, 1, 0, 110);
   box(20, 20, 920, 320, 3, 2);
 
-  // Row of ALL Arena Actors at TRUE 2x integer game scale (Hero0, Hero1, Ghost, Chest, Shadow, Eyebat, Cultist, Brute, Boss!)
-  const lineup = ['hero_0', 'hero_1', 'ghost_summon', 'chest', 'shadow', 'eyebat', 'cultist', 'brute', 'boss'];
-  let lx = 48;
-  for (const id of lineup) {
-    const it = byId[id];
-    const baseY = 235;
-    blit(it, lx, baseY - it.h * 2, 2);
-    lx += it.w * 2 + 22;
-  }
-
-  // Show Hero holding ALL 4 compact 2x weapons (ZERO MIXELS!) in upper left
-  blit(byId.hero_0, 56, 46, 2);
-  blit(byId.weapon_revolver, 88, 72, 2);
-  blit(byId.hero_0, 176, 46, 2);
-  blit(byId.weapon_shotgun, 206, 74, 2);
-  blit(byId.hero_0, 296, 46, 2);
-  blit(byId.weapon_crossbow, 326, 68, 2);
-  blit(byId.hero_0, 416, 46, 2);
-  blit(byId.weapon_smg, 446, 72, 2);
-
-  // Bottom bar: Full-detail Nano Banana weapon icons at 2x inside dark Home cards!
-  const wIds = ['icon_weapon_revolver', 'icon_weapon_shotgun', 'icon_weapon_crossbow', 'icon_weapon_smg'];
-  for (let i = 0; i < 4; i++) {
-    const cx = 20 + i * 234;
-    rect(cx, 360, 218, 160, 1);
-    box(cx, 360, 218, 160, i === 0 ? 4 : 2, 2);
-    const it = byId[wIds[i]];
-    const sw = it.w * 2;
-    const sh = it.h * 2;
-    rect(cx + 14, 376, 190, 112, 0);
-    box(cx + 14, 376, 190, 112, 3, 1);
-    blit(it, cx + 14 + Math.floor((190 - sw) / 2), 376 + Math.floor((112 - sh) / 2), 2);
+  // Preview Strip: Walk Cycles, Float/Fly Cycles, and Enemy Attack Frames at true 2x game scale!
+  const rows = [
+    ['hero_0', 'hero_1', 'hero_2', 'ghost_summon', 'ghost_summon_1', 'chest'],
+    ['shadow', 'shadow_1', 'shadow_atk', 'eyebat', 'eyebat_1', 'eyebat_atk'],
+    ['cultist', 'cultist_1', 'cultist_atk', 'brute', 'brute_1', 'brute_atk'],
+    ['boss', 'boss_1', 'boss_atk']
+  ];
+  const rowYs = [95, 195, 295, 480];
+  for (let r = 0; r < rows.length; r++) {
+    let rx = 44;
+    for (const id of rows[r]) {
+      const it = byId[id];
+      blit(it, rx, rowYs[r] - it.h * 2, 2);
+      rx += it.w * 2 + 26;
+    }
   }
 
   fs.writeFileSync(previewOutPath, encodePng(pw, ph, pbuf));

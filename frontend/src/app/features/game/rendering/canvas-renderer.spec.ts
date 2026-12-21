@@ -233,21 +233,48 @@ describe('canvas-renderer (Gemas de XP)', () => {
     state.player.muzzleFlashTimer = 0.04;
     state.player.upgrades.ghost_summon = 1;
     state.enemies.push(
-      GameMother.crearEnemy({ id: 501, kind: 'shadow', x: 60, y: 0 }),
-      GameMother.crearEnemy({ id: 502, kind: 'boss', x: -80, y: 0, isBoss: true, radius: 30, hp: 500, maxHp: 500 })
+      GameMother.crearEnemy({ id: 501, kind: 'shadow', x: 60, y: 0, attackAnimTimer: 0.2 }),
+      GameMother.crearEnemy({ id: 502, kind: 'eyebat', x: 90, y: -20, animPhase: 3.5 }),
+      GameMother.crearEnemy({ id: 503, kind: 'cultist', x: -50, y: 30, shootTelegraphTimer: 0.4 }),
+      GameMother.crearEnemy({ id: 504, kind: 'brute', x: 40, y: 50, attackAnimTimer: 0.2 }),
+      GameMother.crearEnemy({
+        id: 505,
+        kind: 'boss',
+        x: -80,
+        y: 0,
+        vx: 200,
+        dashDirX: 1,
+        isBoss: true,
+        radius: 30,
+        hp: 500,
+        maxHp: 500
+      })
     );
     state.chests.push({ id: 701, x: 40, y: 30 });
     const { ctx } = createFakeCanvasContext();
 
-    // Act
+    // Act 1: caminando + disparando con ataques de todos los enemigos activos
     renderDawnFrame(
       ctx,
       { width: 800, height: 600, mouseX: 200, mouseY: 300, lightRadius: 210 },
       state
     );
 
+    // Act 2: recargando cada una de las 4 armas
+    for (const weaponId of ['revolver', 'shotgun', 'crossbow', 'smg'] as const) {
+      state.player.weaponId = weaponId;
+      state.player.isReloading = true;
+      state.player.reloadDuration = 1.0;
+      state.player.reloadTimer = 0.5;
+      renderDawnFrame(
+        ctx,
+        { width: 800, height: 600, mouseX: 600, mouseY: 300, lightRadius: 210 },
+        state
+      );
+    }
+
     // Assert: drawImage usado para sprites pixel-art y suavizado desactivado (cero mixels/blur)
-    expect((ctx.drawImage as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(8);
+    expect((ctx.drawImage as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(25);
     expect(ctx.imageSmoothingEnabled).toBe(false);
 
     pixelSpriteStore.resetForTesting();

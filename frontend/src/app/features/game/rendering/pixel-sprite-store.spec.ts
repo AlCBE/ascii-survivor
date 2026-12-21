@@ -4,26 +4,36 @@ import {
   DAWN_SPRITE_ATLAS,
   DAWN_SPRITE_SHEET_HEIGHT,
   DAWN_SPRITE_SHEET_WIDTH,
+  ENEMY_ANIMATION_MAP,
   ENEMY_SPRITE_MAP,
   WEAPON_ICON_SPRITE_MAP,
   WEAPON_SPRITE_MAP
 } from './sprite-atlas';
 
 describe('sprite-atlas & DawnPixelSpriteStore', () => {
-  it('DAWN_SPRITE_ATLAS_TodosLosEnemigosYArmas_TienenFramesValidosDentroDelSpriteSheet', () => {
+  it('DAWN_SPRITE_ATLAS_TodosLosEnemigosYArmas_TienenFramesDeCaminarFlotarAtaqueYArmasValidos', () => {
     // Arrange
     const enemies: EnemyKind[] = ['shadow', 'eyebat', 'cultist', 'brute', 'boss'];
     const weapons: PrimaryWeaponId[] = ['revolver', 'shotgun', 'crossbow', 'smg'];
 
     // Act & Assert
     for (const kind of enemies) {
-      const frame = DAWN_SPRITE_ATLAS[ENEMY_SPRITE_MAP[kind]];
-      expect(frame.w).toBeGreaterThan(0);
-      expect(frame.h).toBeGreaterThan(0);
-      expect(frame.x + frame.w).toBeLessThanOrEqual(DAWN_SPRITE_SHEET_WIDTH);
-      expect(frame.y + frame.h).toBeLessThanOrEqual(DAWN_SPRITE_SHEET_HEIGHT);
-      expect(frame.scale).toBe(2);
+      const anim = ENEMY_ANIMATION_MAP[kind];
+      expect(anim.frame0).toBe(ENEMY_SPRITE_MAP[kind]);
+      for (const id of [anim.frame0, anim.frame1, anim.attack]) {
+        const frame = DAWN_SPRITE_ATLAS[id];
+        expect(frame.w).toBeGreaterThan(0);
+        expect(frame.h).toBeGreaterThan(0);
+        expect(frame.x + frame.w).toBeLessThanOrEqual(DAWN_SPRITE_SHEET_WIDTH);
+        expect(frame.y + frame.h).toBeLessThanOrEqual(DAWN_SPRITE_SHEET_HEIGHT);
+        expect(frame.scale).toBe(2);
+      }
     }
+    expect(ENEMY_ANIMATION_MAP.eyebat.locMode).toBe('float');
+    expect(ENEMY_ANIMATION_MAP.boss.locMode).toBe('float');
+    expect(ENEMY_ANIMATION_MAP.shadow.locMode).toBe('walk');
+    expect(ENEMY_ANIMATION_MAP.cultist.locMode).toBe('walk');
+    expect(ENEMY_ANIMATION_MAP.brute.locMode).toBe('walk');
 
     for (const weapon of weapons) {
       const handFrame = DAWN_SPRITE_ATLAS[WEAPON_SPRITE_MAP[weapon]];

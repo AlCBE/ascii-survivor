@@ -115,6 +115,8 @@ export class GameMother {
       frostbiteCooldown: 0,
       scytheHitCooldown: 0,
       animPhase: 0,
+      attackAnimTimer: 0,
+      meleeAnimCooldown: 0,
       shootTimer: 0,
       shootTelegraphTimer: 0,
       telegraphAimX: 0,

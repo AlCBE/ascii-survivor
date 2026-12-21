@@ -145,6 +145,8 @@ export function createEnemyForWave(
     frostbiteCooldown: 0,
     scytheHitCooldown: 0,
     animPhase: rng.next() * Math.PI * 2,
+    attackAnimTimer: 0,
+    meleeAnimCooldown: 0,
     shootTimer: bp.shootInterval > 0 ? bp.shootInterval * (0.6 + rng.next() * 0.5) : 0,
     shootTelegraphTimer: 0,
     telegraphAimX: 0,
