@@ -32,6 +32,13 @@ import {
   drawPixelFlamePlume,
   drawVortexCollapseVfx
 } from './weapon-vfx-renderer';
+import {
+  XP_GEM_FILL_COLOR,
+  drawXpGemNightGlints,
+  drawXpGems
+} from './xp-gem-renderer';
+
+export { XP_GEM_FILL_COLOR };
 
 export interface RenderViewport {
   width: number;
@@ -49,7 +56,6 @@ const CELL_SIZE = 72;
 const TELEGRAPH_LINE_DASH: number[] = [5, 5];
 const BOSS_TELEGRAPH_LINE_DASH: number[] = [10, 6];
 const SOLID_LINE_DASH: number[] = [];
-export const XP_GEM_FILL_COLOR = DAWN_PALETTE.cream;
 
 /**
  * Caché de texturas pre-renderizadas para dibujar a 60-120 FPS con drawImage/pattern
@@ -59,9 +65,6 @@ class DawnRenderCache {
   private floorCanvas: HTMLCanvasElement | null = null;
   private floorPattern: CanvasPattern | null = null;
   private haloCanvas: HTMLCanvasElement | null = null;
-  private smallGemCanvas: HTMLCanvasElement | null = null;
-  private largeGemCanvas: HTMLCanvasElement | null = null;
-  private superGemCanvas: HTMLCanvasElement | null = null;
   private enemySprites = new Map<string, HTMLCanvasElement>();
 
   getFloorPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
@@ -256,103 +259,6 @@ class DawnRenderCache {
     this.enemySprites.set(key, c);
     return c;
   }
-
-  getGemSprite(large: boolean): HTMLCanvasElement | null {
-    const cached = large ? this.largeGemCanvas : this.smallGemCanvas;
-    if (cached) return cached;
-    if (typeof document === 'undefined') return null;
-
-    const size = large ? 22 : 16;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const gctx = c.getContext('2d');
-    if (!gctx) return null;
-
-    const half = size / 2;
-    const rx = large ? 5.8 : 4.2;
-    const ry = large ? 7.6 : 5.5;
-
-    // Halo sutil en el color más claro de la paleta (#F3D7BF) para destacar en la oscuridad
-    gctx.fillStyle = large ? 'rgba(243, 215, 191, 0.30)' : 'rgba(243, 215, 191, 0.22)';
-    gctx.beginPath();
-    gctx.arc(half, half, large ? 9.5 : 6.8, 0, Math.PI * 2);
-    gctx.fill();
-
-    // Cristal de experiencia en rombo: relleno #F3D7BF (color más claro) y borde #252130
-    gctx.fillStyle = XP_GEM_FILL_COLOR;
-    gctx.strokeStyle = DAWN_PALETTE.void;
-    gctx.lineWidth = large ? 1.8 : 1.5;
-    gctx.beginPath();
-    gctx.moveTo(half, half - ry);
-    gctx.lineTo(half + rx, half);
-    gctx.lineTo(half, half + ry);
-    gctx.lineTo(half - rx, half);
-    gctx.closePath();
-    gctx.fill();
-    gctx.stroke();
-
-    // Destellos exteriores en gemas grandes para diferenciarlas manteniendo #F3D7BF
-    if (large) {
-      gctx.fillStyle = XP_GEM_FILL_COLOR;
-      gctx.fillRect(half - 1, 1, 2, 2);
-      gctx.fillRect(half - 1, size - 3, 2, 2);
-      gctx.fillRect(1, half - 1, 2, 2);
-      gctx.fillRect(size - 3, half - 1, 2, 2);
-    }
-
-    if (large) {
-      this.largeGemCanvas = c;
-    } else {
-      this.smallGemCanvas = c;
-    }
-    return c;
-  }
-
-  getSuperGemSprite(): HTMLCanvasElement | null {
-    if (this.superGemCanvas) return this.superGemCanvas;
-    if (typeof document === 'undefined') return null;
-
-    const size = 28;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const gctx = c.getContext('2d');
-    if (!gctx) return null;
-
-    const half = size / 2;
-
-    // Aura radiante carmesí + crema para distinguir la Super-Gema concentrada
-    gctx.fillStyle = 'rgba(242, 80, 110, 0.34)';
-    gctx.beginPath();
-    gctx.arc(half, half, 12.5, 0, Math.PI * 2);
-    gctx.fill();
-
-    // Doble rombo (#F2506E exterior, #F3D7BF núcleo brillante)
-    gctx.fillStyle = DAWN_PALETTE.crimson;
-    gctx.strokeStyle = DAWN_PALETTE.void;
-    gctx.lineWidth = 1.8;
-    gctx.beginPath();
-    gctx.moveTo(half, half - 10);
-    gctx.lineTo(half + 8, half);
-    gctx.lineTo(half, half + 10);
-    gctx.lineTo(half - 8, half);
-    gctx.closePath();
-    gctx.fill();
-    gctx.stroke();
-
-    gctx.fillStyle = XP_GEM_FILL_COLOR;
-    gctx.beginPath();
-    gctx.moveTo(half, half - 6);
-    gctx.lineTo(half + 4.8, half);
-    gctx.lineTo(half, half + 6);
-    gctx.lineTo(half - 4.8, half);
-    gctx.closePath();
-    gctx.fill();
-
-    this.superGemCanvas = c;
-    return c;
-  }
 }
 
 const renderCache = new DawnRenderCache();
@@ -385,7 +291,7 @@ export function renderDawnFrame(
   if (viewport.isTouchMode) {
     drawMobileAimIndicator(ctx, state, camX, camY, viewport.touchOverlay, viewport.aimSpreadRad);
   }
-  drawGems(ctx, state, camX, camY, width, height);
+  drawXpGems(ctx, state, camX, camY, width, height);
   drawChests(ctx, state, camX, camY);
   drawEnemiesCached(ctx, state, camX, camY, width, height);
   drawSummons(ctx, state, camX, camY);
@@ -404,6 +310,7 @@ export function renderDawnFrame(
     lightRadius
   );
 
+  drawXpGemNightGlints(ctx, state, camX, camY, width, height);
   drawGlowingEnemyEyesAndTelegraphs(ctx, state, camX, camY, width, height);
   drawEnemyBullets(ctx, state, camX, camY);
   drawLightningArcs(ctx, state, camX, camY, height);
@@ -522,75 +429,6 @@ function drawImpactFlares(
     } else if (sw.kind === 'vortex_collapse') {
       drawVortexCollapseVfx(ctx, sw.x - camX, sw.y - camY, sw);
     }
-  }
-}
-
-function drawGems(
-  ctx: CanvasRenderingContext2D,
-  state: Readonly<GameState>,
-  camX: number,
-  camY: number,
-  width: number,
-  height: number
-): void {
-  const gems = state.gems;
-  if (gems.length === 0) return;
-
-  const smallSprite = renderCache.getGemSprite(false);
-  const largeSprite = renderCache.getGemSprite(true);
-  const superSprite = renderCache.getSuperGemSprite();
-
-  if (smallSprite && largeSprite && superSprite) {
-    const smallHalf = smallSprite.width / 2;
-    const largeHalf = largeSprite.width / 2;
-    const superHalf = superSprite.width / 2;
-
-    for (let i = 0; i < gems.length; i++) {
-      const g = gems[i];
-      const sx = g.x - camX;
-      const sy = g.y - camY;
-      if (sx < -18 || sx > width + 18 || sy < -18 || sy > height + 18) continue;
-
-      if (g.superGem) {
-        ctx.drawImage(superSprite, sx - superHalf, sy - superHalf);
-      } else if (g.large) {
-        ctx.drawImage(largeSprite, sx - largeHalf, sy - largeHalf);
-      } else {
-        ctx.drawImage(smallSprite, sx - smallHalf, sy - smallHalf);
-      }
-    }
-    return;
-  }
-
-  // Fallback batched (entornos sin contexto 2D offscreen) usando borde #252130, #F2506E (Super-Gema) y #F3D7BF
-  ctx.fillStyle = DAWN_PALETTE.void;
-  for (let i = 0; i < gems.length; i++) {
-    const g = gems[i];
-    const sx = g.x - camX;
-    const sy = g.y - camY;
-    if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
-    const half = g.superGem ? 8 : g.large ? 6 : 4.5;
-    ctx.fillRect(sx - half, sy - half, half * 2, half * 2);
-  }
-
-  ctx.fillStyle = DAWN_PALETTE.crimson;
-  for (let i = 0; i < gems.length; i++) {
-    const g = gems[i];
-    if (!g.superGem) continue;
-    const sx = g.x - camX;
-    const sy = g.y - camY;
-    if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
-    ctx.fillRect(sx - 7, sy - 7, 14, 14);
-  }
-
-  ctx.fillStyle = XP_GEM_FILL_COLOR;
-  for (let i = 0; i < gems.length; i++) {
-    const g = gems[i];
-    const sx = g.x - camX;
-    const sy = g.y - camY;
-    if (sx < -16 || sx > width + 16 || sy < -16 || sy > height + 16) continue;
-    const half = g.superGem ? 4 : g.large ? 5 : 3.5;
-    ctx.fillRect(sx - half, sy - half, half * 2, half * 2);
   }
 }
 
