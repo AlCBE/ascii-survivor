@@ -184,6 +184,18 @@ export class GamePresenter {
   readonly fps = signal(60);
   readonly showFps = signal(false);
   readonly activeUpgrades = signal<ActiveUpgradeChip[]>([]);
+  readonly hudMaxVisibleUpgrades = computed(() => (this.isTouchMode() ? 3 : 8));
+  readonly visibleHudUpgrades = computed<readonly ActiveUpgradeChip[]>(() => {
+    const all = this.activeUpgrades();
+    const max = this.hudMaxVisibleUpgrades();
+    if (all.length <= max) {
+      return all;
+    }
+    return all.slice(-(max - 1));
+  });
+  readonly overflowHudUpgradesCount = computed(() =>
+    Math.max(0, this.activeUpgrades().length - this.visibleHudUpgrades().length)
+  );
   readonly pendingUpgrades = signal<UpgradeOption[]>([]);
   readonly pendingChestOptions = signal<BossChestOption[]>([]);
   readonly lastChestReward = signal<ChestReward | null>(null);
@@ -225,6 +237,7 @@ export class GamePresenter {
     this.stop();
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
+    this.setViewportScrollLock(true);
 
     const touchDevice = this.detectCoarseTouchDevice();
     if (touchDevice) {
@@ -342,6 +355,7 @@ export class GamePresenter {
     }
     this.cleanupListeners = [];
     this.orientationController.release();
+    this.setViewportScrollLock(false);
     this.clearAllInput();
   }
 
@@ -703,6 +717,19 @@ export class GamePresenter {
       }
     };
 
+    const onDocumentTouchMove = (e: TouchEvent) => {
+      // Durante combate activo bloqueamos cualquier scroll/rebote/pull-to-refresh del navegador móvil,
+      // permitiendo scroll normal cuando el jugador abre Pausa, Códice, Level-Up o Notas de Parche.
+      if (this.engine.getState().phase === 'playing') {
+        e.preventDefault();
+      }
+    };
+    const onGesturePrevent = (e: Event) => {
+      if (this.engine.getState().phase === 'playing') {
+        e.preventDefault();
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'F3'].includes(e.key)) {
         e.preventDefault();
@@ -717,8 +744,11 @@ export class GamePresenter {
       }
     };
     const onPhysicalChange = () => {
+      const prevOrientation = this.orientationMode();
       const metrics = this.orientationController.onPhysicalResize();
-      this.touchController.reset();
+      if (metrics.effectiveOrientation !== prevOrientation) {
+        this.touchController.reset();
+      }
       this.ngZone.run(() => this.applyViewportMetrics(metrics));
     };
 
@@ -735,6 +765,9 @@ export class GamePresenter {
     window.addEventListener('blur', onBlur);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibility);
+      document.addEventListener('touchmove', onDocumentTouchMove, { passive: false });
+      document.addEventListener('gesturestart', onGesturePrevent, { passive: false });
+      document.addEventListener('gesturechange', onGesturePrevent, { passive: false });
     }
     window.addEventListener('resize', onPhysicalChange, { passive: true });
     window.addEventListener('orientationchange', onPhysicalChange, { passive: true });
@@ -754,11 +787,30 @@ export class GamePresenter {
       () => {
         if (typeof document !== 'undefined') {
           document.removeEventListener('visibilitychange', onVisibility);
+          document.removeEventListener('touchmove', onDocumentTouchMove);
+          document.removeEventListener('gesturestart', onGesturePrevent);
+          document.removeEventListener('gesturechange', onGesturePrevent);
         }
       },
       () => window.removeEventListener('resize', onPhysicalChange),
       () => window.removeEventListener('orientationchange', onPhysicalChange)
     );
+  }
+
+  private setViewportScrollLock(locked: boolean): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    document.documentElement?.classList.toggle('dawn-arena-lock', locked);
+    document.body?.classList.toggle('dawn-arena-lock', locked);
+    if (
+      locked &&
+      typeof window !== 'undefined' &&
+      (window.scrollX !== 0 || window.scrollY !== 0) &&
+      typeof window.scrollTo === 'function'
+    ) {
+      window.scrollTo(0, 0);
+    }
   }
 
   stepFrameForTesting(nowMs: number): void {

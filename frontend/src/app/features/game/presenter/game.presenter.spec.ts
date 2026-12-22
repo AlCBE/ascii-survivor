@@ -542,4 +542,69 @@ describe('GamePresenter', () => {
     expect(fpsAt30).toBeGreaterThanOrEqual(28);
     expect(fpsAt30).toBeLessThanOrEqual(32);
   });
+
+  it('startYStop_BloqueaScrollYTouchMoveEnCombateYPermiteScrollEnModales', () => {
+    // Arrange: regresión de FIXED-17 (pantalla móvil moviéndose/scrolleando al caminar o apuntar)
+    const fakeCanvas = document.createElement('canvas');
+    fakeCanvas.width = 800;
+    fakeCanvas.height = 600;
+    vi.spyOn(fakeCanvas, 'getContext').mockReturnValue(null);
+
+    // Act 1: iniciar partida bloquea scroll global y previene touchmove en combate activo
+    presenter.start(fakeCanvas, 'revolver');
+    const playingTouchMove = new Event('touchmove', { cancelable: true });
+    document.dispatchEvent(playingTouchMove);
+
+    // Act 2: en Pausa / Códice el scroll táctil del documento vuelve a estar permitido
+    presenter.togglePause();
+    const pausedTouchMove = new Event('touchmove', { cancelable: true });
+    document.dispatchEvent(pausedTouchMove);
+
+    // Assert 1 & 2
+    expect(document.documentElement.classList.contains('dawn-arena-lock')).toBe(true);
+    expect(document.body.classList.contains('dawn-arena-lock')).toBe(true);
+    expect(playingTouchMove.defaultPrevented).toBe(true);
+    expect(pausedTouchMove.defaultPrevented).toBe(false);
+
+    // Act 3: al salir de la arena libera el bloqueo de scroll para Home
+    presenter.stop();
+    expect(document.documentElement.classList.contains('dawn-arena-lock')).toBe(false);
+    expect(document.body.classList.contains('dawn-arena-lock')).toBe(false);
+  });
+
+  it('visibleHudUpgrades_EnModoTactilYEscritorioConMuchasMejoras_LimitaVisiblesYMuestraDesborde', () => {
+    // Arrange: regresión de FIXED-18 (barra izquierda llena de mejoras bloqueando el joystick táctil)
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { player: { upgrades: Record<string, number> } } };
+    }).engine;
+    engine.getState().player.upgrades = {
+      heavy_caliber: 1,
+      splinter: 1,
+      double_shot: 1,
+      quick_hands: 1,
+      chain_lightning: 1,
+      crimson_flame: 1,
+      night_frost: 1,
+      ghost_summon: 1,
+      swift_steps: 1,
+      crystal_edge: 1
+    };
+    presenter.stepOnceForTesting(0.01);
+
+    // Assert 1: en escritorio limita a 7 íconos + "+3" (total 8 ranuras)
+    expect(presenter.activeUpgrades().length).toBe(10);
+    expect(presenter.visibleHudUpgrades().length).toBe(7);
+    expect(presenter.overflowHudUpgradesCount()).toBe(3);
+
+    // Act 2: activar modo táctil (móvil) -> 1 sola fila compacta de máx. 2 íconos recientes + "+8"
+    presenter.handleTouchStart(1, 120, 400);
+
+    // Assert 2: nunca supera 3 ranuras horizontales en móvil sin importar cuántas mejoras se acumulen
+    expect(presenter.isTouchMode()).toBe(true);
+    expect(presenter.visibleHudUpgrades().length).toBe(2);
+    expect(presenter.overflowHudUpgradesCount()).toBe(8);
+    expect(presenter.visibleHudUpgrades().map((c) => c.id)).toEqual(['swift_steps', 'crystal_edge']);
+  });
 });

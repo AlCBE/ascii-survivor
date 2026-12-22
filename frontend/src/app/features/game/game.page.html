@@ -63,7 +63,7 @@
           title="Ver detalles de tu build y ramas"
           (click)="presenter.openCodex()"
         >
-          @for (chip of presenter.activeUpgrades(); track chip.id) {
+          @for (chip of presenter.visibleHudUpgrades(); track chip.id) {
             <span
               class="up-chip"
               [class]="'up-chip up-chip--' + chip.accent"
@@ -76,6 +76,14 @@
                 [tone]="chip.accent"
                 [ariaLabel]="chip.name"
               />
+            </span>
+          }
+          @if (presenter.overflowHudUpgradesCount() > 0) {
+            <span
+              class="up-chip up-chip--more"
+              [attr.title]="'Ver todas las mejoras (' + presenter.activeUpgrades().length + ')'"
+            >
+              +{{ presenter.overflowHudUpgradesCount() }}
             </span>
           }
         </button>

@@ -15,6 +15,23 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-18] Barra izquierda de mejoras en móvil tapaba e inutilizaba el joystick táctil al llenarse
+- **Síntoma:** Al acumular varias mejoras en móvil, los íconos `32×32` en la barra superior izquierda (`.upgrade-chips`) se apilaban en múltiples filas hacia abajo, cubriendo la zona táctil izquierda e impidiendo usar el joystick de movimiento. Además, los contenedores `.hud-left` y `.hud-right` tenían `pointer-events: auto` sobre su espacio vacío.
+- **Causa raíz:** `.upgrade-chips` tenía `flex-wrap: wrap` sin límite de ranuras visibles (`max-width: 145px` → solo 3 íconos por fila, creciendo más de 220px hacia abajo con 15+ mejoras) y `.hud-left`/`.hud-right` interceptaban toques en toda su columna en lugar de delegar solo en botones concretos.
+- **Solución:**
+  - `game.presenter.ts`: agregados `visibleHudUpgrades` y `overflowHudUpgradesCount` (`computed()`), limitando el HUD a **1 sola fila compacta** en móvil (`2` íconos recientes + píldora `+N`, máx. `3` ranuras / `36px` de alto sin importar cuántas mejoras tenga la run) y a `7` + `+N` en escritorio; al tocarla se abre el Códice completo.
+  - `game.page.scss`: `pointer-events: none` en `.hud-left` y `.hud-right` (espacios vacíos, corazones, munición y contadores 100% transparentes al tacto), manteniendo `pointer-events: auto; touch-action: none` exclusivamente en botones reales (`.hud-actions`, `.upgrade-chips--clickable`, `.touch-reload-btn`) y `flex-wrap: nowrap` en móvil.
+- **Test de regresión:** `visibleHudUpgrades_EnModoTactilYEscritorioConMuchasMejoras_LimitaVisiblesYMuestraDesborde` (`game.presenter.spec.ts`).
+
+### [FIXED-17] Pantalla móvil desplazándose, rebotando o haciendo zoom al caminar o apuntar
+- **Síntoma:** En teléfonos (Android Chrome / iOS Safari), arrastrar los pulgares para caminar o apuntar movía la pantalla del navegador (scroll, rebote elástico, barra de direcciones o zoom táctil).
+- **Causa raíz:** `html`/`body` no bloqueaban el scroll durante la partida, `.arena-shell` usaba `position: relative; width: 100vw; height: 100dvh;` (en lugar de `position: fixed; inset: 0`), `document` no cancelaba `touchmove`/`gesturestart` cuando un toque tocaba fuera del `<canvas>` o usaba dos dedos, y cualquier micro-`resize` de la barra del navegador reseteaba el controlador táctil.
+- **Solución:**
+  - `styles.scss` + `game.presenter.ts`: clase `dawn-arena-lock` en `html`/`body` (`position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-touch-callout: none`) activada en `start()` (con `scrollTo(0, 0)`) y liberada limpiamente en `stop()` para no afectar el scroll de Home.
+  - `game.page.scss`: `.arena-shell` fijado con `position: fixed; inset: 0; width: 100%; height: 100%;` (conservando `right: auto; bottom: auto;` en `&--virtual-landscape`).
+  - `game.presenter.ts`: listeners `{ passive: false }` en `document` para `touchmove`, `gesturestart` y `gesturechange` bloqueando desplazamiento nativo únicamente cuando `phase === 'playing'` (los modales de Pausa/Códice/Level-Up conservan su scroll normal), y `onPhysicalChange` solo resetea los sticks si cambió la orientación efectiva.
+- **Test de regresión:** `startYStop_BloqueaScrollYTouchMoveEnCombateYPermiteScrollEnModales` (`game.presenter.spec.ts`).
+
 ### [FIXED-16] Tirones / caída de FPS al elegir cartas (readbacks GPU + VSync 60Hz + marcador FPS)
 - **Síntoma:** Al elegir una mejora en Level-Up (especialmente ramas como *Escarcha Nocturna* o *Invocaciones*) se percibía un tirón/caída de FPS, y el marcador de FPS (`F3`) abría el buscador de Chrome (`Ctrl+F`) o tardaba/mentía frente a frames salteados en 60Hz.
 - **Causa raíz (4 factores combinados):**

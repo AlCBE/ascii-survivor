@@ -19,9 +19,24 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-22',
+    title: 'Estabilidad Táctil y HUD Compacto en Móvil',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          'Bloqueado el desplazamiento, rebote y zoom del navegador móvil durante el combate activo (`dawn-arena-lock`, `position: fixed` y prevención de `touchmove`/gestos solo en partida), manteniendo el scroll normal dentro de Pausa, Códice y Level-Up.',
+          'Corregida la barra de mejoras en el HUD izquierdo: ahora en móvil se compacta siempre en 1 sola fila fija (2 íconos recientes + píldora `+N`) y el espacio libre del HUD es 100% transparente al tacto para nunca bloquear el joystick de movimiento.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.8.0',
     date: '2026-12-21',
     title: 'Pixel Art Fase 1 — Sprite Sheet Oficial (5 Colores)',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'added',
