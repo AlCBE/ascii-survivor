@@ -106,12 +106,17 @@ describe('mobile-aim-renderer (Puntero estilo Brawl Stars)', () => {
 
     // Assert
     expect(shotgun.shape).toBe('cone');
+    expect(shotgun.theme).toBe('tribal');
     expect(shotgun.halfAngleRad).toBeGreaterThan(smg.halfAngleRad);
     expect(smg.shape).toBe('cone');
+    expect(smg.theme).toBe('divine');
     expect(crossbow.shape).toBe('pierce_lane');
+    expect(crossbow.theme).toBe('eldritch');
     expect(crossbow.range).toBeGreaterThan(revolver.range);
     expect(revolver.shape).toBe('lane');
+    expect(revolver.theme).toBe('demonic');
     expect(revolver.strokeColor).toBe(DAWN_PALETTE.cream);
+    expect(revolver.shadowColor).toBe(DAWN_PALETTE.void);
   });
 
   it('resolveMobileAimSpec_EscopetaYSubfusilConSpreadExtremo_AcotaAnguloDelCono', () => {
@@ -252,5 +257,38 @@ describe('mobile-aim-renderer (Puntero estilo Brawl Stars)', () => {
     // Assert: manual dibuja 3 chevrons + retícula final (más strokes y fillRects que auto-aim sutil)
     expect(manualRec.stroke.mock.calls.length).toBeGreaterThan(autoRec.stroke.mock.calls.length);
     expect(manualRec.fillRect.mock.calls.length).toBeGreaterThan(autoRec.fillRect.mock.calls.length);
+  });
+
+  it('drawMobileAimIndicator_TodasLasTematicasManualVsAuto_DespliegaFiligranaCompletaSoloEnManual', () => {
+    // Arrange
+    const weapons: PrimaryWeaponId[] = ['revolver', 'shotgun', 'crossbow', 'smg'];
+
+    // Act & Assert
+    for (const weaponId of weapons) {
+      const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng(), weaponId);
+      const state = engine.getState();
+      const manualRec = createRecordedAimCtx();
+      const autoRec = createRecordedAimCtx();
+
+      drawMobileAimIndicator(
+        manualRec.ctx,
+        state,
+        0,
+        0,
+        createTouchOverlay({ active: true, dx: 1, dy: 0 }),
+        undefined
+      );
+      drawMobileAimIndicator(
+        autoRec.ctx,
+        state,
+        0,
+        0,
+        createTouchOverlay({ active: false }),
+        undefined
+      );
+
+      expect(manualRec.stroke.mock.calls.length).toBeGreaterThan(autoRec.stroke.mock.calls.length * 2);
+      expect(manualRec.fill.mock.calls.length).toBeGreaterThan(autoRec.fill.mock.calls.length);
+    }
   });
 });

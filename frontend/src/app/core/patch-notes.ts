@@ -27,8 +27,8 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
         kind: 'added',
         label: 'NUEVO',
         items: [
-          'Puntero direccional móvil proyectado en el suelo estilo Brawl Stars en la paleta oficial de 5 colores: cono dinámico sincronizado con la dispersión real (`spreadRad`) en Escopeta Ceniza y Subfusiles Tormenta, corredor perforante largo con marcas `>>` en Ballesta del Vacío, y línea de precisión con retícula en Revólver del Errante (cambia a carmesí `#F2506E` con As bajo la Manga).',
-          'Visibilidad adaptativa del puntero móvil: nítido y de alcance completo al arrastrar el joystick derecho (con respuesta instantánea sin latencia), guía sutil al usar auto-apuntado y línea punteada salvia (`#57705D`) durante la recarga.'
+          'Puntero direccional móvil proyectado en el suelo estilo Brawl Stars con bordes y sellos ornamentales en la paleta de 5 colores: púas y cuernos demoníacos con ojo ocultista en Revólver (carmesí en As bajo la Manga), colmillos y doble arco tribal en Escopeta Ceniza, alas angulares y estrellas celestiales (`✦`) en Subfusiles Tormenta, y corredor abisal con lunas crecientes y lanza perforante en Ballesta del Vacío.',
+          'Visibilidad adaptativa del puntero móvil: filigrana completa con respuesta instantánea al arrastrar el joystick derecho, silueta sutil en auto-apuntado y línea punteada salvia (`#57705D`) durante la recarga.'
         ]
       },
       {
