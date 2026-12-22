@@ -190,9 +190,9 @@ export function drawGothicNightAtmosphere(
 ): void {
   const t = state.elapsedSeconds;
 
-  // 16 motas de ceniza / esporas del bosque flotando muy sutiles (nunca distraen del combate)
+  // 16 motas de ceniza / esporas del bosque flotando muy tenues (nunca distraen del combate)
   ctx.fillStyle = DAWN_PALETTE.sage;
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = 0.14;
   const parallaxX = camX * 0.65;
   const parallaxY = camY * 0.65;
   const spanW = Math.max(320, width + 40);
@@ -213,8 +213,8 @@ export function drawGothicNightAtmosphere(
   // 4 briznas de ceniza nocturna casi imperceptibles
   ctx.fillStyle = DAWN_PALETTE.cream;
   for (let i = 0; i < 4; i++) {
-    const blink = 0.08 + 0.1 * Math.sin(t * 1.8 + i * 1.9);
-    if (blink <= 0.09) continue;
+    const blink = 0.04 + 0.05 * Math.sin(t * 1.8 + i * 1.9);
+    if (blink <= 0.05) continue;
     ctx.globalAlpha = blink;
     const sx = (((i * 211 + t * 14 - parallaxX) % spanW) + spanW) % spanW - 20;
     const sy = (((i * 139 - t * 6 + Math.sin(t * 1.2 + i) * 10 - parallaxY) % spanH) + spanH) % spanH - 20;
@@ -405,9 +405,9 @@ function buildGothicChunk(cx: number, cy: number, key: string): CachedMapChunk |
     }
   }
 
-  // Velo nocturno unificado estilo 20 Minutes Till Dawn: oscurece todo el suelo hacia #252130
-  // para que ruinas, libros, relieves y losas se perciban casi translúcidos sin competir con enemigos ni balas.
-  g.fillStyle = 'rgba(37, 33, 48, 0.62)';
+  // Velo nocturno profundo estilo 20 Minutes Till Dawn: oscurece casi por completo el suelo hacia #252130
+  // para que el relieve gótico se intuya con sutileza y el 100% del foco visual quede en los enemigos.
+  g.fillStyle = 'rgba(37, 33, 48, 0.80)';
   g.fillRect(0, 0, MAP_CHUNK_SIZE, MAP_CHUNK_SIZE);
 
   return {
@@ -904,10 +904,10 @@ function drawLivingGroundDetails(
   camY: number,
   t: number
 ): void {
-  const pulse = 0.14 + 0.14 * Math.sin(t * 2.6);
+  const pulse = 0.08 + 0.08 * Math.sin(t * 2.6);
 
-  // 1. Hierba y helechos mecidos por el viento (sutiles y oscurecidos para cero distracción)
-  ctx.globalAlpha = 0.34;
+  // 1. Hierba y helechos mecidos por el viento (sombra nocturna muy tenue para cero distracción)
+  ctx.globalAlpha = 0.2;
   for (let c = 0; c < chunks.length; c++) {
     const tufts = chunks[c].grassTufts;
     for (let i = 0; i < tufts.length; i++) {
@@ -939,7 +939,7 @@ function drawLivingGroundDetails(
   }
 
   // 2. Páginas sueltas de libros caídos temblando casi translúcidas (nunca compiten con gemas de XP)
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = 0.13;
   for (let c = 0; c < chunks.length; c++) {
     const pages = chunks[c].flutterPages;
     for (let i = 0; i < pages.length; i++) {
@@ -1002,7 +1002,7 @@ function drawLivingGroundDetails(
       if (sx < -140 || sx > width + 140 || sy < -140 || sy > height + 140) continue;
 
       const angle = t * 0.65 + i;
-      ctx.globalAlpha = 0.22 + 0.14 * Math.sin(t * 3 + i);
+      ctx.globalAlpha = 0.12 + 0.08 * Math.sin(t * 3 + i);
       ctx.fillRect(
         Math.round(sx + Math.cos(angle) * sp.radius) - 1,
         Math.round(sy + Math.sin(angle) * sp.radius) - 1,
@@ -1029,11 +1029,11 @@ function drawLivingGroundDetails(
 
       const f = Math.floor(t * 7 + cd.phase) % 3;
       const sway = f === 1 ? -1 : f === 2 ? 1 : 0;
-      ctx.globalAlpha = 0.3;
+      ctx.globalAlpha = 0.16;
       ctx.fillStyle = DAWN_PALETTE.crimson;
       ctx.fillRect(Math.round(sx - 4 + sway), Math.round(sy - 9), 4, 5);
       ctx.fillRect(Math.round(sx + sway), Math.round(sy - 7), 4, 4);
-      ctx.globalAlpha = 0.36;
+      ctx.globalAlpha = 0.2;
       ctx.fillStyle = DAWN_PALETTE.cream;
       ctx.fillRect(Math.round(sx - 3 + sway), Math.round(sy - 8), 2, 3);
       ctx.fillRect(Math.round(sx + 1 + sway), Math.round(sy - 6), 2, 2);
