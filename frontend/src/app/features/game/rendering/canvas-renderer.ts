@@ -793,6 +793,21 @@ function drawHero(
   drawDemonicRevolverAura(ctx, sx, sy + bob, p.aimAngle, p, state.elapsedSeconds);
   drawMageElementTelegraph(ctx, sx, sy + bob, state);
 
+  // Estela breve y anillo de i-frames durante el Dash estilo Hades (paleta oficial)
+  if (p.dashIframesTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = DAWN_PALETTE.slate;
+    ctx.fillRect(Math.round(sx - p.dashDirX * 18) - 8, Math.round(sy - p.dashDirY * 18) - 10, 16, 20);
+    ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.fillStyle = 'rgba(37, 33, 48, 0.65)';
   ctx.beginPath();
   ctx.ellipse(sx, sy + (heroSprite || isIshamel ? 20 : 15), heroSprite || isIshamel ? 16 : 13, 5, 0, 0, Math.PI * 2);

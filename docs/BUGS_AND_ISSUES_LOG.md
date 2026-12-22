@@ -15,6 +15,14 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-21] Burn DoT y Chispa Viva ignoraban `elementalDamageMultiplier` y Cofre de Jefe ignoraba `player.heroId`
+- **Síntoma:** Builds elementales (`Mago Errante`) y de invocación (`Ishamel`) quedaban rezagadas en late-game (`Burn` fijo en `3.5 × stacks` sin escalar con *Tomo del Cataclismo* / *Eclipse Ciego* / *Cristal*; `Chispa Viva` SMG plana; y `Tomo de la Legión`/`Cataclismo` salían solo `~15%` sin cartas previas en vez de `~38%`).
+- **Causa raíz:** `tickEnemyStatuses()` no recibía `stats` y omitía `stats.elementalDamageMultiplier`; `Chispa Viva` no multiplicaba por `stats.elementalDamageMultiplier`; `computeDirectTomeWeight()` en `boss-tome-system.ts` solo revisaba `player.upgrades` e ignoraba `player.heroId`.
+- **Solución:**
+  - `game-engine.ts`: `Burn DoT` (más `+25%` contra `rootTimer > 0`) y `Chispa Viva` ahora escalan con `stats.elementalDamageMultiplier`.
+  - `boss-tome-system.ts`: `computeDirectTomeWeight()` reconoce `heroId === 'ishamel'` y `heroId === 'mage'`.
+- **Tests de regresión:** `step_DashEstiloHades_EsquivaOrbeConIframesActivaPactoSombraYRespetaCooldown` y `step_BurnYChispaViva_EscalanConDanoElementalYBonusContraRaices` (`game-engine.spec.ts`).
+
 ### [FIXED-20] Enemigos inmovilizados por Raíces del Pantano se deslizaban por separación suave entre hordas
 - **Síntoma:** En `step_MagoErrante_AlternaCuatroElementosSinRepetirYRaicesInmovilizanComunesYSoloRalentizanJefe`, un enemigo común afectado por `rootTimer > 0` seguía desplazándose (`140 → 139.955 px`) al cruzarse con el Jefe u otros enemigos.
 - **Causa raíz:** El bloque de separación suave entre enemigos en `GameEngine.updateEnemies()` desplazaba ambos cuerpos (`a` y `b`) sin verificar si alguno estaba enraizado (`rootTimer > 0`).

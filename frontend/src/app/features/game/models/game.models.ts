@@ -104,18 +104,20 @@ export type BossTomeId =
   | 'spectral_legion'
   | 'piercing_munitions'
   | 'synergy_convergence'
-  // Indirectos / Tácticos (4)
+  // Indirectos / Tácticos (5)
   | 'strategist_tome'
   | 'clockmaker_tome'
   | 'abyssal_magnet'
   | 'living_bastion'
-  // Pactos Malditos de Alto Riesgo / Skill (6)
+  | 'spectral_step'
+  // Pactos Malditos de Alto Riesgo / Skill (7)
   | 'pact_of_glass'
   | 'pact_of_colossus'
   | 'pact_of_pinball'
   | 'pact_of_broken_chamber'
   | 'pact_of_blind_eclipse'
-  | 'pact_of_iron_stance';
+  | 'pact_of_iron_stance'
+  | 'swift_shadow_pact';
 
 export type EnemyKind = 'shadow' | 'eyebat' | 'cultist' | 'brute' | 'boss';
 
@@ -129,6 +131,7 @@ export interface InputState {
   aimAngle: number;
   firing: boolean;
   reloadRequested: boolean;
+  dashRequested?: boolean;
   analogX?: number;
   analogY?: number;
   autoAim?: boolean;
@@ -258,6 +261,8 @@ export interface EffectiveCombatStats {
   lightRadius: number;
   shieldMaxCooldown: number;
   cooldownMultiplier: number;
+  dashMaxCharges: number;
+  dashCooldown: number;
   elementalDamageMultiplier: number;
   elementalProcBonus: number;
   xpGainMultiplier: number;
@@ -288,6 +293,14 @@ export interface PlayerState {
   hearts: number;
   maxHearts: number;
   invulnerableTimer: number;
+  dashCharges: number;
+  dashMaxCharges: number;
+  dashCooldown: number;
+  dashTimer: number;
+  dashIframesTimer: number;
+  dashDirX: number;
+  dashDirY: number;
+  dashPerfectBuffTimer: number;
   weaponId: PrimaryWeaponId;
   heroId: HeroId;
   mageElementTimer: number;

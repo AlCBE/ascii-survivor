@@ -58,6 +58,7 @@ export class GameEngine {
       empoweredMagActive: p.empoweredMagShots > 0,
       shieldActive: p.holyShieldReady,
       glassAegisBoostActive: p.glassAegisBoostTimer > 0,
+      dashPerfectBuffActive: p.dashPerfectBuffTimer > 0,
       isMoving,
       isFullHp: p.hearts >= p.maxHearts,
       synergies: p.synergies,
@@ -174,6 +175,7 @@ export class GameEngine {
 
     this.tickPlayerTimers(safeDt);
     const stats = this.getCombatStats();
+    this.tickDashRecharge(safeDt, stats);
 
     this.state.elapsedSeconds += safeDt;
     this.state.remainingSeconds = Math.max(
@@ -231,6 +233,14 @@ export class GameEngine {
         hearts: this.config.startingHearts,
         maxHearts: this.config.startingHearts,
         invulnerableTimer: 0,
+        dashCharges: 1,
+        dashMaxCharges: 1,
+        dashCooldown: 0,
+        dashTimer: 0,
+        dashIframesTimer: 0,
+        dashDirX: 1,
+        dashDirY: 0,
+        dashPerfectBuffTimer: 0,
         weaponId,
         heroId,
         mageElementTimer: BALANCE_LIMITS.MAGE_ELEMENT_INTERVAL,
@@ -305,6 +315,11 @@ export class GameEngine {
   private tickPlayerTimers(dt: number): void {
     const p = this.state.player;
     if (p.invulnerableTimer > 0) p.invulnerableTimer = Math.max(0, p.invulnerableTimer - dt);
+    if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+    if (p.dashIframesTimer > 0) p.dashIframesTimer = Math.max(0, p.dashIframesTimer - dt);
+    if (p.dashPerfectBuffTimer > 0) {
+      p.dashPerfectBuffTimer = Math.max(0, p.dashPerfectBuffTimer - dt);
+    }
     if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 28);
     if (p.muzzleFlashTimer > 0) p.muzzleFlashTimer = Math.max(0, p.muzzleFlashTimer - dt);
     if (p.aceIgnitionTimer > 0) p.aceIgnitionTimer = Math.max(0, p.aceIgnitionTimer - dt);
@@ -330,6 +345,88 @@ export class GameEngine {
       if (p.holyShieldCooldown <= 0) {
         p.holyShieldReady = true;
       }
+    }
+  }
+
+  private tickDashRecharge(dt: number, stats: EffectiveCombatStats): void {
+    const p = this.state.player;
+    p.dashMaxCharges = stats.dashMaxCharges;
+    if (p.dashCharges >= p.dashMaxCharges) {
+      p.dashCooldown = 0;
+      return;
+    }
+    if (p.dashCooldown <= 0) {
+      p.dashCooldown = stats.dashCooldown;
+    }
+    p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    if (p.dashCooldown <= 0) {
+      p.dashCharges += 1;
+      if (p.dashCharges < p.dashMaxCharges) {
+        p.dashCooldown = stats.dashCooldown;
+      }
+    }
+  }
+
+  private tryTriggerDash(ix: number, iy: number, stats: EffectiveCombatStats): void {
+    const p = this.state.player;
+    if (p.dashCharges <= 0 || p.dashTimer > 0) {
+      return;
+    }
+    const dirLen = Math.hypot(ix, iy);
+    p.dashDirX = dirLen > 0.05 ? ix / dirLen : Math.cos(p.aimAngle);
+    p.dashDirY = dirLen > 0.05 ? iy / dirLen : Math.sin(p.aimAngle);
+    p.dashCharges -= 1;
+    if (p.dashCooldown <= 0) {
+      p.dashCooldown = stats.dashCooldown;
+    }
+    p.dashTimer = BALANCE_LIMITS.DASH_DURATION;
+    p.dashIframesTimer = BALANCE_LIMITS.DASH_IFRAMES;
+
+    const endX = p.x + p.dashDirX * (BALANCE_LIMITS.DASH_SPEED * BALANCE_LIMITS.DASH_DURATION);
+    const endY = p.y + p.dashDirY * (BALANCE_LIMITS.DASH_SPEED * BALANCE_LIMITS.DASH_DURATION);
+    this.spawnParticles(p.x, p.y, DAWN_PALETTE.cream, 6, 120);
+    this.state.shockwaves.push({
+      x: p.x,
+      y: p.y,
+      radius: 8,
+      maxRadius: 34,
+      color: DAWN_PALETTE.cream,
+      life: 0.18,
+      maxLife: 0.18
+    });
+
+    // Ecos elementales automáticos del Dash (0 cartas extra, premia tu build actual)
+    if (stats.hasFire) {
+      if (this.state.fireTrails.length >= BALANCE_LIMITS.MAX_FIRE_TRAIL_SEGMENTS) {
+        this.state.fireTrails.shift();
+      }
+      this.state.fireTrails.push({
+        id: this.state.nextEntityId++,
+        bulletId: -1,
+        x1: p.x,
+        y1: p.y,
+        x2: endX,
+        y2: endY,
+        halfWidth: BALANCE_LIMITS.FIRE_TRAIL_HALF_WIDTH,
+        life: BALANCE_LIMITS.FIRE_TRAIL_DURATION,
+        maxLife: BALANCE_LIMITS.FIRE_TRAIL_DURATION
+      });
+    }
+    if (stats.hasFrost) {
+      if (this.state.frostZones.length >= BALANCE_LIMITS.MAX_FROST_ZONES) {
+        this.state.frostZones.shift();
+      }
+      this.state.frostZones.push({
+        x: p.x,
+        y: p.y,
+        radius: 48,
+        life: 2.0,
+        maxLife: 2.0
+      });
+    }
+    if (stats.hasLightning) {
+      const boltDmg = this.computeLightningDamage(stats, 0.75);
+      this.triggerLightningBurst(p.x, p.y, 1, boltDmg, stats, []);
     }
   }
 
@@ -366,6 +463,19 @@ export class GameEngine {
       }
     } else {
       p.aimAngle = input.aimAngle;
+    }
+
+    if (input.dashRequested) {
+      this.tryTriggerDash(ix, iy, stats);
+    }
+
+    if (p.dashTimer > 0) {
+      p.vx = p.dashDirX * BALANCE_LIMITS.DASH_SPEED;
+      p.vy = p.dashDirY * BALANCE_LIMITS.DASH_SPEED;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.walkPhase += dt * 22;
+      return;
     }
 
     const activeFiring = input.firing && !p.isReloading && p.ammo > 0;
@@ -1620,7 +1730,9 @@ export class GameEngine {
       this.rng.next() < 0.1
     ) {
       p.sparkCooldown = BALANCE_LIMITS.SMG_SPARK_COOLDOWN;
-      const sparkDmg = 14 + this.countLightningNodes() * 5;
+      const sparkDmg = Math.round(
+        (14 + this.countLightningNodes() * 5) * stats.elementalDamageMultiplier
+      );
       this.triggerLightningBurst(enemy.x, enemy.y, 1, sparkDmg, stats, sounds);
     }
 
@@ -1770,7 +1882,7 @@ export class GameEngine {
     let writeIdx = 0;
     for (let i = 0; i < enemies.length; i++) {
       const enemy = enemies[i];
-      this.tickEnemyStatuses(enemy, dt);
+      this.tickEnemyStatuses(enemy, dt, stats);
 
       if (enemy.hp <= 0) {
         this.handleEnemyKilled(enemy, stats, sounds);
@@ -1845,7 +1957,11 @@ export class GameEngine {
     enemy.shootTelegraphTimer = 0;
   }
 
-  private tickEnemyStatuses(enemy: EnemyState, dt: number): void {
+  private tickEnemyStatuses(
+    enemy: EnemyState,
+    dt: number,
+    stats: EffectiveCombatStats
+  ): void {
     if (enemy.hitFlashTimer > 0) enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
     if (enemy.attackAnimTimer > 0) enemy.attackAnimTimer = Math.max(0, enemy.attackAnimTimer - dt);
     if (enemy.meleeAnimCooldown > 0) {
@@ -1884,9 +2000,13 @@ export class GameEngine {
       enemy.burnTickTimer += dt;
       if (enemy.burnTickTimer >= 0.5) {
         enemy.burnTickTimer -= 0.5;
-        let burnMult = this.hasUpgrade('soothing_heat') ? 1.3 : 1;
+        let burnMult =
+          (this.hasUpgrade('soothing_heat') ? 1.3 : 1) * stats.elementalDamageMultiplier;
         if (enemy.chillTimer > 0 && this.state.player.synergies.includes('frost_fire')) {
           burnMult *= 1.5;
+        }
+        if (enemy.rootTimer > 0) {
+          burnMult *= 1.25;
         }
         const tickDmg = Math.max(1, Math.round(3.5 * enemy.burnStacks * burnMult));
         enemy.hp -= tickDmg;
@@ -2060,6 +2180,13 @@ export class GameEngine {
       // Hitbox bullet-hell justa (GAME_BALANCE_GUIDE §2.2)
       const hitDist = BALANCE_LIMITS.PLAYER_HURT_HITBOX_RADIUS + b.radius * 0.75;
       if (dx * dx + dy * dy <= hitDist * hitDist) {
+        if (p.dashIframesTimer > 0) {
+          if (p.bossTomes.includes('swift_shadow_pact')) {
+            p.dashPerfectBuffTimer = BALANCE_LIMITS.DASH_PERFECT_BUFF_SECONDS;
+          }
+          this.spawnFloatingText(p.x, p.y - 26, 'ESQUIVA', DAWN_PALETTE.cream);
+          continue;
+        }
         hitPlayer = true;
         continue;
       }
@@ -2077,7 +2204,11 @@ export class GameEngine {
 
   private damagePlayer(sounds: GameSoundEvent[]): void {
     const p = this.state.player;
-    if (p.invulnerableTimer > 0 || this.state.phase !== 'playing') {
+    if (
+      p.invulnerableTimer > 0 ||
+      p.dashIframesTimer > 0 ||
+      this.state.phase !== 'playing'
+    ) {
       return;
     }
 

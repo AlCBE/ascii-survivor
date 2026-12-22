@@ -33,15 +33,23 @@ export const BALANCE_LIMITS = {
   COMMON_FROSTBITE_COOLDOWN: 2.2,
   BOSS_FROSTBITE_COOLDOWN: 2.0,
 
-  // Cooldowns internos de pasivas y procs
+  // Cooldowns internos de pasivas, Dash estilo Hades y procs
   BASE_SHIELD_COOLDOWN: 50,
   MIN_SHIELD_COOLDOWN: 22,
+  DASH_BASE_COOLDOWN: 4.5,
+  DASH_TWO_CHARGE_COOLDOWN: 4.8,
+  DASH_MIN_COOLDOWN: 2.4,
+  DASH_DURATION: 0.18,
+  DASH_IFRAMES: 0.22,
+  DASH_SPEED: 660,
+  DASH_PERFECT_BUFF_SECONDS: 1.5,
+  DASH_PERFECT_BUFF_BONUS: 0.25,
   // Ishamel — Aliento Dracónico (estela de fuego 100% daño de invocación)
   MAX_FIRE_TRAIL_SEGMENTS: 72,
   FIRE_TRAIL_DURATION: 2.2,
   FIRE_TRAIL_HALF_WIDTH: 11,
   FIRE_TRAIL_HIT_COOLDOWN: 0.35,
-  FIRE_TRAIL_BASE_DAMAGE: 8,
+  FIRE_TRAIL_BASE_DAMAGE: 10,
   // Mago Errante — Ciclo Elemental de 4 elementos (100% daño elemental)
   MAGE_ELEMENT_INTERVAL: 4.5,
   MAGE_ELEMENT_TELEGRAPH_SECONDS: 0.7,
@@ -82,15 +90,15 @@ export const BALANCE_LIMITS = {
   SCYTHE_HIT_COOLDOWN: 0.45,
   PASSIVE_STORM_INTERVAL: 1.4,
 
-  // Reglas anti-"Sopa de Balas" (proyectiles enemigos esquivables)
+  // Reglas anti-"Sopa de Balas" (proyectiles más rápidos y ágiles, aún esquivables con movimiento + Dash)
   MAX_COMMON_RANGED_ENEMIES: 12,
   MAX_COMMON_ENEMY_BULLETS: 16,
   MAX_BOSS_ENEMY_BULLETS: 26,
-  ENEMY_FIRE_DIRECTOR_INTERVAL: 0.22,
+  ENEMY_FIRE_DIRECTOR_INTERVAL: 0.19,
   ENEMY_MIN_SHOOT_DISTANCE: 115,
   ENEMY_SHOOT_LIGHT_MARGIN: 95,
-  EYEBAT_ORB_SPEED: 155,
-  CULTIST_ORB_SPEED: 142,
+  EYEBAT_ORB_SPEED: 198,
+  CULTIST_ORB_SPEED: 182,
   EYEBAT_TELEGRAPH_SECONDS: 0.45,
   CULTIST_TELEGRAPH_SECONDS: 0.6,
   CULTIST_FAN_HALF_SPREAD_RAD: 0.28,

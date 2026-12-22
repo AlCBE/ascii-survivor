@@ -17,6 +17,7 @@ export interface DynamicCombatContext {
   empoweredMagActive?: boolean;
   shieldActive?: boolean;
   glassAegisBoostActive?: boolean;
+  dashPerfectBuffActive?: boolean;
   isMoving?: boolean;
   isFullHp?: boolean;
   synergies?: readonly SynergyId[];
@@ -61,6 +62,7 @@ export function calculateCombatStats(
   if (hasTome('pact_of_broken_chamber')) damageBonusPct -= 0.12;
   if (hasTome('pact_of_blind_eclipse')) damageBonusPct += 0.55;
   if (hasTome('pact_of_iron_stance') && standingStill) damageBonusPct += 0.5;
+  if (dynamic.dashPerfectBuffActive) damageBonusPct += BALANCE_LIMITS.DASH_PERFECT_BUFF_BONUS;
 
   // Multiplicadores reales de Glass Cannon (1 ♥ máx): se aplican al daño final para premiar el riesgo extremo
   const glassFinalMult =
@@ -165,7 +167,8 @@ export function calculateCombatStats(
     (has('dark_heart') ? 2 : 0) +
     (hasTome('living_bastion') ? 1 : 0) -
     (has('crystal_edge') ? 1 : 0) -
-    (hasTome('pact_of_colossus') ? 1 : 0);
+    (hasTome('pact_of_colossus') ? 1 : 0) -
+    (hasTome('swift_shadow_pact') ? 1 : 0);
   const maxHearts = hasGlassCap ? 1 : Math.max(1, rawHearts);
 
   const magnetMult = 1 + (has('swift_steps') ? 0.3 : 0) + (hasTome('abyssal_magnet') ? 0.65 : 0);
@@ -222,6 +225,14 @@ export function calculateCombatStats(
     BALANCE_LIMITS.MIN_SHIELD_COOLDOWN,
     Math.round(BALANCE_LIMITS.BASE_SHIELD_COOLDOWN * cooldownMultiplier)
   );
+  const dashMaxCharges = hasTome('spectral_step') ? 2 : 1;
+  const baseDashCd = hasTome('spectral_step')
+    ? BALANCE_LIMITS.DASH_TWO_CHARGE_COOLDOWN
+    : BALANCE_LIMITS.DASH_BASE_COOLDOWN;
+  const dashCooldown = Math.max(
+    BALANCE_LIMITS.DASH_MIN_COOLDOWN,
+    Number((baseDashCd * cooldownMultiplier * (hasTome('swift_shadow_pact') ? 0.65 : 1)).toFixed(2))
+  );
 
   const elementalDamageMultiplier =
     (1 +
@@ -262,6 +273,8 @@ export function calculateCombatStats(
     lightRadius,
     shieldMaxCooldown,
     cooldownMultiplier,
+    dashMaxCharges,
+    dashCooldown,
     elementalDamageMultiplier,
     elementalProcBonus,
     xpGainMultiplier: hasTome('strategist_tome') ? 1.2 : 1,

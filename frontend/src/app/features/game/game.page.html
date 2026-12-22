@@ -40,6 +40,13 @@
             <span>+35%</span>
           </span>
         }
+        <span
+          class="shield-badge"
+          [class.shield-badge--charging]="presenter.dashCharges() <= 0"
+          title="Dash con invulnerabilidad (Espacio / Shift)"
+        >
+          <span>{{ presenter.dashCharges() > 0 ? 'DASH ' + presenter.dashCharges() + '/' + presenter.dashMaxCharges() : presenter.dashCooldownSec() + 's' }}</span>
+        </span>
       </div>
 
       <div class="ammo-box">
@@ -178,12 +185,22 @@
     >
       {{ presenter.isReloading() ? '…' : 'R' }}
     </button>
+    <button
+      type="button"
+      class="touch-reload-btn touch-dash-btn"
+      [class.touch-reload-btn--low]="presenter.dashCharges() <= 0"
+      aria-label="Dash defensivo"
+      (touchstart)="$event.preventDefault(); $event.stopPropagation(); presenter.requestDash()"
+      (click)="presenter.requestDash()"
+    >
+      {{ presenter.dashCharges() > 0 ? 'D' : presenter.dashCooldownSec() }}
+    </button>
   }
 
   <!-- Guía de controles inferior (solo escritorio) -->
   @if (!presenter.isTouchMode()) {
     <div class="controls-hint">
-      [WASD] MOVER · [CLICK] DISPARAR · [R] RECARGAR · [F] AUTO-DISPARO · [ESC] PAUSA
+      [WASD] MOVER · [ESPACIO] DASH · [CLICK] DISPARAR · [R] RECARGAR · [F] AUTO · [ESC] PAUSA
     </div>
   }
 

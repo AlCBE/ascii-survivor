@@ -64,11 +64,12 @@ Para que **nunca** ocurra que una build bien armada reciba daño inevitable por 
 2. **Tope global de proyectiles enemigos (`MAX_ENEMY_BULLETS`):**
    - Máximo **`16`** proyectiles simultáneos provenientes de enemigos comunes.
    - Hasta **`26`** proyectiles totales únicamente durante patrones ordenados de un Jefe (donde los huecos son geométricos y predecibles).
-3. **Director de Fuego Escalonado:** como máximo **`1` enemigo común puede iniciar un disparo cada `0.22s`** (impide que 8 enemigos disparen el mismo frame creando una pared cerrada desde todos los ángulos).
-4. **Distancia y Velocidad Justas:**
+3. **Director de Fuego Escalonado:** como máximo **`1` enemigo común puede iniciar un disparo cada `0.19s`** (impide que 8 enemigos disparen el mismo frame creando una pared cerrada desde todos los ángulos, manteniendo ritmo ágil que premia esquivar y usar el Dash).
+4. **Distancia, Velocidad y Dash Estilo *Hades*:**
    - Ningún enemigo común dispara a quemarropa (**distancia mínima `≥ 115 px`**) ni desde la oscuridad total (**máxima `≤ lightRadius + 95 px`**).
-   - Velocidad de orbes comunes: **`135 – 165 px/s`** (claramente esquivable frente a la velocidad de caminar `205 px/s` e incluso caminando mientras disparás `~139 px/s`).
-   - Telegrafiado de disparo obligatorio: `0.45s` orbe simple, `0.60s` abanico de 3, `0.75s` láser del Lancero (con mira fija durante los últimos `0.55s`).
+   - Velocidad de orbes comunes: **`180 – 200 px/s`** (`eyebat 198 px/s`, `cultist 182 px/s` — `+28%` vs v0.9, aún `< 205 px/s` de caminata normal; exige soltar disparo o usar Dash ante ráfagas).
+   - **Dash táctico (`Espacio` / `Shift` / botón móvil `D`):** `1` carga base (`2` máx. con *Tomo del Paso Espectral*), **`4.5s` CD** (**Hard Cap `≥ 2.4s`** para impedir spam estilo *Hina*), impulso `0.18s` (`~120 px`), **`0.22s` i-frames** que no se cortan al disparar y ecos automáticos según tu build elemental.
+   - Telegrafiado de disparo obligatorio: `0.45s` orbe simple (`3.3s` cadencia), `0.60s` abanico de 3 (`2.85s` cadencia), `0.75s` láser del Lancero (con mira fija durante los últimos `0.55s`).
 5. **Pasillos de Escape Matemáticos:**
    - Todo abanico/anillo de proyectiles debe dejar un **hueco transitable `≥ 48 px`** (`> 2.5×` la hitbox del jugador).
    - Las zonas de maldición en el suelo (`0.90s` de aviso, radio `≤ 55 px`) nunca cierran los 360° alrededor del jugador (siempre dejan un sector libre `≥ 120°`).
@@ -133,6 +134,7 @@ Ninguna combinación de mejoras, sinergias o runas permanentes puede cruzar esto
 | Parámetro | Límite Duro | Motivo |
 | :--- | :---: | :--- |
 | `reloadTime` mínimo | `≥ 0.28s` | Evita bucles infinitos de efectos de recarga por frame |
+| `dashCooldown` mínimo | `≥ 2.4s` *(base `4.5s`)* | Mantiene el Dash deliberado estilo *Hades II*, evitando invulnerabilidad infinita |
 | Ralentización por Escarcha (comunes) | `≤ 60%` | Permite controlar hordas sin anular el juego |
 | Ralentización por Escarcha (Jefes) | `≤ 30%` *(duración `≤ 0.8s`)* | Evita congelar jefes permanentemente |
 | Daño por `% HP máximo` a Jefes | `≤ 2%` por activación *(cooldown `≥ 2.0s` por jefe)* | Impide derretir jefes instantáneamente |

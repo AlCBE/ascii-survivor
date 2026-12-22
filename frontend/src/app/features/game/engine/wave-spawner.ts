@@ -27,7 +27,7 @@ const BLUEPRINTS: Record<EnemyKind, EnemyBlueprint> = {
     speed: 78,
     radius: 14,
     xpValue: 8,
-    shootInterval: 3.8,
+    shootInterval: 3.3,
     isRanged: true
   },
   cultist: {
@@ -36,7 +36,7 @@ const BLUEPRINTS: Record<EnemyKind, EnemyBlueprint> = {
     speed: 62,
     radius: 17,
     xpValue: 13,
-    shootInterval: 3.3,
+    shootInterval: 2.85,
     isRanged: true
   },
   brute: {

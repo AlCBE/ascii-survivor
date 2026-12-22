@@ -391,6 +391,10 @@
   }
 }
 
+.touch-dash-btn {
+  right: calc(max(16px, env(safe-area-inset-right)) + 56px);
+}
+
 .controls-hint {
   position: absolute;
   bottom: 10px;

@@ -156,6 +156,9 @@ export class GamePresenter {
   readonly hasHolyShield = signal(false);
   readonly holyShieldReady = signal(false);
   readonly holyShieldCooldownSec = signal(0);
+  readonly dashCharges = signal(1);
+  readonly dashMaxCharges = signal(1);
+  readonly dashCooldownSec = signal(0);
   readonly empoweredMagShots = signal(0);
   private readonly buildVersion = signal(0);
   readonly ownedUpgradesDetail = computed<CodexUpgradeNode[]>(() => {
@@ -436,6 +439,13 @@ export class GamePresenter {
     }
   }
 
+  requestDash(): void {
+    if (this.phase() === 'playing') {
+      this.input.dashRequested = true;
+      this.blurActiveElement();
+    }
+  }
+
   rerollUpgrades(): void {
     if (this.isModalInputBlocked()) {
       return;
@@ -609,6 +619,14 @@ export class GamePresenter {
       return;
     }
 
+    if (
+      (k === ' ' || code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') &&
+      currentPhase === 'playing'
+    ) {
+      this.input.dashRequested = true;
+      return;
+    }
+
     if (currentPhase === 'level_up') {
       if (this.isModalInputBlocked()) {
         return;
@@ -661,6 +679,7 @@ export class GamePresenter {
     this.syncInputForFrame();
     const sounds = this.engine.step(dt, this.input);
     this.input.reloadRequested = false;
+    this.input.dashRequested = false;
     for (const s of sounds) {
       this.sound.play(s);
     }
@@ -899,6 +918,7 @@ export class GamePresenter {
       this.syncInputForFrame();
       const sounds = this.engine.step(fixedStep, this.input);
       this.input.reloadRequested = false;
+      this.input.dashRequested = false;
       this.simAccumulator -= fixedStep;
       stepped = true;
 
@@ -1015,6 +1035,9 @@ export class GamePresenter {
       (p.upgrades.holy_shield ?? 0) > 0 ? 1 : 0,
       p.holyShieldReady ? 1 : 0,
       Math.ceil(p.holyShieldCooldown),
+      p.dashCharges,
+      p.dashMaxCharges,
+      Math.ceil(p.dashCooldown),
       p.empoweredMagShots > 0 ? 1 : 0,
       state.lastSynergyBanner ?? '',
       pendingSignature,
@@ -1084,6 +1107,9 @@ export class GamePresenter {
       this.hasHolyShield.set((p.upgrades.holy_shield ?? 0) > 0);
       this.holyShieldReady.set(p.holyShieldReady);
       this.holyShieldCooldownSec.set(Math.ceil(p.holyShieldCooldown));
+      this.dashCharges.set(p.dashCharges);
+      this.dashMaxCharges.set(p.dashMaxCharges);
+      this.dashCooldownSec.set(Math.ceil(p.dashCooldown));
       this.empoweredMagShots.set(p.empoweredMagShots);
       this.xp.set(p.xp);
       this.xpToNext.set(p.xpToNext);
@@ -1185,6 +1211,7 @@ export class GamePresenter {
     this.touchController.reset();
     this.input.firing = this.autoFire();
     this.input.reloadRequested = false;
+    this.input.dashRequested = false;
   }
 
   private clearAllInput(): void {

@@ -99,6 +99,16 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
     description: 'Refuerza tu margen defensivo o te prepara para aceptar un Pacto Maldito.',
     accent: 'sage'
   },
+  spectral_step: {
+    id: 'spectral_step',
+    category: 'tactical',
+    categoryLabel: 'TOMO TÁCTICO',
+    name: 'Tomo del Paso Espectral',
+    tag: 'DASH+',
+    upside: '+1 carga de Dash (máx. 2 cargas, CD 4.8s por carga)',
+    description: 'Al estilo Hermes en Hades: te permite encadenar una segunda esquiva táctica.',
+    accent: 'sage'
+  },
 
   // ── C. PACTOS MALDITOS DE ALTO RIESGO / SKILL (6) ─────────────────────────
   pact_of_glass: {
@@ -166,6 +176,17 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
     downside: 'Moverte disparando te frena -20% extra (soltá disparo para esquivar)',
     description: 'Baile táctico: plantate para barrer la oleada y soltá gatillo para esquivar.',
     accent: 'crimson'
+  },
+  swift_shadow_pact: {
+    id: 'swift_shadow_pact',
+    category: 'pact',
+    categoryLabel: 'PACTO MALDITO',
+    name: 'Pacto de la Sombra Veloz',
+    tag: 'EVADE',
+    upside: '-35% CD de Dash (tope 2.4s) · Esquivar orbe da +25% daño por 1.5s',
+    downside: '-1 corazón máximo (mín. 1)',
+    description: 'Premia esquivar proyectiles al límite con tus i-frames de Dash.',
+    accent: 'crimson'
   }
 };
 
@@ -184,7 +205,8 @@ const TACTICAL_TOME_IDS: readonly BossTomeId[] = [
   'strategist_tome',
   'clockmaker_tome',
   'abyssal_magnet',
-  'living_bastion'
+  'living_bastion',
+  'spectral_step'
 ];
 
 const PACT_TOME_IDS: readonly BossTomeId[] = [
@@ -193,7 +215,8 @@ const PACT_TOME_IDS: readonly BossTomeId[] = [
   'pact_of_pinball',
   'pact_of_broken_chamber',
   'pact_of_blind_eclipse',
-  'pact_of_iron_stance'
+  'pact_of_iron_stance',
+  'swift_shadow_pact'
 ];
 
 const PACT_SLOT_CHANCE = 0.65;
@@ -313,6 +336,11 @@ export function applyBossTomeOption(
   player.maxHearts = stats.maxHearts;
   player.maxAmmo = stats.magazineSize;
   player.ammo = Math.min(player.maxAmmo, player.ammo);
+  player.dashMaxCharges = stats.dashMaxCharges;
+  player.dashCharges = Math.min(
+    player.dashMaxCharges,
+    player.dashCharges + (option.tomeId === 'spectral_step' ? 1 : 0)
+  );
 
   if (option.tomeId === 'living_bastion') {
     player.hearts = Math.min(player.maxHearts, player.hearts + 2);
@@ -354,10 +382,12 @@ function toBossChestOption(player: PlayerState, tomeId: BossTomeId): BossChestOp
 
 function computeDirectTomeWeight(player: PlayerState, id: BossTomeId): number {
   const hasElemental =
+    player.heroId === 'mage' ||
     (player.upgrades.chain_lightning ?? 0) > 0 ||
     (player.upgrades.crimson_flame ?? 0) > 0 ||
     (player.upgrades.night_frost ?? 0) > 0;
-  const hasSummons = (player.upgrades.ghost_summon ?? 0) > 0;
+  const hasSummons =
+    player.heroId === 'ishamel' || (player.upgrades.ghost_summon ?? 0) > 0;
 
   if (id === 'elemental_cataclysm') return hasElemental ? 2.6 : 0.7;
   if (id === 'spectral_legion') return hasSummons ? 2.6 : 0.65;

@@ -971,7 +971,7 @@ describe('GameEngine (Till Dawn)', () => {
     const expectedTrailDmg = Math.round(
       BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * engine.getCombatStats().summonDamageMultiplier
     );
-    expect(expectedTrailDmg).toBe(Math.round(8 * 1.4)); // 11 (sin heavy_caliber)
+    expect(expectedTrailDmg).toBe(Math.round(10 * 1.4)); // 14 (sin heavy_caliber)
 
     engine.step(0.02, GameMother.crearInput());
     expect(100 - walker.hp).toBe(expectedTrailDmg);
@@ -1040,5 +1040,78 @@ describe('GameEngine (Till Dawn)', () => {
       engine.step(0.05, GameMother.crearInput());
     }
     expect(seen.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('step_DashEstiloHades_EsquivaOrbeConIframesActivaPactoSombraYRespetaCooldown', () => {
+    // Arrange: 1 carga base (4.5s), Pacto de la Sombra Veloz (-35% CD -> 2.93s >= 2.4s) + orbe entrante
+    const engine = new GameEngine({ startingHearts: 4 }, GameMother.crearRng([0.5]), 'revolver', 'ishamel');
+    const mut = engine.getState() as {
+      spawnTimer: number;
+      player: { bossTomes: string[]; hearts: number };
+      enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[];
+    };
+    mut.spawnTimer = 999;
+    mut.player.bossTomes = ['swift_shadow_pact'];
+    mut.enemyBullets.push({ id: 901, x: 40, y: 0, vx: -200, vy: 0, radius: 6, life: 2, fromBoss: false });
+
+    // Act 1: activar Dash y atravesar el orbe mientras hay i-frames (incluso disparando)
+    engine.step(0.05, GameMother.crearInput({ right: true, dashRequested: true, firing: true }));
+
+    // Assert 1: no perdió corazón, consumió la carga, activó buff de Esquiva Perfecta y CD >= 2.4s
+    expect(engine.getState().player.hearts).toBe(4);
+    expect(engine.getState().player.dashCharges).toBe(0);
+    expect(engine.getState().player.dashCooldown).toBeGreaterThanOrEqual(BALANCE_LIMITS.DASH_MIN_COOLDOWN - 0.1);
+    expect(engine.getState().player.dashPerfectBuffTimer).toBeGreaterThan(1.0);
+    expect(engine.getState().player.x).toBeGreaterThan(25);
+
+    // Act 2: avanzar ~3.1s para recargar Dash
+    for (let i = 0; i < 65; i++) {
+      engine.step(0.05, GameMother.crearInput());
+    }
+    expect(engine.getState().player.dashCharges).toBe(1);
+  });
+
+  it('step_BurnYChispaViva_EscalanConDanoElementalYBonusContraRaices', () => {
+    // Arrange: Mago con Tomo del Cataclismo (+35% daño elem.) y enemigo quemado + enraizado
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'mage');
+    const mut = engine.getState() as {
+      spawnTimer: number;
+      player: { bossTomes: string[] };
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    mut.spawnTimer = 999;
+    mut.player.bossTomes = ['elemental_cataclysm']; // 1.35x elemental
+
+    const plainBurn = GameMother.crearEnemy({
+      id: 911,
+      x: 220,
+      y: 0,
+      speed: 0,
+      hp: 200,
+      maxHp: 200,
+      burnTimer: 2,
+      burnStacks: 2,
+      burnTickTimer: 0.48
+    });
+    const rootedBurn = GameMother.crearEnemy({
+      id: 912,
+      x: 260,
+      y: 0,
+      speed: 0,
+      hp: 200,
+      maxHp: 200,
+      burnTimer: 2,
+      burnStacks: 2,
+      burnTickTimer: 0.48,
+      rootTimer: 1.0
+    });
+    mut.enemies.push(plainBurn, rootedBurn);
+
+    // Act
+    engine.step(0.05, GameMother.crearInput());
+
+    // Assert: base 3.5 * 2 = 7; con 1.35x = 9; con 1.35x * 1.25x (root) = 12
+    expect(200 - plainBurn.hp).toBe(9);
+    expect(200 - rootedBurn.hp).toBe(12);
   });
 });
