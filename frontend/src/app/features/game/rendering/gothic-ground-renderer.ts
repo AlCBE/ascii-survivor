@@ -148,7 +148,7 @@ export function drawGothicGround(
   // Verificar si existe soporte offscreen (en jsdom headless cae al fallback limpio)
   const probe = groundCache.getChunk(minCx, minCy);
   if (!probe) {
-    ctx.fillStyle = DAWN_PALETTE.slate;
+    ctx.fillStyle = DAWN_PALETTE.void;
     ctx.fillRect(0, 0, width, height);
     return;
   }
@@ -190,9 +190,9 @@ export function drawGothicNightAtmosphere(
 ): void {
   const t = state.elapsedSeconds;
 
-  // 16 motas de ceniza / esporas del bosque flotando suavemente con el viento (paralaje sutil)
+  // 16 motas de ceniza / esporas del bosque flotando muy sutiles (nunca distraen del combate)
   ctx.fillStyle = DAWN_PALETTE.sage;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.24;
   const parallaxX = camX * 0.65;
   const parallaxY = camY * 0.65;
   const spanW = Math.max(320, width + 40);
@@ -210,11 +210,11 @@ export function drawGothicNightAtmosphere(
     ctx.fillRect(Math.round(sx), Math.round(sy), sz, 2);
   }
 
-  // 4 briznas de ceniza luminosa casi imperceptibles (#F3D7BF) respirando en la noche
+  // 4 briznas de ceniza nocturna casi imperceptibles
   ctx.fillStyle = DAWN_PALETTE.cream;
   for (let i = 0; i < 4; i++) {
-    const blink = 0.25 + 0.35 * Math.sin(t * 1.8 + i * 1.9);
-    if (blink <= 0.18) continue;
+    const blink = 0.08 + 0.1 * Math.sin(t * 1.8 + i * 1.9);
+    if (blink <= 0.09) continue;
     ctx.globalAlpha = blink;
     const sx = (((i * 211 + t * 14 - parallaxX) % spanW) + spanW) % spanW - 20;
     const sy = (((i * 139 - t * 6 + Math.sin(t * 1.2 + i) * 10 - parallaxY) % spanH) + spanH) % spanH - 20;
@@ -404,6 +404,11 @@ function buildGothicChunk(cx: number, cy: number, key: string): CachedMapChunk |
       drawRubbleCluster(g, lx + 24, ly - 36, true);
     }
   }
+
+  // Velo nocturno unificado estilo 20 Minutes Till Dawn: oscurece todo el suelo hacia #252130
+  // para que ruinas, libros, relieves y losas se perciban casi translúcidos sin competir con enemigos ni balas.
+  g.fillStyle = 'rgba(37, 33, 48, 0.62)';
+  g.fillRect(0, 0, MAP_CHUNK_SIZE, MAP_CHUNK_SIZE);
 
   return {
     key,
@@ -899,9 +904,10 @@ function drawLivingGroundDetails(
   camY: number,
   t: number
 ): void {
-  const pulse = 0.44 + 0.36 * Math.sin(t * 2.8);
+  const pulse = 0.14 + 0.14 * Math.sin(t * 2.6);
 
-  // 1. Hierba y helechos mecidos por una ola de viento continua (#252130 raíz + #57705D briznas)
+  // 1. Hierba y helechos mecidos por el viento (sutiles y oscurecidos para cero distracción)
+  ctx.globalAlpha = 0.34;
   for (let c = 0; c < chunks.length; c++) {
     const tufts = chunks[c].grassTufts;
     for (let i = 0; i < tufts.length; i++) {
@@ -913,14 +919,12 @@ function drawLivingGroundDetails(
       const gust =
         Math.sin(t * 2.2 + tuft.x * 0.011 + tuft.y * 0.007) +
         0.45 * Math.sin(t * 4.5 + tuft.phase);
-      const swayTip = Math.round(gust * (tuft.tall ? 3.2 : 2.2));
+      const swayTip = Math.round(gust * (tuft.tall ? 3.0 : 2.0));
       const swayMid = Math.round(swayTip * 0.5);
 
-      // Sombra de raíz en el suelo
       ctx.fillStyle = DAWN_PALETTE.void;
       ctx.fillRect(Math.round(sx - 6), Math.round(sy + 2), tuft.blades * 4 + 2, 2);
 
-      // Briznas segmentadas en 2-3 pisos pixel-art (se inclinan suavemente con el viento)
       ctx.fillStyle = DAWN_PALETTE.sage;
       for (let b = 0; b < tuft.blades; b++) {
         const bx = Math.round(sx - 4 + b * 4);
@@ -934,7 +938,8 @@ function drawLivingGroundDetails(
     }
   }
 
-  // 2. Páginas sueltas de libros caídos temblando con ráfagas de viento
+  // 2. Páginas sueltas de libros caídos temblando casi translúcidas (nunca compiten con gemas de XP)
+  ctx.globalAlpha = 0.24;
   for (let c = 0; c < chunks.length; c++) {
     const pages = chunks[c].flutterPages;
     for (let i = 0; i < pages.length; i++) {
@@ -952,7 +957,7 @@ function drawLivingGroundDetails(
     }
   }
 
-  // 3. Grietas demoníacas respirando en carmesí + micro-brasa ocasional
+  // 3. Grietas demoníacas con latido carmesí muy apagado bajo la piedra
   for (let c = 0; c < chunks.length; c++) {
     const fissures = chunks[c].fissures;
     for (let i = 0; i < fissures.length; i++) {
@@ -963,7 +968,7 @@ function drawLivingGroundDetails(
 
       ctx.globalAlpha = pulse;
       ctx.strokeStyle = DAWN_PALETTE.crimson;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(sx - 34, sy + 11);
       ctx.lineTo(sx - 14, sy + 2);
@@ -973,25 +978,21 @@ function drawLivingGroundDetails(
       ctx.lineTo(sx + 20, sy + 17);
       ctx.stroke();
 
-      ctx.fillStyle = DAWN_PALETTE.cream;
-      ctx.fillRect(Math.round(sx + 2), Math.round(sy - 1), 3, 2);
-
-      const emberT = (t * 0.55 + f.variant * 0.4) % 1;
-      if (emberT < 0.75) {
+      const emberT = (t * 0.5 + f.variant * 0.4) % 1;
+      if (emberT < 0.7) {
         ctx.fillStyle = DAWN_PALETTE.crimson;
         ctx.fillRect(
           Math.round(sx + Math.sin(emberT * 7) * 6),
-          Math.round(sy - 3 - emberT * 14),
+          Math.round(sy - 3 - emberT * 12),
           2,
           2
         );
       }
-      ctx.globalAlpha = 1;
     }
   }
 
-  // 4. Destellos arcanos viajando por círculos mágicos y el rosetón central
-  ctx.fillStyle = DAWN_PALETTE.cream;
+  // 4. Destellos arcanos tenues viajando por círculos mágicos y el rosetón central
+  ctx.fillStyle = DAWN_PALETTE.sage;
   for (let c = 0; c < chunks.length; c++) {
     const spots = chunks[c].arcaneSpots;
     for (let i = 0; i < spots.length; i++) {
@@ -1001,7 +1002,7 @@ function drawLivingGroundDetails(
       if (sx < -140 || sx > width + 140 || sy < -140 || sy > height + 140) continue;
 
       const angle = t * 0.65 + i;
-      ctx.globalAlpha = 0.52 + 0.3 * Math.sin(t * 3 + i);
+      ctx.globalAlpha = 0.22 + 0.14 * Math.sin(t * 3 + i);
       ctx.fillRect(
         Math.round(sx + Math.cos(angle) * sp.radius) - 1,
         Math.round(sy + Math.sin(angle) * sp.radius) - 1,
@@ -1014,11 +1015,10 @@ function drawLivingGroundDetails(
         2,
         2
       );
-      ctx.globalAlpha = 1;
     }
   }
 
-  // 5. Llamas parpadeantes en las velitas bajas del santuario y ruinas
+  // 5. Llamas tenues en las velitas bajas del santuario y ruinas (nunca distraen de balas/ojos)
   for (let c = 0; c < chunks.length; c++) {
     const candles = chunks[c].candles;
     for (let i = 0; i < candles.length; i++) {
@@ -1029,15 +1029,16 @@ function drawLivingGroundDetails(
 
       const f = Math.floor(t * 7 + cd.phase) % 3;
       const sway = f === 1 ? -1 : f === 2 ? 1 : 0;
-      ctx.fillStyle = 'rgba(242, 80, 110, 0.22)';
-      ctx.fillRect(Math.round(sx - 7), Math.round(sy - 11), 14, 12);
-
+      ctx.globalAlpha = 0.3;
       ctx.fillStyle = DAWN_PALETTE.crimson;
       ctx.fillRect(Math.round(sx - 4 + sway), Math.round(sy - 9), 4, 5);
       ctx.fillRect(Math.round(sx + sway), Math.round(sy - 7), 4, 4);
+      ctx.globalAlpha = 0.36;
       ctx.fillStyle = DAWN_PALETTE.cream;
       ctx.fillRect(Math.round(sx - 3 + sway), Math.round(sy - 8), 2, 3);
       ctx.fillRect(Math.round(sx + 1 + sway), Math.round(sy - 6), 2, 2);
     }
   }
+
+  ctx.globalAlpha = 1;
 }
