@@ -191,6 +191,7 @@ export class GameEngine {
     this.updateSpawning(safeDt);
     this.updateBullets(safeDt, stats, sounds);
     this.updateEnemies(safeDt, stats, sounds);
+    this.updateActiveFireHurricanes(safeDt);
     this.updateEnemyBullets(safeDt, sounds);
     this.updateGems(safeDt, stats, sounds);
     this.updateChests(sounds);
@@ -500,7 +501,7 @@ export class GameEngine {
 
   private triggerShotgunFireWave(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
     const p = this.state.player;
-    const radius = 108;
+    const radius = BALANCE_LIMITS.SHOTGUN_WAVE_RADIUS;
     const waveDmg = Math.round(
       calculateElementalDamage(18, stats.totalShotDamage, 0.12, 14) * stats.elementalDamageMultiplier
     );
@@ -520,24 +521,26 @@ export class GameEngine {
       radius: 16,
       maxRadius: radius,
       color: DAWN_PALETTE.crimson,
-      life: 1.85,
-      maxLife: 1.85,
+      life: BALANCE_LIMITS.SHOTGUN_WAVE_DURATION,
+      maxLife: BALANCE_LIMITS.SHOTGUN_WAVE_DURATION,
       kind: 'fire_hurricane'
     });
     this.addShake(4.2);
 
-    const rSq = radius * radius;
     for (const enemy of this.state.enemies) {
       if (enemy.hp <= 0) continue;
       const dx = enemy.x - p.x;
       const dy = enemy.y - p.y;
+      const hitRadius = radius + enemy.radius;
       const dSq = dx * dx + dy * dy;
-      if (dSq <= rSq) {
+      if (dSq <= hitRadius * hitRadius) {
         enemy.hp -= waveDmg;
         enemy.hitFlashTimer = 0.1;
         this.applyBurn(enemy);
         const d = Math.sqrt(dSq) || 1;
-        const push = enemy.isBoss ? 14 : 46;
+        const push = enemy.isBoss
+          ? BALANCE_LIMITS.SHOTGUN_WAVE_BOSS_INITIAL_PUSH
+          : BALANCE_LIMITS.SHOTGUN_WAVE_INITIAL_PUSH;
         enemy.x += (dx / d) * push;
         enemy.y += (dy / d) * push;
       }
@@ -928,6 +931,39 @@ export class GameEngine {
       zones[writeIdx++] = z;
     }
     zones.length = writeIdx;
+  }
+
+  private updateActiveFireHurricanes(dt: number): void {
+    const waves = this.state.shockwaves;
+    for (let i = 0; i < waves.length; i++) {
+      const sw = waves[i];
+      if (
+        sw.kind !== 'fire_hurricane' ||
+        sw.life <= BALANCE_LIMITS.SHOTGUN_HURRICANE_ACTIVE_MIN_LIFE
+      ) {
+        continue;
+      }
+
+      for (const enemy of this.state.enemies) {
+        if (enemy.hp <= 0) continue;
+        const dx = enemy.x - sw.x;
+        const dy = enemy.y - sw.y;
+        const hitRadius = sw.maxRadius + enemy.radius;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > hitRadius * hitRadius) continue;
+
+        const d = Math.sqrt(dSq) || 1;
+        const pushSpeed = enemy.isBoss
+          ? BALANCE_LIMITS.SHOTGUN_HURRICANE_BOSS_PUSH_SPEED
+          : BALANCE_LIMITS.SHOTGUN_HURRICANE_PUSH_SPEED;
+        enemy.x += (dx / d) * pushSpeed * dt;
+        enemy.y += (dy / d) * pushSpeed * dt;
+
+        if (enemy.burnTimer <= 0) {
+          this.applyBurn(enemy);
+        }
+      }
+    }
   }
 
   private updateSpawning(dt: number): void {

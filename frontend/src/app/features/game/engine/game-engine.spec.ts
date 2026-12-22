@@ -124,6 +124,44 @@ describe('GameEngine (Till Dawn)', () => {
     expect(shg.getState().player.chainLightningCooldown).toBeGreaterThan(0);
   });
 
+  it('step_EscopetaOndaIncendiaria_EmpujaYQuemaEnBordeVisualYMantieneBrechaMientrasGiraElHuracan', () => {
+    // Arrange: avanzar recarga de Escopeta hasta justo antes de completar, y situar enemigo en el borde visual (118 px <= 108 + 14)
+    const shg = new GameEngine({}, GameMother.crearRng([0.5]), 'shotgun');
+    const mut = shg.getState() as {
+      player: { ammo: number; reloadTimer: number };
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    mut.player.ammo = 1;
+    shg.step(0.02, GameMother.crearInput({ reloadRequested: true }));
+    mut.player.reloadTimer = 0.02;
+    mut.enemies.push(
+      GameMother.crearEnemy({ id: 701, x: 118, y: 0, radius: 14, hp: 300, maxHp: 300, speed: 90 })
+    );
+
+    // Act 1: completar recarga para detonar Onda Incendiaria sobre el enemigo del borde visual
+    shg.step(0.03, GameMother.crearInput());
+
+    const rimEnemy = shg.getState().enemies.find((e) => e.id === 701);
+    expect(rimEnemy).toBeDefined();
+    expect(rimEnemy!.burnTimer).toBeGreaterThan(2.5);
+    expect(rimEnemy!.x).toBeGreaterThan(165); // empujado +56 px desde 118 px
+
+    // Act 2: un enemigo nuevo entra dentro del huracán mientras sigue activo (life > 0.55)
+    mut.enemies.push(
+      GameMother.crearEnemy({ id: 702, x: 90, y: 0, radius: 14, hp: 300, maxHp: 300, speed: 90 })
+    );
+    const xBefore = 90;
+    for (let i = 0; i < 10; i++) {
+      shg.step(0.05, GameMother.crearInput());
+    }
+
+    const intruder = shg.getState().enemies.find((e) => e.id === 702);
+    // Assert 2: el huracán activo lo frena/empuja hacia afuera (> 90 px) y lo prende fuego
+    expect(intruder).toBeDefined();
+    expect(intruder!.x).toBeGreaterThan(xBefore);
+    expect(intruder!.burnTimer).toBeGreaterThan(0);
+  });
+
   it('step_PasivasUnicasDeEscopetaRevolverYSmg_SeActivanCorrectamente', () => {
     // 1. Revólver empieza con +2 rerolls extra (4 totales)
     const revEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
