@@ -29,6 +29,41 @@
     <h1 class="title">ASCII SURVIVOR</h1>
     <p class="subtitle">SOBREVIVÍ 20 MINUTOS HASTA EL AMANECER</p>
 
+    <div class="hero-roster-grid" role="radiogroup" aria-label="Personaje">
+      @for (hero of heroes; track hero.id) {
+        <button
+          type="button"
+          class="hero-card"
+          [class.hero-card--active]="selectedHero() === hero.id"
+          [class.hero-card--crimson]="hero.accent === 'crimson'"
+          (click)="selectedHero.set(hero.id)"
+        >
+          <div class="hero-portrait-socket" aria-hidden="true">
+            @if (heroPortraitUrl(hero.id); as portraitSrc) {
+              <img class="hero-portrait-img" [src]="portraitSrc" [alt]="hero.name" />
+            } @else {
+              <span class="hero-portrait-fallback">{{ hero.tag }}</span>
+            }
+          </div>
+          <div class="hero-card-body">
+            <div class="hero-card-head">
+              <span class="weapon-tag" [class.hero-tag--sage]="hero.accent === 'cream'">{{ hero.tag }}</span>
+              <strong>{{ hero.name }}</strong>
+            </div>
+            <span class="hero-card-title">{{ hero.title }}</span>
+            <p class="weapon-desc">{{ hero.description }}</p>
+            <div class="weapon-passive">
+              <span class="weapon-passive-title">
+                <app-dawn-icon name="soul" tone="crimson" [size]="11" />
+                {{ hero.passiveName }}
+              </span>
+              <span class="weapon-passive-desc">{{ hero.passiveDescription }}</span>
+            </div>
+          </div>
+        </button>
+      }
+    </div>
+
     <div class="weapon-grid" role="radiogroup" aria-label="Arma principal">
       @for (weapon of weapons; track weapon.id) {
         <button

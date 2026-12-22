@@ -12,7 +12,7 @@ import {
   buildOwnedUpgradesList,
   buildSynergyGuide
 } from '../engine/build-codex';
-import { UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
+import { HERO_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
 import { BALANCE_LIMITS, calculateXpToNextLevel } from '../engine/combat-balance';
 import { GameEngine } from '../engine/game-engine';
 import {
@@ -25,6 +25,8 @@ import {
   BossChestOption,
   ChestReward,
   GamePhase,
+  HeroDefinition,
+  HeroId,
   InputState,
   PrimaryWeaponDefinition,
   PrimaryWeaponId,
@@ -149,6 +151,7 @@ export class GamePresenter {
   readonly isReloading = signal(false);
   readonly weaponName = signal('Revólver del Errante');
   readonly currentWeapon = signal<PrimaryWeaponDefinition>(WEAPON_CATALOG.revolver);
+  readonly currentHero = signal<HeroDefinition>(HERO_CATALOG.mage);
   readonly rerollsLeft = signal(4);
   readonly hasHolyShield = signal(false);
   readonly holyShieldReady = signal(false);
@@ -233,7 +236,11 @@ export class GamePresenter {
     return Array.from({ length: max }, (_, idx) => idx < filled);
   });
 
-  start(canvas: HTMLCanvasElement, weaponId: PrimaryWeaponId = 'revolver'): void {
+  start(
+    canvas: HTMLCanvasElement,
+    weaponId: PrimaryWeaponId = 'revolver',
+    heroId: HeroId = 'mage'
+  ): void {
     this.stop();
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
@@ -254,7 +261,8 @@ export class GamePresenter {
       });
     }
 
-    this.engine.reset(weaponId);
+    this.engine.reset(weaponId, heroId);
+    this.currentHero.set(HERO_CATALOG[heroId]);
     this.pauseSubView.set('menu');
     this.lastObservedPhase = 'playing';
     this.modalUnlockAtMs = 0;
@@ -359,8 +367,9 @@ export class GamePresenter {
     this.clearAllInput();
   }
 
-  restart(weaponId: PrimaryWeaponId = 'revolver'): void {
-    this.engine.reset(weaponId);
+  restart(weaponId: PrimaryWeaponId = 'revolver', heroId: HeroId = 'mage'): void {
+    this.engine.reset(weaponId, heroId);
+    this.currentHero.set(HERO_CATALOG[heroId]);
     this.pauseSubView.set('menu');
     this.lastObservedPhase = 'playing';
     this.modalUnlockAtMs = 0;

@@ -15,6 +15,14 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-20] Enemigos inmovilizados por Raíces del Pantano se deslizaban por separación suave entre hordas
+- **Síntoma:** En `step_MagoErrante_AlternaCuatroElementosSinRepetirYRaicesInmovilizanComunesYSoloRalentizanJefe`, un enemigo común afectado por `rootTimer > 0` seguía desplazándose (`140 → 139.955 px`) al cruzarse con el Jefe u otros enemigos.
+- **Causa raíz:** El bloque de separación suave entre enemigos en `GameEngine.updateEnemies()` desplazaba ambos cuerpos (`a` y `b`) sin verificar si alguno estaba enraizado (`rootTimer > 0`).
+- **Solución:**
+  - `game-engine.ts`: la separación suave omite modificar posición de entidades con `rootTimer > 0` (los enemigos libres se apartan alrededor del objetivo anclado al suelo).
+  - `game-engine.spec.ts`: `step_CaminarSinPararEnUnaSolaDireccion_ReubicaEnemigosLejanosYMantienePresion` actualizado para usar `'ishamel'` y aislar la lógica de reubicación sin que el Ciclo Elemental del Mago mate `54/110` enemigos apilados al caminar sin disparar.
+- **Tests de regresión:** `step_MagoErrante_AlternaCuatroElementosSinRepetirYRaicesInmovilizanComunesYSoloRalentizanJefe` y `step_CaminarSinPararEnUnaSolaDireccion_ReubicaEnemigosLejanosYMantienePresion` (`game-engine.spec.ts`).
+
 ### [FIXED-19] Personaje detenido al recargar o hacer clic derecho mientras se mantiene movimiento (`WASD` / táctil)
 - **Síntoma:** Al jugar con teclado y ratón (y también al tocar el botón `R` en móvil), había situaciones donde el personaje dejaba de moverse durante la recarga aunque el jugador siguiera manteniendo `WASD` o el joystick izquierdo.
 - **Causa raíz:**

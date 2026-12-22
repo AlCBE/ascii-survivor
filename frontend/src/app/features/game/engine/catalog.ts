@@ -1,4 +1,6 @@
 import {
+  HeroDefinition,
+  HeroId,
   PrimaryWeaponDefinition,
   PrimaryWeaponId,
   SynergyDefinition,
@@ -6,6 +8,33 @@ import {
   UpgradeDefinition,
   UpgradeId
 } from '../models/game.models';
+
+export const HERO_CATALOG: Record<HeroId, HeroDefinition> = {
+  mage: {
+    id: 'mage',
+    name: 'Mago Errante',
+    tag: 'MAG',
+    title: 'Arcanista del Ciclo',
+    description: 'Canalizador clásico que alterna los 4 elementos en plena batalla.',
+    passiveName: 'Ciclo Elemental',
+    passiveDescription:
+      'Cada 4.5s lanza al azar Llamaradas, Lluvia de Escarcha, Rayos rebotantes o Raíces de Naturaleza (inmoviliza comunes). Escala con Daño Elemental.',
+    accent: 'cream'
+  },
+  ishamel: {
+    id: 'ishamel',
+    name: 'Ishamel',
+    tag: 'ISH',
+    title: 'Comandante Dracónica',
+    description: 'Comandante pelirroja que convierte sus disparos en dragones ígneos.',
+    passiveName: 'Aliento Dracónico',
+    passiveDescription:
+      'Sus balas-dragón infligen 100% daño de bala (incluyendo rebotes). Toda la línea de fuego dejada al volar y rebotar quema con 100% Daño de Invocación.',
+    accent: 'crimson'
+  }
+};
+
+export const ALL_HERO_IDS: readonly HeroId[] = ['mage', 'ishamel'];
 
 export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = {
   revolver: {

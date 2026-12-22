@@ -3,8 +3,9 @@ import { Router } from '@angular/router';
 import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/build-codex-panel.component';
-import { ALL_WEAPON_IDS, WEAPON_CATALOG } from '../game/engine/catalog';
-import { PrimaryWeaponId } from '../game/models/game.models';
+import { ALL_HERO_IDS, ALL_WEAPON_IDS, HERO_CATALOG, WEAPON_CATALOG } from '../game/engine/catalog';
+import { HeroId, PrimaryWeaponId } from '../game/models/game.models';
+import { getHeroPortraitDataUrl } from '../game/rendering/hero-character-renderer';
 import {
   DAWN_SPRITE_ATLAS,
   DAWN_SPRITE_SHEET_HEIGHT,
@@ -27,10 +28,16 @@ export class HomePage implements OnInit {
   readonly presenter = inject(HomePresenter);
   private readonly router = inject(Router);
 
+  readonly selectedHero = signal<HeroId>('mage');
   readonly selectedWeapon = signal<PrimaryWeaponId>('revolver');
   readonly showCodex = signal(false);
   readonly showPatchNotes = signal(false);
+  readonly heroes = ALL_HERO_IDS.map((id) => HERO_CATALOG[id]);
   readonly weapons = ALL_WEAPON_IDS.map((id) => WEAPON_CATALOG[id]);
+
+  heroPortraitUrl(heroId: HeroId): string | null {
+    return getHeroPortraitDataUrl(heroId);
+  }
 
   weaponSpriteStyle(weaponId: PrimaryWeaponId): Record<string, string> {
     const frame = DAWN_SPRITE_ATLAS[WEAPON_ICON_SPRITE_MAP[weaponId]];
@@ -74,7 +81,10 @@ export class HomePage implements OnInit {
     }
 
     void this.router.navigate(['/play'], {
-      queryParams: { weapon: this.selectedWeapon() }
+      queryParams: {
+        hero: this.selectedHero(),
+        weapon: this.selectedWeapon()
+      }
     });
   }
 }

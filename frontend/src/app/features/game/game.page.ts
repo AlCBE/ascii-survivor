@@ -13,8 +13,8 @@ import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.c
 import { DawnUpgradeIconComponent } from '../../shared/components/dawn-upgrade-icon/dawn-upgrade-icon.component';
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { BuildCodexPanelComponent } from './components/build-codex-panel/build-codex-panel.component';
-import { ALL_WEAPON_IDS } from './engine/catalog';
-import { PrimaryWeaponId } from './models/game.models';
+import { ALL_HERO_IDS, ALL_WEAPON_IDS } from './engine/catalog';
+import { HeroId, PrimaryWeaponId } from './models/game.models';
 import { TouchControlTarget } from './models/touch-config.models';
 import { GamePresenter } from './presenter/game.presenter';
 
@@ -41,6 +41,7 @@ export class GamePage implements AfterViewInit, OnDestroy {
   private readonly canvasRef!: ElementRef<HTMLCanvasElement>;
 
   private startingWeapon: PrimaryWeaponId = 'revolver';
+  private startingHero: HeroId = 'mage';
   readonly draggingTarget = signal<TouchControlTarget | null>(null);
 
   ngAfterViewInit(): void {
@@ -48,8 +49,12 @@ export class GamePage implements AfterViewInit, OnDestroy {
     if (paramWeapon && ALL_WEAPON_IDS.includes(paramWeapon)) {
       this.startingWeapon = paramWeapon;
     }
+    const paramHero = this.route.snapshot.queryParamMap.get('hero') as HeroId | null;
+    if (paramHero && ALL_HERO_IDS.includes(paramHero)) {
+      this.startingHero = paramHero;
+    }
 
-    this.presenter.start(this.canvasRef.nativeElement, this.startingWeapon);
+    this.presenter.start(this.canvasRef.nativeElement, this.startingWeapon, this.startingHero);
   }
 
   ngOnDestroy(): void {
@@ -83,7 +88,7 @@ export class GamePage implements AfterViewInit, OnDestroy {
   }
 
   restart(): void {
-    this.presenter.restart(this.startingWeapon);
+    this.presenter.restart(this.startingWeapon, this.startingHero);
   }
 
   goHome(): void {

@@ -6,6 +6,10 @@ export const DAWN_PALETTE = {
   crimson: '#F2506E'
 } as const;
 
+export type HeroId = 'mage' | 'ishamel';
+
+export type MageElement = 'fire' | 'frost' | 'lightning' | 'nature';
+
 export type PrimaryWeaponId = 'revolver' | 'shotgun' | 'crossbow' | 'smg';
 
 export type WeaponRoleProfile = 'balanced' | 'close_burst' | 'piercing_slow' | 'rapid_proc';
@@ -151,6 +155,17 @@ export interface Rng {
   next(): number;
 }
 
+export interface HeroDefinition {
+  id: HeroId;
+  name: string;
+  tag: string;
+  title: string;
+  description: string;
+  passiveName: string;
+  passiveDescription: string;
+  accent: 'cream' | 'sage' | 'crimson';
+}
+
 export interface PrimaryWeaponDefinition {
   id: PrimaryWeaponId;
   name: string;
@@ -274,6 +289,10 @@ export interface PlayerState {
   maxHearts: number;
   invulnerableTimer: number;
   weaponId: PrimaryWeaponId;
+  heroId: HeroId;
+  mageElementTimer: number;
+  lastMageElement: MageElement | null;
+  pendingMageElement: MageElement | null;
   ammo: number;
   maxAmmo: number;
   isReloading: boolean;
@@ -337,6 +356,10 @@ export interface EnemyState {
   scytheHitCooldown: number;
   vortexExposureTimer: number;
   vortexResistTimer: number;
+  dragonTrailCooldown: number;
+  rootTimer: number;
+  rootResistTimer: number;
+  rootTickCooldown: number;
   animPhase: number;
   attackAnimTimer: number;
   meleeAnimCooldown: number;
@@ -371,6 +394,8 @@ export interface BulletState {
   isFrostShard: boolean;
   isSplinter: boolean;
   isEmpowered?: boolean;
+  isDragon?: boolean;
+  trailSegmentId?: number;
   hitEnemyIds: number[];
 }
 
@@ -394,6 +419,26 @@ export interface GravityVortexState {
 }
 
 export interface FrostZoneState {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface FireTrailSegmentState {
+  id: number;
+  bulletId: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  halfWidth: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface RootZoneState {
   x: number;
   y: number;
   radius: number;
@@ -516,6 +561,8 @@ export interface GameState {
   enemyBullets: EnemyBulletState[];
   vortices: GravityVortexState[];
   frostZones: FrostZoneState[];
+  fireTrails: FireTrailSegmentState[];
+  rootZones: RootZoneState[];
   lightningArcs: LightningArcState[];
   shockwaves: ShockwaveState[];
   gems: XpGemState[];

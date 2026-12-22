@@ -11,6 +11,14 @@ import {
   drawGothicNightAtmosphere
 } from './gothic-ground-renderer';
 import {
+  drawDragonBullet,
+  drawEnemyRootOverlay,
+  drawFireTrails,
+  drawIshamelHeroSprite,
+  drawMageElementTelegraph,
+  drawRootZones
+} from './hero-character-renderer';
+import {
   drawMobileAimIndicator
 } from './mobile-aim-renderer';
 import { pixelSpriteStore } from './pixel-sprite-store';
@@ -222,6 +230,8 @@ export function renderDawnFrame(
   const camY = baseCamY + shakeY;
 
   drawGothicGround(ctx, width, height, camX, camY, state.elapsedSeconds);
+  drawRootZones(ctx, state, camX, camY, width, height);
+  drawFireTrails(ctx, state, camX, camY, width, height);
   drawFrostZones(ctx, state, camX, camY);
   drawVortices(ctx, state, camX, camY, width, height);
   drawShockwaves(ctx, state, camX, camY);
@@ -628,6 +638,7 @@ function drawEnemiesCached(
           pose.tiltRad
         );
         drawEnemyAttackFx(ctx, e, sx, sy, pose);
+        drawEnemyRootOverlay(ctx, e, sx, sy);
 
         if (e.isBoss) {
           drawBossHpBar(ctx, e, sx, sy, drawH * frame.anchorY + 18);
@@ -641,6 +652,7 @@ function drawEnemiesCached(
     if (sprite) {
       ctx.drawImage(sprite, sx - sprite.width / 2, sy + bob - sprite.height / 2);
     }
+    drawEnemyRootOverlay(ctx, e, sx, sy);
 
     if (e.isBoss) {
       drawBossHpBar(ctx, e, sx, sy, e.radius + 22);
@@ -771,15 +783,19 @@ function drawHero(
 
   const walkBeat = Math.floor(Math.abs(p.walkPhase) / 1.55) % HERO_WALK_SEQUENCE.length;
   const heroSpriteId: DawnSpriteId = isMoving ? HERO_WALK_SEQUENCE[walkBeat] : 'hero_0';
-  const heroSprite = pixelSpriteStore.getSprite(heroSpriteId, blink ? 'flash' : 'normal');
+  const isIshamel = p.heroId === 'ishamel';
+  const heroSprite = isIshamel
+    ? null
+    : pixelSpriteStore.getSprite(heroSpriteId, blink ? 'flash' : 'normal');
   const weaponSpriteId = WEAPON_SPRITE_MAP[p.weaponId];
   const weaponSprite = pixelSpriteStore.getSprite(weaponSpriteId, 'normal');
 
   drawDemonicRevolverAura(ctx, sx, sy + bob, p.aimAngle, p, state.elapsedSeconds);
+  drawMageElementTelegraph(ctx, sx, sy + bob, state);
 
   ctx.fillStyle = 'rgba(37, 33, 48, 0.65)';
   ctx.beginPath();
-  ctx.ellipse(sx, sy + (heroSprite ? 20 : 15), heroSprite ? 16 : 13, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(sx, sy + (heroSprite || isIshamel ? 20 : 15), heroSprite || isIshamel ? 16 : 13, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Polvo discreto en los talones al caminar
@@ -801,16 +817,20 @@ function drawHero(
     ctx.globalAlpha = 1;
   }
 
-  if (heroSprite) {
-    drawAnchoredPixelSprite(
-      ctx,
-      heroSprite,
-      DAWN_SPRITE_ATLAS[heroSpriteId],
-      sx,
-      sy + bob,
-      facingLeft,
-      heroTilt
-    );
+  if (heroSprite || isIshamel) {
+    if (isIshamel) {
+      drawIshamelHeroSprite(ctx, sx, sy + bob, walkBeat, isMoving, facingLeft, heroTilt, blink);
+    } else if (heroSprite) {
+      drawAnchoredPixelSprite(
+        ctx,
+        heroSprite,
+        DAWN_SPRITE_ATLAS[heroSpriteId],
+        sx,
+        sy + bob,
+        facingLeft,
+        heroTilt
+      );
+    }
 
     if (weaponSprite) {
       const wFrame = DAWN_SPRITE_ATLAS[weaponSpriteId];
@@ -955,7 +975,7 @@ function drawBullets(
   ctx.fillStyle = DAWN_PALETTE.cream;
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
-    if (b.isFireball || b.isEmpowered) continue;
+    if (b.isFireball || b.isEmpowered || b.isDragon) continue;
     const sx = b.x - camX;
     const sy = b.y - camY;
     if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
@@ -966,12 +986,22 @@ function drawBullets(
   ctx.fillStyle = DAWN_PALETTE.crimson;
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
-    if (!b.isFireball || b.isEmpowered) continue;
+    if (!b.isFireball || b.isEmpowered || b.isDragon) continue;
     const sx = b.x - camX;
     const sy = b.y - camY;
     if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
     const d = b.radius * 1.4;
     ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
+  }
+
+  // Balas-dragón de Ishamel (silueta pixel-art de dragón de fuego)
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (!b.isDragon || b.isEmpowered) continue;
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -44 || sx > width + 44 || sy < -44 || sy > height + 44) continue;
+    drawDragonBullet(ctx, b, camX, camY, state.elapsedSeconds);
   }
 
   // Balas demoníacas "As bajo la Manga" (cometas en fuego rojo pixel-art)
@@ -997,7 +1027,7 @@ function strokeBulletBatch(
   let hasAny = false;
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
-    if (b.isEmpowered) continue;
+    if (b.isEmpowered || b.isDragon) continue;
     const bGroup = b.isFireball ? 'crimson' : b.fromGhost || b.isFrostShard ? 'sage' : 'cream';
     if (bGroup !== group) continue;
     const sx = b.x - camX;

@@ -435,10 +435,12 @@ describe('GameEngine (Till Dawn)', () => {
 
   it('step_CaminarSinPararEnUnaSolaDireccion_ReubicaEnemigosLejanosYMantienePresion', () => {
     // Arrange: 110 enemigos (MAX_ENEMIES) rezagados lejos detrás del jugador (-1300px)
+    // Usamos Ishamel para aislar la reubicación sin que el Ciclo Elemental del Mago mate la horda al caminar sin disparar
     const engine = new GameEngine(
       { startingHearts: 99 },
       GameMother.crearRng([0.1, 0.35, 0.65, 0.9]),
-      'revolver'
+      'revolver',
+      'ishamel'
     );
     const mutable = engine.getState() as { enemies: unknown[] };
     for (let i = 0; i < 110; i++) {
@@ -920,5 +922,123 @@ describe('GameEngine (Till Dawn)', () => {
     const arcs = smg.getState().lightningArcs;
     expect(arcs.some((a) => a.isDivineStrike === true)).toBe(true);
     expect(arcs.some((a) => a.isDivineStrike === false)).toBe(true);
+  });
+
+  it('step_IshamelBalaDragon_ImpactoYReboteSonDanoDeBalaYEstelaQuemaSoloConDanoDeInvocacion', () => {
+    // Arrange: Ishamel con Revólver + Rebote; comprobamos separación estricta bala vs invocación
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'ishamel');
+    const mut = engine.getState() as {
+      spawnTimer: number;
+      player: { upgrades: Record<string, number>; bossTomes: string[] };
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    mut.spawnTimer = 999;
+    mut.player.upgrades = { heavy_caliber: 1, ricochet: 1 };
+    mut.player.bossTomes = ['spectral_legion']; // +40% summonDamageMultiplier (no afecta daño de bala)
+
+    const target1 = GameMother.crearEnemy({ id: 701, x: 95, y: 0, speed: 0, hp: 200, maxHp: 200 });
+    const target2 = GameMother.crearEnemy({ id: 702, x: 160, y: 90, speed: 0, hp: 200, maxHp: 200 });
+    mut.enemies.push(target1, target2);
+
+    // Act: dispara bala-dragón que golpea target1, rebota hacia target2 y deja 2 líneas de fuego
+    engine.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    expect(engine.getState().bullets[0].isDragon).toBe(true);
+    const bulletDmg = engine.getCombatStats().damage;
+    expect(bulletDmg).toBe(Math.round(24 * 1.25)); // +25% heavy_caliber, 0% spectral_legion
+
+    for (let i = 0; i < 20; i++) {
+      engine.step(0.02, GameMother.crearInput());
+    }
+
+    // Assert 1: se crearon >= 2 segmentos independientes de fuego (vuelo inicial + rebote)
+    expect(engine.getState().fireTrails.length).toBeGreaterThanOrEqual(2);
+    expect(engine.getState().fireTrails.length).toBeLessThanOrEqual(
+      BALANCE_LIMITS.MAX_FIRE_TRAIL_SEGMENTS
+    );
+
+    // Assert 2: el daño de estela sobre un enemigo nuevo que SOLO pisa el fuego escala 100% con invocación
+    const seg = engine.getState().fireTrails[0];
+    const walker = GameMother.crearEnemy({
+      id: 703,
+      x: (seg.x1 + seg.x2) / 2,
+      y: (seg.y1 + seg.y2) / 2,
+      speed: 0,
+      hp: 100,
+      maxHp: 100
+    });
+    mut.enemies.length = 0;
+    mut.enemies.push(walker);
+    const expectedTrailDmg = Math.round(
+      BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * engine.getCombatStats().summonDamageMultiplier
+    );
+    expect(expectedTrailDmg).toBe(Math.round(8 * 1.4)); // 11 (sin heavy_caliber)
+
+    engine.step(0.02, GameMother.crearInput());
+    expect(100 - walker.hp).toBe(expectedTrailDmg);
+    expect(walker.dragonTrailCooldown).toBeGreaterThan(0.3);
+
+    // Assert 3: cooldown anti-exploit impide tick doble inmediato al solaparse líneas
+    engine.step(0.05, GameMother.crearInput());
+    expect(100 - walker.hp).toBe(expectedTrailDmg);
+  });
+
+  it('step_MagoErrante_AlternaCuatroElementosSinRepetirYRaicesInmovilizanComunesYSoloRalentizanJefe', () => {
+    // Arrange: Mago Errante con rng que elige cada elemento sin repetir
+    const engine = new GameEngine({}, GameMother.crearRng([0.99, 0.0, 0.5, 0.99]), 'revolver', 'mage');
+    const mut = engine.getState() as {
+      spawnTimer: number;
+      player: { mageElementTimer: number; lastMageElement: string | null; pendingMageElement: string | null };
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    mut.spawnTimer = 999;
+
+    const common = GameMother.crearEnemy({ id: 801, x: 140, y: 0, speed: 90, hp: 400, maxHp: 400 });
+    const boss = GameMother.crearEnemy({
+      id: 802,
+      kind: 'boss',
+      isBoss: true,
+      x: 155,
+      y: 20,
+      speed: 74,
+      hp: 2000,
+      maxHp: 2000,
+      dashTimer: 99
+    });
+    mut.enemies.push(common, boss);
+
+    // Act 1: forzar telégrafo de Naturaleza (último slot del pool) y lanzar
+    mut.player.lastMageElement = 'fire';
+    mut.player.pendingMageElement = 'nature';
+    mut.player.mageElementTimer = 0.01;
+    engine.step(0.05, GameMother.crearInput());
+
+    // Assert 1: se crearon rootZones, el común quedó rooted (rootTimer > 0) y el Jefe NO quedó stunned
+    expect(engine.getState().rootZones.length).toBeGreaterThanOrEqual(1);
+    expect(engine.getState().rootZones.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_ROOT_ZONES);
+    expect(common.rootTimer).toBeGreaterThan(1.0);
+    expect(boss.rootTimer).toBe(0);
+    expect(boss.chillTimer).toBeGreaterThan(0);
+
+    // Act 2: comprobar que el común rooted NO camina mientras el Jefe SÍ sigue avanzando
+    const commonXBefore = common.x;
+    const bossXBefore = boss.x;
+    engine.step(0.05, GameMother.crearInput());
+    expect(common.x).toBe(commonXBefore);
+    expect(boss.x).toBeLessThan(bossXBefore);
+
+    // Act 3: verificar que los siguientes ciclos no repiten el elemento inmediato anterior
+    const seen = new Set<string>(['nature']);
+    for (let cycle = 0; cycle < 4; cycle++) {
+      const prev = engine.getState().player.lastMageElement;
+      mut.player.mageElementTimer = 0.6;
+      mut.player.pendingMageElement = null;
+      engine.step(0.05, GameMother.crearInput());
+      const pending = engine.getState().player.pendingMageElement;
+      expect(pending).not.toBe(prev);
+      if (pending) seen.add(pending);
+      mut.player.mageElementTimer = 0.01;
+      engine.step(0.05, GameMother.crearInput());
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(2);
   });
 });

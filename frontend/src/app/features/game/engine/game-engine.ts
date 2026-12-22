@@ -8,7 +8,9 @@ import {
   GameSoundEvent,
   GameState,
   GravityVortexState,
+  HeroId,
   InputState,
+  MageElement,
   PrimaryWeaponId,
   Rng,
   UpgradeId
@@ -35,11 +37,12 @@ export class GameEngine {
   constructor(
     config: Partial<GameConfig> = {},
     rng: Rng = { next: () => Math.random() },
-    startingWeapon: PrimaryWeaponId = 'revolver'
+    startingWeapon: PrimaryWeaponId = 'revolver',
+    startingHero: HeroId = 'mage'
   ) {
     this.config = { ...DEFAULT_GAME_CONFIG, ...config };
     this.rng = rng;
-    this.state = this.createInitialState(startingWeapon);
+    this.state = this.createInitialState(startingWeapon, startingHero);
   }
 
   getState(): Readonly<GameState> {
@@ -62,10 +65,10 @@ export class GameEngine {
     });
   }
 
-  reset(startingWeapon: PrimaryWeaponId = 'revolver'): void {
+  reset(startingWeapon: PrimaryWeaponId = 'revolver', startingHero: HeroId = 'mage'): void {
     this.shieldKillsCounter = 0;
     this.shieldReductionUsed = 0;
-    this.state = this.createInitialState(startingWeapon);
+    this.state = this.createInitialState(startingWeapon, startingHero);
   }
 
   togglePause(): void {
@@ -186,9 +189,11 @@ export class GameEngine {
 
     this.updatePlayerMovementAndAim(safeDt, input, stats);
     this.updateWeaponAndReload(safeDt, input, stats, sounds);
+    this.updateMageElementalCycle(safeDt, stats, sounds);
     this.updatePassiveStorm(safeDt, stats, sounds);
     this.updateSummons(safeDt, stats, sounds);
     this.updateVortexAndFrostZones(safeDt, stats);
+    this.updateFireTrailsAndRootZones(safeDt, stats);
     this.updateSpawning(safeDt);
     this.updateBullets(safeDt, stats, sounds);
     this.updateEnemies(safeDt, stats, sounds);
@@ -205,7 +210,7 @@ export class GameEngine {
     return (this.state.player.upgrades[id] ?? 0) > 0;
   }
 
-  private createInitialState(weaponId: PrimaryWeaponId): GameState {
+  private createInitialState(weaponId: PrimaryWeaponId, heroId: HeroId): GameState {
     const weapon = WEAPON_CATALOG[weaponId];
     return {
       phase: 'playing',
@@ -227,6 +232,10 @@ export class GameEngine {
         maxHearts: this.config.startingHearts,
         invulnerableTimer: 0,
         weaponId,
+        heroId,
+        mageElementTimer: BALANCE_LIMITS.MAGE_ELEMENT_INTERVAL,
+        lastMageElement: null,
+        pendingMageElement: null,
         ammo: weapon.magazineSize,
         maxAmmo: weapon.magazineSize,
         isReloading: false,
@@ -273,6 +282,8 @@ export class GameEngine {
       enemyBullets: [],
       vortices: [],
       frostZones: [],
+      fireTrails: [],
+      rootZones: [],
       lightningArcs: [],
       shockwaves: [],
       gems: [],
@@ -629,6 +640,7 @@ export class GameEngine {
     const hasLastStandBonus = isLastBullet && this.hasUpgrade('last_stand');
     const shotDamage = hasLastStandBonus ? Math.round(stats.damage * 1.65) : stats.damage;
     const isEmpoweredShot = p.weaponId === 'revolver' && p.empoweredMagShots > 0;
+    const isDragonShot = p.heroId === 'ishamel';
 
     const muzzleDist = 20;
     const startX = p.x + Math.cos(p.aimAngle) * muzzleDist;
@@ -660,6 +672,7 @@ export class GameEngine {
           isFrostShard: false,
           isSplinter: false,
           isEmpowered: isEmpoweredShot,
+          isDragon: isDragonShot,
           hitEnemyIds: []
         },
         true
@@ -799,6 +812,7 @@ export class GameEngine {
           isFireball: false,
           isFrostShard: false,
           isSplinter: true,
+          isDragon: p.heroId === 'ishamel',
           hitEnemyIds: []
         },
         false
@@ -1081,6 +1095,315 @@ export class GameEngine {
     }
   }
 
+  private updateMageElementalCycle(
+    dt: number,
+    stats: EffectiveCombatStats,
+    sounds: GameSoundEvent[]
+  ): void {
+    const p = this.state.player;
+    if (p.heroId !== 'mage') {
+      return;
+    }
+
+    p.mageElementTimer -= dt;
+    if (
+      p.pendingMageElement === null &&
+      p.mageElementTimer <= BALANCE_LIMITS.MAGE_ELEMENT_TELEGRAPH_SECONDS
+    ) {
+      const pool: MageElement[] = (['fire', 'frost', 'lightning', 'nature'] as MageElement[]).filter(
+        (el) => el !== p.lastMageElement
+      );
+      const idx = Math.min(pool.length - 1, Math.floor(this.rng.next() * pool.length));
+      p.pendingMageElement = pool[idx];
+    }
+
+    if (p.mageElementTimer > 0) {
+      return;
+    }
+
+    const element = p.pendingMageElement ?? 'fire';
+    p.lastMageElement = element;
+    p.pendingMageElement = null;
+    p.mageElementTimer = Math.max(2.0, BALANCE_LIMITS.MAGE_ELEMENT_INTERVAL * stats.cooldownMultiplier);
+    this.castMageElement(element, stats, sounds);
+  }
+
+  private castMageElement(
+    element: MageElement,
+    stats: EffectiveCombatStats,
+    sounds: GameSoundEvent[]
+  ): void {
+    const p = this.state.player;
+    const nearest = this.findNearestEnemy(p.x, p.y, 440);
+    const baseAngle = nearest ? Math.atan2(nearest.y - p.y, nearest.x - p.x) : p.aimAngle;
+
+    if (element === 'fire') {
+      const flareDmg = Math.round(
+        calculateElementalDamage(26, stats.totalShotDamage, 0.18, 22) *
+          stats.elementalDamageMultiplier
+      );
+      for (const offset of [-0.22, 0, 0.22]) {
+        const angle = baseAngle + offset;
+        this.pushPlayerBullet(
+          {
+            id: this.state.nextEntityId++,
+            x: p.x + Math.cos(angle) * 20,
+            y: p.y + Math.sin(angle) * 20,
+            prevX: p.x,
+            prevY: p.y,
+            vx: Math.cos(angle) * 420,
+            vy: Math.sin(angle) * 420,
+            radius: 8,
+            damage: flareDmg,
+            life: 1.05,
+            pierce: 2,
+            bouncesLeft: 0,
+            knockback: 18,
+            fromGhost: false,
+            amplifiedByLens: false,
+            isFireball: true,
+            isFrostShard: false,
+            isSplinter: false,
+            hitEnemyIds: []
+          },
+          false
+        );
+      }
+      this.spawnFloatingText(p.x, p.y - 30, 'LLAMARADA', DAWN_PALETTE.crimson);
+      sounds.push('blast');
+      return;
+    }
+
+    if (element === 'frost') {
+      const chipDmg = Math.round(
+        calculateElementalDamage(12, stats.totalShotDamage, 0.12, 14) *
+          stats.elementalDamageMultiplier
+      );
+      const targets = this.pickScatteredEnemyPositions(3, 155, baseAngle);
+      for (let i = 0; i < targets.length; i++) {
+        const pt = targets[i];
+        if (this.state.frostZones.length >= BALANCE_LIMITS.MAX_FROST_ZONES) {
+          this.state.frostZones.shift();
+        }
+        this.state.frostZones.push({
+          x: pt.x,
+          y: pt.y,
+          radius: 62,
+          life: 2.2,
+          maxLife: 2.2
+        });
+        this.state.shockwaves.push({
+          x: pt.x,
+          y: pt.y,
+          radius: 10,
+          maxRadius: 62,
+          color: DAWN_PALETTE.cream,
+          life: 0.24,
+          maxLife: 0.24
+        });
+        for (const enemy of this.state.enemies) {
+          if (enemy.hp <= 0) continue;
+          const dx = enemy.x - pt.x;
+          const dy = enemy.y - pt.y;
+          if (dx * dx + dy * dy <= 62 * 62) {
+            enemy.hp -= chipDmg;
+            enemy.hitFlashTimer = 0.08;
+            this.applyChill(enemy, stats);
+          }
+        }
+      }
+      this.spawnFloatingText(p.x, p.y - 30, 'ESCARCHA', DAWN_PALETTE.cream);
+      if (!sounds.includes('blast')) sounds.push('blast');
+      return;
+    }
+
+    if (element === 'lightning') {
+      const dmg = this.computeLightningDamage(stats, 0.9);
+      this.triggerLightningBurst(p.x, p.y, 3, dmg, stats, sounds, nearest ?? undefined);
+      this.spawnFloatingText(p.x, p.y - 30, 'TORMENTA', DAWN_PALETTE.cream);
+      return;
+    }
+
+    // Naturaleza: Raíces del Pantano que inmovilizan comunes y ralentizan Jefes
+    const roots = this.pickScatteredEnemyPositions(2, 145, baseAngle);
+    for (let i = 0; i < roots.length; i++) {
+      const pt = roots[i];
+      if (this.state.rootZones.length >= BALANCE_LIMITS.MAX_ROOT_ZONES) {
+        this.state.rootZones.shift();
+      }
+      this.state.rootZones.push({
+        x: pt.x,
+        y: pt.y,
+        radius: BALANCE_LIMITS.ROOT_ZONE_RADIUS,
+        life: BALANCE_LIMITS.ROOT_ZONE_DURATION,
+        maxLife: BALANCE_LIMITS.ROOT_ZONE_DURATION
+      });
+    }
+    this.spawnFloatingText(p.x, p.y - 30, 'RAÍCES', DAWN_PALETTE.sage);
+    if (!sounds.includes('blast')) sounds.push('blast');
+  }
+
+  private pickScatteredEnemyPositions(
+    count: number,
+    fallbackDist: number,
+    fallbackAngle: number
+  ): { x: number; y: number }[] {
+    const p = this.state.player;
+    const chosen: { x: number; y: number }[] = [];
+    const alive = this.state.enemies
+      .filter((e) => e.hp > 0)
+      .sort(
+        (a, b) =>
+          (a.x - p.x) * (a.x - p.x) +
+          (a.y - p.y) * (a.y - p.y) -
+          ((b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y))
+      );
+
+    for (let i = 0; i < alive.length && chosen.length < count; i++) {
+      const e = alive[i];
+      const tooClose = chosen.some(
+        (c) => (c.x - e.x) * (c.x - e.x) + (c.y - e.y) * (c.y - e.y) < 76 * 76
+      );
+      if (!tooClose) {
+        chosen.push({ x: e.x, y: e.y });
+      }
+    }
+
+    while (chosen.length < count) {
+      const step = chosen.length;
+      const spreadAngle = fallbackAngle + (step === 0 ? 0 : step % 2 === 1 ? 0.55 : -0.55);
+      chosen.push({
+        x: p.x + Math.cos(spreadAngle) * (fallbackDist + step * 24),
+        y: p.y + Math.sin(spreadAngle) * (fallbackDist + step * 24)
+      });
+    }
+    return chosen;
+  }
+
+  private extendFireTrailSegment(bullet: BulletState): void {
+    const trails = this.state.fireTrails;
+    if (bullet.trailSegmentId !== undefined) {
+      for (let i = trails.length - 1; i >= 0; i--) {
+        const seg = trails[i];
+        if (seg.id === bullet.trailSegmentId) {
+          seg.x2 = bullet.x;
+          seg.y2 = bullet.y;
+          return;
+        }
+      }
+    }
+
+    if (trails.length >= BALANCE_LIMITS.MAX_FIRE_TRAIL_SEGMENTS) {
+      trails.shift();
+    }
+    const id = this.state.nextEntityId++;
+    bullet.trailSegmentId = id;
+    trails.push({
+      id,
+      bulletId: bullet.id,
+      x1: bullet.prevX,
+      y1: bullet.prevY,
+      x2: bullet.x,
+      y2: bullet.y,
+      halfWidth: BALANCE_LIMITS.FIRE_TRAIL_HALF_WIDTH,
+      life: BALANCE_LIMITS.FIRE_TRAIL_DURATION,
+      maxLife: BALANCE_LIMITS.FIRE_TRAIL_DURATION
+    });
+  }
+
+  private updateFireTrailsAndRootZones(dt: number, stats: EffectiveCombatStats): void {
+    // 1. Estelas de fuego de Ishamel — escalan 100% con Daño de Invocación (cero double-dip de bala)
+    const trails = this.state.fireTrails;
+    if (trails.length > 0) {
+      let tWrite = 0;
+      for (let i = 0; i < trails.length; i++) {
+        const seg = trails[i];
+        seg.life -= dt;
+        if (seg.life > 0) {
+          trails[tWrite++] = seg;
+        }
+      }
+      trails.length = tWrite;
+
+      if (trails.length > 0) {
+        const trailDmg = Math.max(
+          1,
+          Math.round(BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * stats.summonDamageMultiplier)
+        );
+        for (let eIdx = 0; eIdx < this.state.enemies.length; eIdx++) {
+          const enemy = this.state.enemies[eIdx];
+          if (enemy.hp <= 0 || enemy.dragonTrailCooldown > 0) continue;
+
+          for (let sIdx = 0; sIdx < trails.length; sIdx++) {
+            const seg = trails[sIdx];
+            const hitR = enemy.radius + seg.halfWidth;
+            if (distSqPointToSegment(enemy.x, enemy.y, seg.x1, seg.y1, seg.x2, seg.y2) <= hitR * hitR) {
+              enemy.hp -= trailDmg;
+              enemy.hitFlashTimer = 0.08;
+              enemy.dragonTrailCooldown = BALANCE_LIMITS.FIRE_TRAIL_HIT_COOLDOWN;
+              this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 4, `${trailDmg}`, DAWN_PALETTE.crimson);
+              this.spawnParticles(enemy.x, enemy.y, DAWN_PALETTE.crimson, 1, 55);
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Zonas de Raíces de Naturaleza (Mago Errante) — escalan con Daño Elemental
+    const roots = this.state.rootZones;
+    if (roots.length > 0) {
+      let rWrite = 0;
+      for (let i = 0; i < roots.length; i++) {
+        const z = roots[i];
+        z.life -= dt;
+        if (z.life > 0) {
+          roots[rWrite++] = z;
+        }
+      }
+      roots.length = rWrite;
+
+      if (roots.length > 0) {
+        const rootDmg = Math.max(
+          1,
+          Math.round(
+            calculateElementalDamage(10, stats.totalShotDamage, 0.1, 12) *
+              stats.elementalDamageMultiplier
+          )
+        );
+        for (let eIdx = 0; eIdx < this.state.enemies.length; eIdx++) {
+          const enemy = this.state.enemies[eIdx];
+          if (enemy.hp <= 0) continue;
+
+          for (let zIdx = 0; zIdx < roots.length; zIdx++) {
+            const z = roots[zIdx];
+            const dx = enemy.x - z.x;
+            const dy = enemy.y - z.y;
+            const hitR = z.radius + enemy.radius * 0.5;
+            if (dx * dx + dy * dy > hitR * hitR) continue;
+
+            if (enemy.rootResistTimer <= 0) {
+              if (enemy.isBoss) {
+                enemy.chillTimer = Math.max(enemy.chillTimer, BALANCE_LIMITS.ROOT_BOSS_SLOW_DURATION);
+                enemy.rootResistTimer = BALANCE_LIMITS.ROOT_BOSS_COOLDOWN;
+              } else {
+                enemy.rootTimer = BALANCE_LIMITS.ROOT_COMMON_DURATION;
+                enemy.rootResistTimer = BALANCE_LIMITS.ROOT_RESIST_DURATION;
+              }
+            }
+            if (enemy.rootTickCooldown <= 0) {
+              enemy.hp -= rootDmg;
+              enemy.hitFlashTimer = 0.08;
+              enemy.rootTickCooldown = BALANCE_LIMITS.ROOT_TICK_COOLDOWN;
+              this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 6, `${rootDmg}`, DAWN_PALETTE.sage);
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
   private updateSpawning(dt: number): void {
     const p = this.state.player;
 
@@ -1159,6 +1482,10 @@ export class GameEngine {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
+      if (b.isDragon) {
+        this.extendFireTrailSegment(b);
+      }
+
       if (hasLens && !b.fromGhost && !b.amplifiedByLens) {
         const ldx = b.x - lensX;
         const ldy = b.y - lensY;
@@ -1202,6 +1529,10 @@ export class GameEngine {
               const angle = Math.atan2(nextTarget.y - b.y, nextTarget.x - b.x);
               b.vx = Math.cos(angle) * speed;
               b.vy = Math.sin(angle) * speed;
+              if (b.isDragon) {
+                // Abrir una nueva línea de fuego independiente para la trayectoria del rebote
+                b.trailSegmentId = undefined;
+              }
               continue;
             }
           }
@@ -1423,10 +1754,14 @@ export class GameEngine {
           const push = ((minDist - d) / minDist) * 75 * dt;
           const nx = dx / d;
           const ny = dy / d;
-          a.x -= nx * push;
-          a.y -= ny * push;
-          b.x += nx * push;
-          b.y += ny * push;
+          if (a.rootTimer <= 0) {
+            a.x -= nx * push;
+            a.y -= ny * push;
+          }
+          if (b.rootTimer <= 0) {
+            b.x += nx * push;
+            b.y += ny * push;
+          }
         }
       }
     }
@@ -1468,8 +1803,9 @@ export class GameEngine {
       if (enemy.isBoss) {
         this.updateBossBehavior(enemy, dt, toPx / dist, toPy / dist, chillFactor);
       } else {
-        enemy.x += (toPx / dist) * enemy.speed * chillFactor * dt;
-        enemy.y += (toPy / dist) * enemy.speed * chillFactor * dt;
+        const moveFactor = enemy.rootTimer > 0 ? 0 : chillFactor;
+        enemy.x += (toPx / dist) * enemy.speed * moveFactor * dt;
+        enemy.y += (toPy / dist) * enemy.speed * moveFactor * dt;
 
         if (isRangedEnemyKind(enemy.kind)) {
           this.updateFairRangedEnemyAttack(enemy, dt, dist, toPx / dist, toPy / dist, stats, hasBossActive);
@@ -1521,6 +1857,18 @@ export class GameEngine {
     }
     if (enemy.scytheHitCooldown > 0) {
       enemy.scytheHitCooldown = Math.max(0, enemy.scytheHitCooldown - dt);
+    }
+    if (enemy.dragonTrailCooldown > 0) {
+      enemy.dragonTrailCooldown = Math.max(0, enemy.dragonTrailCooldown - dt);
+    }
+    if (enemy.rootTimer > 0) {
+      enemy.rootTimer = Math.max(0, enemy.rootTimer - dt);
+    }
+    if (enemy.rootResistTimer > 0) {
+      enemy.rootResistTimer = Math.max(0, enemy.rootResistTimer - dt);
+    }
+    if (enemy.rootTickCooldown > 0) {
+      enemy.rootTickCooldown = Math.max(0, enemy.rootTickCooldown - dt);
     }
     if (enemy.vortexResistTimer > 0) {
       enemy.vortexResistTimer = Math.max(0, enemy.vortexResistTimer - dt);
@@ -2334,6 +2682,30 @@ export class GameEngine {
   private addShake(amount: number): void {
     this.state.shakeIntensity = Math.min(10, Math.max(this.state.shakeIntensity, amount));
   }
+}
+
+function distSqPointToSegment(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+): number {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const lenSq = vx * vx + vy * vy;
+  if (lenSq <= 0.0001) {
+    const dx = px - x1;
+    const dy = py - y1;
+    return dx * dx + dy * dy;
+  }
+  const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
+  const projX = x1 + t * vx;
+  const projY = y1 + t * vy;
+  const dx = px - projX;
+  const dy = py - projY;
+  return dx * dx + dy * dy;
 }
 
 export function getUpgradeDefinition(id: UpgradeId) {

@@ -20,8 +20,24 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: 'Puntero Móvil Estilo Brawl Stars, Estabilidad Táctil y HUD Compacto',
+    title: 'Personajes Jugables: Ishamel y Mago Errante (Ciclo de 4 Elementos)',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          'Selector de personajes en la pantalla inicial (`2 personajes × 4 armas = 8 combinaciones`), manteniendo intactas las pasivas de cada arma.',
+          'Nueva Comandante Dracónica — **Ishamel** (*Aliento Dracónico*): sprite pixel-art en partida (pelirroja, 3 frames de caminata y capa de comandante) y retrato busto estilo *20 Minutes Till Dawn*. Sus disparos se convierten en dragones de fuego cuyo impacto y rebote cuentan 100 % como daño de bala, mientras toda la línea de fuego dejada en el suelo al volar y rebotar quema con 100 % Daño de Invocación (`MAX_FIRE_TRAIL_SEGMENTS = 72`, CD `0.35s` por enemigo).',
+          'Pasiva renovada del **Mago Errante** (*Ciclo Elemental*): cada `4.5s` (con aviso visual de `0.7s` y sin repetir el elemento anterior) lanza al azar Llamaradas (Fuego), Lluvia de Escarcha (Hielo), Rayos rebotantes (Rayo) o **Raíces del Pantano (Naturaleza)** en verde salvia `#57705D` que inmovilizan enemigos comunes (`1.2s` + fatiga `2.5s`) y ralentizan Jefes (`0.6s`, CD `4.0s`).'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.8.1',
+    date: '2026-12-22',
+    title: 'Puntero Móvil Estilo Brawl Stars, Estabilidad Táctil y HUD Compacto',
     sections: [
       {
         kind: 'added',
