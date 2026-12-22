@@ -7,6 +7,10 @@ import {
   VirtualStickState
 } from '../models/game.models';
 import {
+  drawGothicGround,
+  drawGothicNightAtmosphere
+} from './gothic-ground-renderer';
+import {
   drawMobileAimIndicator
 } from './mobile-aim-renderer';
 import { pixelSpriteStore } from './pixel-sprite-store';
@@ -51,8 +55,6 @@ export interface RenderViewport {
   aimSpreadRad?: number;
 }
 
-const FLOOR_TILE_SIZE = 288;
-const CELL_SIZE = 72;
 const TELEGRAPH_LINE_DASH: number[] = [5, 5];
 const BOSS_TELEGRAPH_LINE_DASH: number[] = [10, 6];
 const SOLID_LINE_DASH: number[] = [];
@@ -62,73 +64,8 @@ const SOLID_LINE_DASH: number[] = [];
  * en lugar de recalcular gradientes radiales, paths vectoriales y cientos de celdas por frame.
  */
 class DawnRenderCache {
-  private floorCanvas: HTMLCanvasElement | null = null;
-  private floorPattern: CanvasPattern | null = null;
   private haloCanvas: HTMLCanvasElement | null = null;
   private enemySprites = new Map<string, HTMLCanvasElement>();
-
-  getFloorPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
-    if (this.floorPattern) return this.floorPattern;
-    if (typeof document === 'undefined') return null;
-
-    const c = document.createElement('canvas');
-    c.width = FLOOR_TILE_SIZE;
-    c.height = FLOOR_TILE_SIZE;
-    const fctx = c.getContext('2d');
-    if (!fctx) return null;
-
-    fctx.fillStyle = DAWN_PALETTE.slate;
-    fctx.fillRect(0, 0, FLOOR_TILE_SIZE, FLOOR_TILE_SIZE);
-
-    fctx.strokeStyle = 'rgba(37, 33, 48, 0.45)';
-    fctx.lineWidth = 1;
-    fctx.beginPath();
-    for (let i = 0; i <= FLOOR_TILE_SIZE; i += CELL_SIZE) {
-      fctx.moveTo(i, 0);
-      fctx.lineTo(i, FLOOR_TILE_SIZE);
-      fctx.moveTo(0, i);
-      fctx.lineTo(FLOOR_TILE_SIZE, i);
-    }
-    fctx.stroke();
-
-    // Detalles de bosque nocturno (#57705D) pre-dibujados una sola vez
-    const tufts: [number, number][] = [
-      [22, 42],
-      [168, 114],
-      [96, 258],
-      [240, 186]
-    ];
-    fctx.fillStyle = DAWN_PALETTE.sage;
-    for (const [tx, ty] of tufts) {
-      fctx.beginPath();
-      fctx.moveTo(tx, ty);
-      fctx.lineTo(tx + 4, ty - 14);
-      fctx.lineTo(tx + 8, ty);
-      fctx.lineTo(tx + 14, ty - 11);
-      fctx.lineTo(tx + 18, ty);
-      fctx.closePath();
-      fctx.fill();
-    }
-
-    const stones: [number, number][] = [
-      [108, 38],
-      [252, 252]
-    ];
-    for (const [sx, sy] of stones) {
-      fctx.fillStyle = DAWN_PALETTE.void;
-      fctx.beginPath();
-      fctx.arc(sx, sy, 11, 0, Math.PI * 2);
-      fctx.fill();
-      fctx.fillStyle = DAWN_PALETTE.sage;
-      fctx.beginPath();
-      fctx.arc(sx - 2, sy - 3, 6, 0, Math.PI * 2);
-      fctx.fill();
-    }
-
-    this.floorCanvas = c;
-    this.floorPattern = ctx.createPattern(c, 'repeat');
-    return this.floorPattern;
-  }
 
   getHaloTexture(): HTMLCanvasElement | null {
     if (this.haloCanvas) return this.haloCanvas;
@@ -284,7 +221,7 @@ export function renderDawnFrame(
   const camX = baseCamX + shakeX;
   const camY = baseCamY + shakeY;
 
-  drawGroundFast(ctx, width, height, camX, camY);
+  drawGothicGround(ctx, width, height, camX, camY, state.elapsedSeconds);
   drawFrostZones(ctx, state, camX, camY);
   drawVortex(ctx, state, camX, camY);
   drawShockwaves(ctx, state, camX, camY);
@@ -310,6 +247,7 @@ export function renderDawnFrame(
     lightRadius
   );
 
+  drawGothicNightAtmosphere(ctx, state, camX, camY, width, height);
   drawXpGemNightGlints(ctx, state, camX, camY, width, height);
   drawGlowingEnemyEyesAndTelegraphs(ctx, state, camX, camY, width, height);
   drawEnemyBullets(ctx, state, camX, camY);
@@ -321,30 +259,6 @@ export function renderDawnFrame(
   } else {
     drawReticle(ctx, mouseX, mouseY, state);
   }
-}
-
-function drawGroundFast(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  camX: number,
-  camY: number
-): void {
-  const pattern = renderCache.getFloorPattern(ctx);
-  if (!pattern) {
-    ctx.fillStyle = DAWN_PALETTE.slate;
-    ctx.fillRect(0, 0, width, height);
-    return;
-  }
-
-  const offsetX = -((camX % FLOOR_TILE_SIZE) + FLOOR_TILE_SIZE) % FLOOR_TILE_SIZE;
-  const offsetY = -((camY % FLOOR_TILE_SIZE) + FLOOR_TILE_SIZE) % FLOOR_TILE_SIZE;
-
-  ctx.save();
-  ctx.translate(offsetX, offsetY);
-  ctx.fillStyle = pattern;
-  ctx.fillRect(-offsetX, -offsetY, width, height);
-  ctx.restore();
 }
 
 function drawFrostZones(

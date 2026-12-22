@@ -27,6 +27,8 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
         kind: 'added',
         label: 'NUEVO',
         items: [
+          'Escenario gótico infinito 100 % plano y caminable en 360° (`gothic-ground-renderer.ts`, caché LRU de chunks `512×512 px` a 60–120 FPS en los 5 colores oficiales): santuario central con rosetón gótico en relieve y velas bajas, caminos de adoquines agrietados, columnas partidas acostadas, arcos colapsados, vitrales rotos, relieves penitentes, círculos arcanos, grietas demoníacas pulsantes y ruinas de scriptorium con grimorios abiertos y páginas sueltas temblando.',
+          'Atmósfera nocturna viva: hierba y helechos mecidos en tiempo real por olas de viento, ceniza/esporas lentas en paralaje y micro-brasas sin ningún muro ni estructura que interfiera con el movimiento.',
           'Puntero direccional móvil proyectado en el suelo estilo Brawl Stars en la paleta oficial de 5 colores: cono dinámico sincronizado con la dispersión real (`spreadRad`) en Escopeta Ceniza y Subfusiles Tormenta, corredor perforante largo con marcas `>>` en Ballesta del Vacío, y línea de precisión con retícula en Revólver del Errante (cambia a carmesí `#F2506E` con As bajo la Manga).',
           'Visibilidad adaptativa del puntero móvil: nítido y de alcance completo al arrastrar el joystick derecho (con respuesta instantánea sin latencia), guía sutil al usar auto-apuntado y línea punteada salvia (`#57705D`) durante la recarga.'
         ]
