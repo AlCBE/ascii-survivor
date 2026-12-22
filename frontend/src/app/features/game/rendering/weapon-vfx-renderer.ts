@@ -506,7 +506,10 @@ export function drawCosmicVortexVfx(
   const fadeOut = Math.min(1, vortex.life / 0.3);
   const life = Math.max(0.05, fadeIn * fadeOut);
   const curR = vortex.radius * (0.3 + life * 0.7);
-  const coreR = Math.max(6, Math.round(22 * life + Math.sin(elapsedSeconds * 10) * 1.5));
+  const coreR = Math.max(
+    6,
+    Math.min(22, Math.round(curR * 0.21)) + Math.round(Math.sin(elapsedSeconds * 10) * 1.5)
+  );
 
   drawVortexBackdropAndStars(ctx, vx, vy, curR, coreR, life, elapsedSeconds);
   drawVortexAccretionArmsAndLens(ctx, vx, vy, curR, coreR, elapsedSeconds);

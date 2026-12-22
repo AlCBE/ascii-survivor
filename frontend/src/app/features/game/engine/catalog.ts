@@ -57,7 +57,8 @@ export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = 
     role: 'piercing_slow',
     description: 'Virotes pesados de alto daño que atraviesan 3 enemigos.',
     passiveName: 'Vórtice Lunar',
-    passiveDescription: 'Cada vez que te quedás sin balas invoca un agujero negro acumulable que agrupa la horda.',
+    passiveDescription:
+      'Al quedarte sin balas invoca un agujero negro acumulable (1.75s, radio 80px) que agrupa la horda sin bucle infinito.',
     startingRerollsBonus: 0,
     damage: 46,
     fireRate: 1.4,

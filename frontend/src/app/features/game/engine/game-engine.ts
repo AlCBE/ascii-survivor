@@ -7,6 +7,7 @@ import {
   GameConfig,
   GameSoundEvent,
   GameState,
+  GravityVortexState,
   InputState,
   PrimaryWeaponId,
   Rng,
@@ -551,6 +552,7 @@ export class GameEngine {
     const vortices = this.state.vortices;
 
     // Priorizar enemigos cercanos que aún no estén atrapados en el núcleo de otro agujero negro activo
+    const trappedRadiusSq = Math.round(BALANCE_LIMITS.VORTEX_RADIUS * 0.6) ** 2;
     let target: EnemyState | null = null;
     let bestDistSq = 380 * 380;
     for (let i = 0; i < this.state.enemies.length; i++) {
@@ -560,7 +562,7 @@ export class GameEngine {
       for (let v = 0; v < vortices.length; v++) {
         const dvx = e.x - vortices[v].x;
         const dvy = e.y - vortices[v].y;
-        if (dvx * dvx + dvy * dvy <= 68 * 68) {
+        if (dvx * dvx + dvy * dvy <= trappedRadiusSq) {
           alreadyTrapped = true;
           break;
         }
@@ -954,39 +956,7 @@ export class GameEngine {
       vortices.length = vWrite;
 
       if (vortices.length > 0) {
-        for (const enemy of this.state.enemies) {
-          if (enemy.hp <= 0) continue;
-          let pullVx = 0;
-          let pullVy = 0;
-          const singlePull = enemy.isBoss
-            ? BALANCE_LIMITS.VORTEX_BOSS_PULL_SPEED
-            : BALANCE_LIMITS.VORTEX_PULL_SPEED;
-
-          for (let v = 0; v < vortices.length; v++) {
-            const vortex = vortices[v];
-            const dx = vortex.x - enemy.x;
-            const dy = vortex.y - enemy.y;
-            const dSq = dx * dx + dy * dy;
-            if (dSq > 16 && dSq <= vortex.radius * vortex.radius) {
-              const d = Math.sqrt(dSq);
-              pullVx += (dx / d) * singlePull;
-              pullVy += (dy / d) * singlePull;
-            }
-          }
-
-          if (pullVx !== 0 || pullVy !== 0) {
-            const maxPull = enemy.isBoss
-              ? BALANCE_LIMITS.VORTEX_BOSS_MAX_TOTAL_PULL_SPEED
-              : BALANCE_LIMITS.VORTEX_MAX_TOTAL_PULL_SPEED;
-            const mag = Math.hypot(pullVx, pullVy);
-            if (mag > maxPull) {
-              pullVx = (pullVx / mag) * maxPull;
-              pullVy = (pullVy / mag) * maxPull;
-            }
-            enemy.x += pullVx * dt;
-            enemy.y += pullVy * dt;
-          }
-        }
+        this.applyVorticesToEnemies(dt, vortices);
       }
     }
 
@@ -1009,6 +979,73 @@ export class GameEngine {
       zones[writeIdx++] = z;
     }
     zones.length = writeIdx;
+  }
+
+  private applyVorticesToEnemies(dt: number, vortices: GravityVortexState[]): void {
+    for (const enemy of this.state.enemies) {
+      if (enemy.hp <= 0) continue;
+
+      let pullVx = 0;
+      let pullVy = 0;
+      let insideAnyVortex = false;
+
+      for (let v = 0; v < vortices.length; v++) {
+        const vortex = vortices[v];
+        const dx = vortex.x - enemy.x;
+        const dy = vortex.y - enemy.y;
+        const dSq = dx * dx + dy * dy;
+        const rSq = vortex.radius * vortex.radius;
+        if (dSq > rSq) continue;
+
+        insideAnyVortex = true;
+        if (dSq <= 16) continue;
+
+        const d = Math.sqrt(dSq);
+        const prox = Math.max(0, 1 - d / vortex.radius);
+        const singlePull = enemy.isBoss
+          ? BALANCE_LIMITS.VORTEX_BOSS_PULL_SPEED
+          : BALANCE_LIMITS.VORTEX_PULL_MIN_SPEED +
+            (BALANCE_LIMITS.VORTEX_PULL_SPEED - BALANCE_LIMITS.VORTEX_PULL_MIN_SPEED) * prox;
+        pullVx += (dx / d) * singlePull;
+        pullVy += (dy / d) * singlePull;
+      }
+
+      if (!insideAnyVortex) {
+        if (enemy.vortexExposureTimer > 0) {
+          enemy.vortexExposureTimer = Math.max(
+            0,
+            enemy.vortexExposureTimer - dt * BALANCE_LIMITS.VORTEX_FATIGUE_DECAY_FACTOR
+          );
+        }
+        continue;
+      }
+
+      // Fatiga Gravitatoria (anti-bucle): tras 1.5s atrapado rompe la órbita con 70% menos tracción
+      if (enemy.vortexResistTimer <= 0) {
+        enemy.vortexExposureTimer += dt;
+        if (enemy.vortexExposureTimer >= BALANCE_LIMITS.VORTEX_FATIGUE_EXPOSURE_SECONDS) {
+          enemy.vortexExposureTimer = 0;
+          enemy.vortexResistTimer = BALANCE_LIMITS.VORTEX_RESIST_DURATION_SECONDS;
+          this.spawnParticles(enemy.x, enemy.y, DAWN_PALETTE.cream, 2, 70);
+        }
+      }
+
+      if (pullVx === 0 && pullVy === 0) continue;
+
+      const maxPull = enemy.isBoss
+        ? BALANCE_LIMITS.VORTEX_BOSS_MAX_TOTAL_PULL_SPEED
+        : BALANCE_LIMITS.VORTEX_MAX_TOTAL_PULL_SPEED;
+      const mag = Math.hypot(pullVx, pullVy);
+      if (mag > maxPull) {
+        pullVx = (pullVx / mag) * maxPull;
+        pullVy = (pullVy / mag) * maxPull;
+      }
+
+      const resistFactor =
+        enemy.vortexResistTimer > 0 ? BALANCE_LIMITS.VORTEX_RESIST_PULL_FACTOR : 1;
+      enemy.x += pullVx * resistFactor * dt;
+      enemy.y += pullVy * resistFactor * dt;
+    }
   }
 
   private updateActiveFireHurricanes(dt: number): void {
@@ -1484,6 +1521,14 @@ export class GameEngine {
     }
     if (enemy.scytheHitCooldown > 0) {
       enemy.scytheHitCooldown = Math.max(0, enemy.scytheHitCooldown - dt);
+    }
+    if (enemy.vortexResistTimer > 0) {
+      enemy.vortexResistTimer = Math.max(0, enemy.vortexResistTimer - dt);
+    } else if (this.state.vortices.length === 0 && enemy.vortexExposureTimer > 0) {
+      enemy.vortexExposureTimer = Math.max(
+        0,
+        enemy.vortexExposureTimer - dt * BALANCE_LIMITS.VORTEX_FATIGUE_DECAY_FACTOR
+      );
     }
 
     if (enemy.burnTimer > 0 && enemy.burnStacks > 0) {

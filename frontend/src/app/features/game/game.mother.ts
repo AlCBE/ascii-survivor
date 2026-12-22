@@ -116,6 +116,8 @@ export class GameMother {
       burnTickTimer: 0,
       frostbiteCooldown: 0,
       scytheHitCooldown: 0,
+      vortexExposureTimer: 0,
+      vortexResistTimer: 0,
       animPhase: 0,
       attackAnimTimer: 0,
       meleeAnimCooldown: 0,

@@ -15,13 +15,15 @@ describe('GameEngine (Till Dawn)', () => {
       if (engine.getState().player.isReloading) break;
     }
 
-    // Assert: entra en recarga al quedarse sin balas e invoca el 1er Vórtice Lunar al instante
+    // Assert: entra en recarga al quedarse sin balas e invoca el 1er Vórtice Lunar táctico (80px, 1.75s)
     expect(engine.getState().player.isReloading).toBe(true);
     expect(engine.getState().player.ammo).toBe(0);
     expect(engine.getState().bullets.length).toBeGreaterThan(0);
     expect(engine.getState().vortices.length).toBe(1);
+    expect(engine.getState().vortices[0].radius).toBe(BALANCE_LIMITS.VORTEX_RADIUS);
+    expect(engine.getState().vortices[0].maxLife).toBe(BALANCE_LIMITS.VORTEX_DURATION);
 
-    // Act: esperar fin de recarga y volver a vaciar el cargador mientras el 1ro sigue vivo (duración 3.4s)
+    // Act: con recarga/cadencia base el vórtice no sostiene un bucle infinito por sí solo
     for (let i = 0; i < 30; i++) {
       engine.step(0.05, GameMother.crearInput());
       if (!engine.getState().player.isReloading) break;
@@ -35,9 +37,8 @@ describe('GameEngine (Till Dawn)', () => {
       if (engine.getState().player.isReloading) break;
     }
 
-    // Assert: coexisten 2 agujeros negros simultáneos en posiciones distintas sin reemplazarse
-    expect(engine.getState().vortices.length).toBe(2);
-    expect(engine.getState().vortices[0].x).not.toBe(engine.getState().vortices[1].x);
+    // Assert: a nivel 1 sin mejoras el 1ro ya expiró al completar el siguiente ciclo (ventana respirable)
+    expect(engine.getState().vortices.length).toBe(1);
   });
 
   it('step_BallestaRecargaManualConBalasRestantes_NoInvocaVorticeLunarYAcumulaMultiplesAlVaciar', () => {
@@ -63,13 +64,128 @@ describe('GameEngine (Till Dawn)', () => {
     // Assert 1: recargar manualmente sin vaciar el cargador NO invoca ningún Agujero Negro
     expect(clean.getState().vortices.length).toBe(0);
 
-    // Act 2: disparar y vaciar repetidamente con la build rápida durante 2.4s (< 3.4s duración de vórtice)
+    // Act 2: disparar y vaciar repetidamente con la build rápida durante 2.4s (duración 1.75s)
     for (let i = 0; i < 60; i++) {
       engine.step(0.04, GameMother.crearInput({ firing: true, aimAngle: i * 0.1 }));
     }
 
-    // Assert 2: se acumulan 3 o más agujeros negros activos al mismo tiempo en pantalla
-    expect(engine.getState().vortices.length).toBeGreaterThanOrEqual(3);
+    // Assert 2: con build de cadencia/recarga siguen coexistiendo múltiples vórtices simultáneos en distintas posiciones
+    const vortices = engine.getState().vortices;
+    expect(vortices.length).toBeGreaterThanOrEqual(2);
+    expect(vortices[0].x).not.toBe(vortices[1].x);
+  });
+
+  it('step_VorticeLunar_AplicaTraccionGradualTopeJefeYFatigaGravitatoriaAntiBucle', () => {
+    // Arrange 1: tracción gradual (borde 75 px vs núcleo 20 px)
+    const gradEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
+    const gradMut = gradEngine.getState() as {
+      spawnTimer: number;
+      vortices: { x: number; y: number; radius: number; life: number; maxLife: number }[];
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    gradMut.spawnTimer = 999;
+    const edgeEnemy = GameMother.crearEnemy({ id: 101, x: 275, y: 0, speed: 0, hp: 500, maxHp: 500 });
+    const coreEnemy = GameMother.crearEnemy({ id: 102, x: 220, y: 0, speed: 0, hp: 500, maxHp: 500 });
+    gradMut.enemies.push(edgeEnemy, coreEnemy);
+    gradMut.vortices.push({ x: 200, y: 0, radius: 80, life: 1.75, maxLife: 1.75 });
+
+    // Act 1
+    gradEngine.step(0.05, GameMother.crearInput());
+
+    // Assert 1: pull en borde (~58 px/s -> ~2.9 px) es menor que cerca del centro (~92 px/s -> ~4.6 px)
+    const edgePull = 275 - edgeEnemy.x;
+    const corePull = 220 - coreEnemy.x;
+    expect(edgePull).toBeGreaterThan(2.5);
+    expect(edgePull).toBeLessThan(3.3);
+    expect(corePull).toBeGreaterThan(edgePull + 1.2);
+
+    // Arrange 2: 3 vórtices apilados sobre común y Jefe (topes duros 115 px/s y 28 px/s)
+    const capEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
+    const capMut = capEngine.getState() as {
+      spawnTimer: number;
+      vortices: { x: number; y: number; radius: number; life: number; maxLife: number }[];
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    capMut.spawnTimer = 999;
+    const common = GameMother.crearEnemy({ id: 201, x: -230, y: 0, speed: 0, hp: 500, maxHp: 500 });
+    const boss = GameMother.crearEnemy({
+      id: 202,
+      kind: 'boss',
+      isBoss: true,
+      x: 170,
+      y: 0,
+      speed: 74,
+      hp: 2000,
+      maxHp: 2000,
+      dashTimer: 99
+    });
+    capMut.enemies.push(common, boss);
+    for (let i = 0; i < 3; i++) {
+      capMut.vortices.push({ x: -200, y: 0, radius: 80, life: 1.75, maxLife: 1.75 });
+      capMut.vortices.push({ x: 200, y: 0, radius: 80, life: 1.75, maxLife: 1.75 });
+    }
+
+    // Act 2
+    const dt = 0.05;
+    capEngine.step(dt, GameMother.crearInput());
+
+    // Assert 2: común limitado a 115 px/s y Jefe sigue avanzando hacia (0,0) pese a 3 vórtices detrás (74 - 28 = 46 px/s)
+    expect(common.x - -230).toBeCloseTo(BALANCE_LIMITS.VORTEX_MAX_TOTAL_PULL_SPEED * dt, 2);
+    expect(boss.x).toBeLessThan(170 - 2.0);
+    expect(170 - boss.x).toBeCloseTo((74 - BALANCE_LIMITS.VORTEX_BOSS_MAX_TOTAL_PULL_SPEED) * dt, 1);
+
+    // Arrange 3: Fatiga Gravitatoria (1.5s atrapado -> 1.4s con 70% menos tracción), incluso en núcleo exacto (d <= 4)
+    const fatigueEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
+    const fatMut = fatigueEngine.getState() as {
+      spawnTimer: number;
+      vortices: { x: number; y: number; radius: number; life: number; maxLife: number }[];
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    fatMut.spawnTimer = 999;
+    const pinned = GameMother.crearEnemy({ id: 301, x: 202, y: 0, speed: 0, hp: 500, maxHp: 500 });
+    const pullable = GameMother.crearEnemy({ id: 302, x: 240, y: 0, speed: 0, hp: 500, maxHp: 500 });
+    fatMut.enemies.push(pinned, pullable);
+    fatMut.vortices.push({ x: 200, y: 0, radius: 80, life: 5.0, maxLife: 5.0 });
+
+    // Act 3a: 1.0s atrapado + brecha de 0.4s sin vórtice (solo decae 0.2s -> queda 0.8s)
+    for (let i = 0; i < 20; i++) {
+      fatigueEngine.step(0.05, GameMother.crearInput());
+    }
+    expect(pinned.vortexExposureTimer).toBeCloseTo(1.0, 2);
+    const savedVortices = [...fatMut.vortices];
+    fatMut.vortices.length = 0;
+    for (let i = 0; i < 8; i++) {
+      fatigueEngine.step(0.05, GameMother.crearInput());
+    }
+    expect(pinned.vortexExposureTimer).toBeCloseTo(0.8, 2);
+
+    // Act 3b: vuelve el vórtice 0.75s -> supera 1.5s y activa resistencia 1.4s
+    fatMut.vortices.push(...savedVortices);
+    for (let i = 0; i < 15; i++) {
+      fatigueEngine.step(0.05, GameMother.crearInput());
+    }
+    expect(pinned.vortexResistTimer).toBeGreaterThan(1.25);
+    expect(pullable.vortexResistTimer).toBeGreaterThan(1.25);
+
+    // Act 3c: comprobar tracción reducida al 30% durante resistencia
+    pullable.x = 240;
+    fatigueEngine.step(0.05, GameMother.crearInput());
+    const expectedNormalPullAtMid =
+      (BALANCE_LIMITS.VORTEX_PULL_MIN_SPEED +
+        (BALANCE_LIMITS.VORTEX_PULL_SPEED - BALANCE_LIMITS.VORTEX_PULL_MIN_SPEED) * 0.5) *
+      0.05;
+    expect(240 - pullable.x).toBeCloseTo(
+      expectedNormalPullAtMid * BALANCE_LIMITS.VORTEX_RESIST_PULL_FACTOR,
+      2
+    );
+
+    // Act 3d: sin vórtices, el temporizador de resistencia expira limpiamente
+    fatMut.vortices.length = 0;
+    for (let i = 0; i < 32; i++) {
+      fatigueEngine.step(0.05, GameMother.crearInput());
+    }
+    expect(pinned.vortexResistTimer).toBe(0);
+    expect(pullable.vortexResistTimer).toBe(0);
   });
 
   it('step_RayoEnCadena_SoloSeActivaPorImpactoDeBalaYRespetaCooldownInterno', () => {

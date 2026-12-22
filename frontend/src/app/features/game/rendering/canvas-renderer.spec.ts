@@ -314,8 +314,8 @@ describe('canvas-renderer (Gemas de XP)', () => {
     state.player.empoweredMagShots = 5;
     state.player.aceIgnitionTimer = 0.9;
     state.vortices.push(
-      { x: 140, y: -30, radius: 118, life: 1.4, maxLife: 3.4 },
-      { x: -120, y: 55, radius: 118, life: 2.6, maxLife: 3.4 }
+      { x: 140, y: -30, radius: 80, life: 0.9, maxLife: 1.75 },
+      { x: -120, y: 55, radius: 80, life: 1.35, maxLife: 1.75 }
     );
     state.shockwaves.push(
       { x: 0, y: 0, radius: 55, maxRadius: 108, color: DAWN_PALETTE.crimson, life: 1.2, maxLife: 1.85, kind: 'fire_hurricane' },

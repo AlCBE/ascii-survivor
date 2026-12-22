@@ -144,6 +144,8 @@ export function createEnemyForWave(
     burnTickTimer: 0,
     frostbiteCooldown: 0,
     scytheHitCooldown: 0,
+    vortexExposureTimer: 0,
+    vortexResistTimer: 0,
     animPhase: rng.next() * Math.PI * 2,
     attackAnimTimer: 0,
     meleeAnimCooldown: 0,

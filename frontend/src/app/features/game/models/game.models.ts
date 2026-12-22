@@ -335,6 +335,8 @@ export interface EnemyState {
   burnTickTimer: number;
   frostbiteCooldown: number;
   scytheHitCooldown: number;
+  vortexExposureTimer: number;
+  vortexResistTimer: number;
   animPhase: number;
   attackAnimTimer: number;
   meleeAnimCooldown: number;

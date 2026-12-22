@@ -138,7 +138,7 @@ Ninguna combinación de mejoras, sinergias o runas permanentes puede cruzar esto
 | Daño por `% HP máximo` a Jefes | `≤ 2%` por activación *(cooldown `≥ 2.0s` por jefe)* | Impide derretir jefes instantáneamente |
 | Recarga gratuita de balas / curación por proc | Cooldown interno obligatorio (`≥ 0.45s` balas / `≥ 25s` corazón) | Evita fuego o vida infinitos sin riesgo |
 | Escudo Sagrado (cooldown mínimo tras reducciones) | `≥ 22s` | Evita invulnerabilidad casi permanente en Acto IV |
-| Pasivas de arma y procs por disparo (Vórtice, Chispa, Bola de Fuego) | Cooldown interno obligatorio (`Vórtice ≥ 4.5s`, `Chispa ≥ 0.22s`, `Bola ≥ 0.55s`, `Último Aliento ≥ 0.80s`) | Impide exploits con armas ultra rápidas o `Mini-Cargador` |
+| Pasivas de arma y procs por disparo (Vórtice, Chispa, Bola de Fuego) | Vórtice Lunar acumulable al vaciar cargador (`1.75s`, radio `80 px`, tracción gradual `55→105 px/s` tope `115 px/s`, Jefes máx. `28 px/s`, fatiga `1.5s → 1.4s` al `30%`); cooldowns internos (`Chispa ≥ 0.22s`, `Bola ≥ 0.55s`, `Último Aliento ≥ 0.80s`) | Permite builds divertidas sin bucles infinitos de control ni bloqueo de Jefes |
 | Daño plano en mejoras (`+X` por bala) | **Prohibido en mejoras globales** (usar `%` relativo) | Evita multiplicar desproporcionadamente a `SMG` / `Escopeta` |
 | Velocidad del jugador máxima | `≤ 390 px/s` | Mantiene legible el mapa, la cámara y el control táctil |
 | Pisos seguros de Trade-Off (*Kiss-Curse*) | `maxHearts ≥ 1`, `magazineSize ≥ 1`, `damage ≥ 25%` base, `fireRate ≥ 0.45/s`, `lightRadius ≥ 115 px`, `firingMoveFactor ≥ 0.42`, `bounces ≤ 8` | Impide que apilar castigos/pactos trabe el arma o deje la pantalla ilegible |
