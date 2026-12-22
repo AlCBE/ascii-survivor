@@ -936,7 +936,8 @@ export class GamePresenter {
         mouseY: this.mouseY,
         lightRadius: stats.lightRadius,
         isTouchMode: this.isTouchMode(),
-        touchOverlay: this.touchController.getOverlayState()
+        touchOverlay: this.touchController.getOverlayState(),
+        aimSpreadRad: stats.spreadRad
       },
       this.engine.getState()
     );

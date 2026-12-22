@@ -370,4 +370,64 @@ describe('canvas-renderer (Gemas de XP)', () => {
     // Assert: renderiza todos los efectos pixel-art sin arrojar errores
     expect(fillRects.length).toBeGreaterThan(300);
   });
+
+  it('renderDawnFrame_EnModoTactilConJoystickDeApuntado_DibujaIndicadorDireccionalEstiloBrawlStars', () => {
+    // Arrange
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng(), 'shotgun');
+    const state = engine.getState();
+    const desktopRec = createFakeCanvasContext();
+    const touchRec = createFakeCanvasContext();
+    const touchOverlay = {
+      moveStick: {
+        active: false,
+        originX: 110,
+        originY: 480,
+        currentX: 110,
+        currentY: 480,
+        dx: 0,
+        dy: 0,
+        maxRadius: 50
+      },
+      aimStick: {
+        active: true,
+        originX: 690,
+        originY: 480,
+        currentX: 730,
+        currentY: 480,
+        dx: 0.8,
+        dy: 0,
+        maxRadius: 50
+      },
+      alwaysVisible: true
+    };
+
+    // Act
+    renderDawnFrame(
+      desktopRec.ctx,
+      { width: 800, height: 600, mouseX: 460, mouseY: 300, lightRadius: 210, isTouchMode: false },
+      state
+    );
+    renderDawnFrame(
+      touchRec.ctx,
+      {
+        width: 800,
+        height: 600,
+        mouseX: 460,
+        mouseY: 300,
+        lightRadius: 210,
+        isTouchMode: true,
+        touchOverlay,
+        aimSpreadRad: 0.48
+      },
+      state
+    );
+
+    // Assert: el modo táctil dibuja el cono direccional + joysticks virtuales usando setLineDash
+    expect((touchRec.ctx.setLineDash as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(
+      (desktopRec.ctx.setLineDash as ReturnType<typeof vi.fn>).mock.calls.length
+    );
+    expect((touchRec.ctx.arc as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(
+      (desktopRec.ctx.arc as ReturnType<typeof vi.fn>).mock.calls.length
+    );
+  });
 });

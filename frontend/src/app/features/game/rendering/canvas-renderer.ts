@@ -6,6 +6,9 @@ import {
   TouchOverlayState,
   VirtualStickState
 } from '../models/game.models';
+import {
+  drawMobileAimIndicator
+} from './mobile-aim-renderer';
 import { pixelSpriteStore } from './pixel-sprite-store';
 import {
   DAWN_SPRITE_ATLAS,
@@ -38,6 +41,7 @@ export interface RenderViewport {
   lightRadius: number;
   isTouchMode?: boolean;
   touchOverlay?: TouchOverlayState;
+  aimSpreadRad?: number;
 }
 
 const FLOOR_TILE_SIZE = 288;
@@ -378,6 +382,9 @@ export function renderDawnFrame(
   drawFrostZones(ctx, state, camX, camY);
   drawVortex(ctx, state, camX, camY);
   drawShockwaves(ctx, state, camX, camY);
+  if (viewport.isTouchMode) {
+    drawMobileAimIndicator(ctx, state, camX, camY, viewport.touchOverlay, viewport.aimSpreadRad);
+  }
   drawGems(ctx, state, camX, camY, width, height);
   drawChests(ctx, state, camX, camY);
   drawEnemiesCached(ctx, state, camX, camY, width, height);
