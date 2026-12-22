@@ -42,8 +42,6 @@ export interface RenderViewport {
   isTouchMode?: boolean;
   touchOverlay?: TouchOverlayState;
   aimSpreadRad?: number;
-  aimBulletRadius?: number;
-  aimProjectilesPerShot?: number;
 }
 
 const FLOOR_TILE_SIZE = 288;
@@ -385,11 +383,7 @@ export function renderDawnFrame(
   drawVortex(ctx, state, camX, camY);
   drawShockwaves(ctx, state, camX, camY);
   if (viewport.isTouchMode) {
-    drawMobileAimIndicator(ctx, state, camX, camY, viewport.touchOverlay, {
-      spreadRad: viewport.aimSpreadRad,
-      bulletRadius: viewport.aimBulletRadius,
-      projectilesPerShot: viewport.aimProjectilesPerShot
-    });
+    drawMobileAimIndicator(ctx, state, camX, camY, viewport.touchOverlay, viewport.aimSpreadRad);
   }
   drawGems(ctx, state, camX, camY, width, height);
   drawChests(ctx, state, camX, camY);

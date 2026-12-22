@@ -1,51 +1,30 @@
 import {
   DAWN_PALETTE,
   GameState,
-  PlayerState,
   PrimaryWeaponId,
   TouchOverlayState
 } from '../models/game.models';
-import {
-  AIM_GUIDE_ATLAS,
-  AimGuideSpriteId,
-  aimGuideSpriteStore
-} from './aim-guide-sprite-store';
 
 export type MobileAimShape = 'cone' | 'lane' | 'pierce_lane';
-export type MobileAimAlignment = 'demon' | 'angel';
-
-export interface MobileAimHitboxInput {
-  readonly spreadRad?: number;
-  readonly bulletRadius?: number;
-  readonly projectilesPerShot?: number;
-}
 
 export interface MobileAimSpec {
   readonly shape: MobileAimShape;
-  readonly alignment: MobileAimAlignment;
-  readonly guideId: AimGuideSpriteId;
-  readonly muzzleOffset: number;
   readonly range: number;
-  readonly hitboxHalfAngleRad: number;
-  readonly hitboxHalfWidth: number;
-  readonly hitboxTipHalfWidth: number;
-  readonly scaleX: number;
-  readonly scaleY: number;
+  readonly startOffset: number;
+  readonly halfAngleRad: number;
+  readonly halfWidth: number;
   readonly isManual: boolean;
   readonly isEmpowered: boolean;
   readonly isReloading: boolean;
-  readonly spriteAlpha: number;
-  readonly hitboxAlpha: number;
   readonly strokeColor: string;
   readonly fillColor: string;
   readonly accentColor: string;
+  readonly lineAlpha: number;
 }
 
 const AIM_DASH_RELOAD: number[] = [6, 5];
-const AIM_DASH_HITBOX: number[] = [5, 5];
+const AIM_DASH_SUBTLE: number[] = [5, 6];
 const AIM_DASH_SOLID: number[] = [];
-
-const MUZZLE_OFFSET_PX = 20;
 
 const BASE_WEAPON_SPREAD: Readonly<Record<PrimaryWeaponId, number>> = {
   revolver: 0.04,
@@ -54,184 +33,83 @@ const BASE_WEAPON_SPREAD: Readonly<Record<PrimaryWeaponId, number>> = {
   smg: 0.16
 };
 
-const BASE_WEAPON_BULLET_RADIUS: Readonly<Record<PrimaryWeaponId, number>> = {
-  revolver: 5,
-  shotgun: 4.5,
-  crossbow: 6,
-  smg: 4
-};
-
-const BASE_WEAPON_PROJECTILES: Readonly<Record<PrimaryWeaponId, number>> = {
-  revolver: 1,
-  shotgun: 5,
-  crossbow: 1,
-  smg: 1
-};
-
-const BASE_WEAPON_RANGE: Readonly<Record<PrimaryWeaponId, number>> = {
-  revolver: 224,
-  shotgun: 184,
-  crossbow: 260,
-  smg: 202
-};
-
-function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
-}
-
 /**
- * Determina si el personaje/build utiliza la lámina **Demon Tribal** o **Angel / Divine Tribal**:
- * - **Demon:** armas con poder demoníaco/infernal innato (`revolver` con As bajo la Manga,
- *   `shotgun` con Onda Incendiaria) o cualquier jugador que haya firmado un Pacto Maldito
- *   (`pact_*` en `bossTomes`) o tomado `glass_heart` / `dark_heart`.
- * - **Angel:** armas celestiales/puras (`smg` con Relámpago Divino, `crossbow` sin pactos oscuros).
- */
-export function resolveAimAlignment(
-  player: Pick<PlayerState, 'weaponId' | 'bossTomes' | 'upgrades'>
-): MobileAimAlignment {
-  if (player.weaponId === 'revolver' || player.weaponId === 'shotgun') {
-    return 'demon';
-  }
-  if (player.bossTomes.some((tome) => tome.startsWith('pact_'))) {
-    return 'demon';
-  }
-  if ((player.upgrades.glass_heart ?? 0) > 0 || (player.upgrades.dark_heart ?? 0) > 0) {
-    return 'demon';
-  }
-  return 'angel';
-}
-
-/**
- * Calcula el sprite tribal exacto (Demon / Angel), su escala calibrada a la hitbox real de
- * disparo (`spreadRad`, `bulletRadius`, `projectilesPerShot`) y su nivel de sutileza visual.
+ * Calcula la geometría y estilo del puntero direccional móvil estilo Brawl Stars
+ * sincronizado con el arma activa, su dispersión real (`spreadRad`), modo manual/auto-aim
+ * y estados especiales (recargando o As bajo la Manga).
  */
 export function resolveMobileAimSpec(
-  player: Pick<
-    PlayerState,
-    'weaponId' | 'empoweredMagShots' | 'isReloading' | 'bossTomes' | 'upgrades'
-  >,
-  hitbox: MobileAimHitboxInput,
-  isManual: boolean
+  weaponId: PrimaryWeaponId,
+  spreadRad: number | undefined,
+  isManual: boolean,
+  isEmpowered: boolean,
+  isReloading: boolean
 ): MobileAimSpec {
-  const weaponId = player.weaponId;
-  const isEmpowered = player.empoweredMagShots > 0;
-  const isReloading = player.isReloading;
-  const alignment = resolveAimAlignment(player);
+  const effectiveSpread = Math.max(0.02, spreadRad ?? BASE_WEAPON_SPREAD[weaponId]);
+  const lengthScale = isManual ? 1.0 : 0.56;
 
-  const spreadRad = Math.max(0.02, hitbox.spreadRad ?? BASE_WEAPON_SPREAD[weaponId]);
-  const bulletRadius = Math.max(3, hitbox.bulletRadius ?? BASE_WEAPON_BULLET_RADIUS[weaponId]);
-  const projectilesPerShot = Math.max(
-    1,
-    hitbox.projectilesPerShot ?? BASE_WEAPON_PROJECTILES[weaponId]
-  );
+  let shape: MobileAimShape = 'lane';
+  let baseRange = 210;
+  let halfAngleRad = 0;
+  let halfWidth = 7;
 
-  const isConeShot = weaponId === 'shotgun' || projectilesPerShot >= 2;
-  const shape: MobileAimShape = isConeShot
-    ? 'cone'
-    : weaponId === 'crossbow'
-      ? 'pierce_lane'
-      : 'lane';
-
-  let guideId: AimGuideSpriteId;
-  if (alignment === 'demon') {
-    if (isConeShot) {
-      guideId = 'demon_cone';
-    } else if (weaponId === 'crossbow') {
-      guideId = 'demon_pierce';
-    } else if (weaponId === 'revolver' && isEmpowered) {
-      guideId = 'demon_empowered';
-    } else {
-      guideId = 'demon_lane';
-    }
+  if (weaponId === 'shotgun') {
+    shape = 'cone';
+    baseRange = 178;
+    halfAngleRad = Math.min(0.68, Math.max(0.22, effectiveSpread * 0.58));
+  } else if (weaponId === 'smg') {
+    shape = 'cone';
+    baseRange = 196;
+    halfAngleRad = Math.min(0.45, Math.max(0.09, effectiveSpread * 0.54));
+  } else if (weaponId === 'crossbow') {
+    shape = 'pierce_lane';
+    baseRange = 252;
+    halfWidth = 6.5;
   } else {
-    if (isConeShot) {
-      guideId = 'angel_cone';
-    } else if (weaponId === 'crossbow') {
-      guideId = 'angel_pierce';
-    } else {
-      guideId = 'angel_lane';
-    }
+    shape = 'lane';
+    baseRange = 216;
+    halfWidth = 6;
   }
 
-  const lengthScale = isManual ? 1.0 : 0.6;
-  const range = Math.round(BASE_WEAPON_RANGE[weaponId] * lengthScale);
-  const frame = AIM_GUIDE_ATLAS[guideId];
-  const scaleX = range / frame.reach;
-
-  // Hitbox física real sincronizada con firePlayerWeapon() en game-engine.ts:
-  // - Abanico real en multidisparo/escopeta: ±0.5 * spread + mitad del jitter (±0.06 * spread)
-  // - Corredor real en disparo único: ±bulletRadius en boca y ±(bulletRadius + dist * 0.11 * spread) en punta
-  const hitboxHalfAngleRad = isConeShot
-    ? clamp(spreadRad * 0.56 + Math.atan2(bulletRadius, range), 0.11, 0.68)
-    : 0;
-  const hitboxHalfWidth = bulletRadius;
-  const hitboxTipHalfWidth = Math.max(
-    hitboxHalfWidth,
-    bulletRadius + Math.max(0, range - MUZZLE_OFFSET_PX) * (spreadRad * 0.11)
-  );
-
-  let scaleY: number;
-  if (isConeShot) {
-    const coneRatio = clamp(
-      Math.tan(hitboxHalfAngleRad) / Math.tan(frame.nativeConeHalfAngleRad),
-      0.62,
-      1.48
-    );
-    scaleY = scaleX * coneRatio;
-  } else {
-    const bulletScale = clamp(bulletRadius / 5, 0.8, 1.46);
-    const jitterBoost = clamp(hitboxTipHalfWidth / Math.max(6, bulletRadius * 1.4), 0.92, 1.32);
-    scaleY = scaleX * frame.defaultAspectY * bulletScale * jitterBoost;
-  }
-
-  // Sutileza cuidada: la filigrana tribal se luce sin tapar enemigos, balas ni gemas
-  let spriteAlpha = isManual ? 0.56 : 0.22;
-  let hitboxAlpha = isManual ? 0.28 : 0.13;
   let strokeColor: string = DAWN_PALETTE.cream;
   let accentColor: string = DAWN_PALETTE.crimson;
-  let fillColor = isManual ? 'rgba(243, 215, 191, 0.09)' : 'rgba(243, 215, 191, 0.04)';
+  let fillColor = isManual ? 'rgba(243, 215, 191, 0.13)' : 'rgba(243, 215, 191, 0.05)';
+  let lineAlpha = isManual ? 0.72 : 0.24;
 
   if (isReloading) {
-    spriteAlpha = isManual ? 0.3 : 0.14;
-    hitboxAlpha = isManual ? 0.24 : 0.11;
     strokeColor = DAWN_PALETTE.sage;
     accentColor = DAWN_PALETTE.cream;
-    fillColor = isManual ? 'rgba(87, 112, 93, 0.08)' : 'rgba(87, 112, 93, 0.03)';
+    fillColor = isManual ? 'rgba(87, 112, 93, 0.12)' : 'rgba(87, 112, 93, 0.04)';
+    lineAlpha = isManual ? 0.52 : 0.16;
   } else if (isEmpowered && weaponId === 'revolver') {
-    spriteAlpha = isManual ? 0.68 : 0.3;
-    hitboxAlpha = isManual ? 0.34 : 0.16;
     strokeColor = DAWN_PALETTE.crimson;
     accentColor = DAWN_PALETTE.cream;
-    fillColor = isManual ? 'rgba(242, 80, 110, 0.12)' : 'rgba(242, 80, 110, 0.05)';
+    fillColor = isManual ? 'rgba(242, 80, 110, 0.18)' : 'rgba(242, 80, 110, 0.08)';
+    lineAlpha = isManual ? 0.85 : 0.34;
   }
 
   return {
     shape,
-    alignment,
-    guideId,
-    muzzleOffset: MUZZLE_OFFSET_PX,
-    range,
-    hitboxHalfAngleRad,
-    hitboxHalfWidth,
-    hitboxTipHalfWidth,
-    scaleX,
-    scaleY,
+    range: Math.round(baseRange * lengthScale),
+    startOffset: 24,
+    halfAngleRad,
+    halfWidth,
     isManual,
     isEmpowered,
     isReloading,
-    spriteAlpha,
-    hitboxAlpha,
     strokeColor,
     fillColor,
-    accentColor
+    accentColor,
+    lineAlpha
   };
 }
 
 /**
- * Dibuja en el suelo de la arena el puntero direccional móvil estilo Brawl Stars:
- * - Sprite tribal Demon (Revólver, Escopeta o Pactos Malditos) o Angel (Subfusiles/Ballesta puros)
- *   extraído de las láminas Nano Banana en la paleta estricta de 5 colores.
- * - Opacidad sutil para nunca tapar el combate + guías internas exactas de la hitbox física de disparo.
+ * Dibuja en el suelo de la arena el indicador direccional móvil estilo Brawl Stars:
+ * - Cono real para Escopeta y Subfusiles (sincronizado con spreadRad).
+ * - Corredor perforante largo con marcas `>>` para Ballesta.
+ * - Línea precisa con retícula final para Revólver (carmesí en As bajo la Manga).
+ * Fuerte al arrastrar el joystick derecho y sutil en auto-apuntado.
  */
 export function drawMobileAimIndicator(
   ctx: CanvasRenderingContext2D,
@@ -239,7 +117,7 @@ export function drawMobileAimIndicator(
   camX: number,
   camY: number,
   touchOverlay: TouchOverlayState | undefined,
-  hitbox: MobileAimHitboxInput = {}
+  spreadRad: number | undefined
 ): void {
   if (state.phase !== 'playing') {
     return;
@@ -252,8 +130,14 @@ export function drawMobileAimIndicator(
     aimStick?.active && (aimStick.dx !== 0 || aimStick.dy !== 0)
       ? Math.atan2(aimStick.dy, aimStick.dx)
       : p.aimAngle;
+  const spec = resolveMobileAimSpec(
+    p.weaponId,
+    spreadRad,
+    isManual,
+    p.empoweredMagShots > 0,
+    p.isReloading
+  );
 
-  const spec = resolveMobileAimSpec(p, hitbox, isManual);
   const sx = p.x - camX;
   const sy = p.y - camY;
 
@@ -261,121 +145,126 @@ export function drawMobileAimIndicator(
   ctx.translate(sx, sy);
   ctx.rotate(aimAngle);
 
-  // 1. Capa de hitbox física real (sutil, fiel al ancho de bala o cono real de perdigones)
-  drawRealShotHitboxGuide(ctx, spec);
-
-  // 2. Capa ornamental tribal Demon / Angel (pre-horneada en 5 colores con fondo transparente)
-  const variant = spec.isReloading ? 'reload' : 'normal';
-  const sprite = aimGuideSpriteStore.getSprite(spec.guideId, variant);
-  if (sprite) {
-    const frame = AIM_GUIDE_ATLAS[spec.guideId];
-    const prevSmooth = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = spec.spriteAlpha;
-    ctx.drawImage(
-      sprite,
-      -frame.pivotX * spec.scaleX,
-      -frame.pivotY * spec.scaleY,
-      frame.w * spec.scaleX,
-      frame.h * spec.scaleY
-    );
-    ctx.imageSmoothingEnabled = prevSmooth;
+  if (spec.shape === 'cone') {
+    drawConeAimGuide(ctx, spec);
   } else {
-    drawFallbackHitboxOutline(ctx, spec);
+    drawLaneAimGuide(ctx, spec);
   }
 
   ctx.setLineDash(AIM_DASH_SOLID);
   ctx.restore();
 }
 
-function drawRealShotHitboxGuide(ctx: CanvasRenderingContext2D, spec: MobileAimSpec): void {
-  const { muzzleOffset, range } = spec;
+function drawConeAimGuide(ctx: CanvasRenderingContext2D, spec: MobileAimSpec): void {
+  const { startOffset, range, halfAngleRad } = spec;
 
-  if (spec.shape === 'cone') {
-    const halfA = spec.hitboxHalfAngleRad;
-    const cosA = Math.cos(halfA);
-    const sinA = Math.sin(halfA);
-
-    // Sombra muy suave del área exacta donde impactarán los proyectiles del abanico
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = spec.fillColor;
-    ctx.beginPath();
-    ctx.arc(0, 0, range, -halfA, halfA);
-    ctx.arc(0, 0, muzzleOffset, halfA, -halfA, true);
-    ctx.closePath();
-    ctx.fill();
-
-    // Límites angulares exactos del abanico real de disparos
-    ctx.globalAlpha = spec.hitboxAlpha;
-    ctx.strokeStyle = spec.strokeColor;
-    ctx.lineWidth = 1.15;
-    ctx.setLineDash(spec.isReloading ? AIM_DASH_RELOAD : AIM_DASH_HITBOX);
-    ctx.beginPath();
-    ctx.moveTo(muzzleOffset * cosA, -muzzleOffset * sinA);
-    ctx.lineTo(range * cosA, -range * sinA);
-    ctx.moveTo(muzzleOffset * cosA, muzzleOffset * sinA);
-    ctx.lineTo(range * cosA, range * sinA);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, range, -halfA, halfA);
-    ctx.stroke();
-    return;
-  }
-
-  // Corredor exacto del diámetro real de la bala (boca -> punta con dispersión real)
-  const nearW = spec.hitboxHalfWidth;
-  const farW = spec.hitboxTipHalfWidth;
-
-  ctx.globalAlpha = 1;
+  // Relleno translúcido en sector circular (estilo cono de Shelly / Bull)
   ctx.fillStyle = spec.fillColor;
   ctx.beginPath();
-  ctx.moveTo(muzzleOffset, -nearW);
-  ctx.lineTo(range, -farW);
-  ctx.lineTo(range, farW);
-  ctx.lineTo(muzzleOffset, nearW);
+  ctx.arc(0, 0, range, -halfAngleRad, halfAngleRad);
+  ctx.arc(0, 0, startOffset, halfAngleRad, -halfAngleRad, true);
   ctx.closePath();
   ctx.fill();
 
-  ctx.globalAlpha = spec.hitboxAlpha;
+  // Rieles laterales y arco frontal nítidos
+  ctx.globalAlpha = spec.lineAlpha;
   ctx.strokeStyle = spec.strokeColor;
-  ctx.lineWidth = 1.1;
-  ctx.setLineDash(spec.isReloading ? AIM_DASH_RELOAD : AIM_DASH_HITBOX);
+  ctx.lineWidth = spec.isManual ? 2.2 : 1.5;
+  ctx.setLineDash(spec.isReloading ? AIM_DASH_RELOAD : spec.isManual ? AIM_DASH_SOLID : AIM_DASH_SUBTLE);
+
+  const cosA = Math.cos(halfAngleRad);
+  const sinA = Math.sin(halfAngleRad);
   ctx.beginPath();
-  ctx.moveTo(muzzleOffset, -nearW);
-  ctx.lineTo(range, -farW);
-  ctx.moveTo(muzzleOffset, nearW);
-  ctx.lineTo(range, farW);
+  ctx.moveTo(startOffset * cosA, -startOffset * sinA);
+  ctx.lineTo(range * cosA, -range * sinA);
+  ctx.moveTo(startOffset * cosA, startOffset * sinA);
+  ctx.lineTo(range * cosA, range * sinA);
   ctx.stroke();
+
+  // Arco frontal del alcance
+  ctx.beginPath();
+  ctx.arc(0, 0, range, -halfAngleRad, halfAngleRad);
+  ctx.stroke();
+
+  // Línea central guía y marcas de abanico en apuntado manual
+  ctx.setLineDash(AIM_DASH_SUBTLE);
+  ctx.globalAlpha = spec.lineAlpha * 0.65;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(startOffset + 4, 0);
+  ctx.lineTo(range - 8, 0);
+  ctx.stroke();
+
+  // Punta central de dirección al frente del cono
+  ctx.setLineDash(AIM_DASH_SOLID);
+  ctx.globalAlpha = Math.min(1, spec.lineAlpha + 0.12);
+  ctx.fillStyle = spec.isManual ? spec.accentColor : spec.strokeColor;
+  ctx.fillRect(Math.round(range - 4), -2, 6, 4);
 }
 
-function drawFallbackHitboxOutline(ctx: CanvasRenderingContext2D, spec: MobileAimSpec): void {
-  // Respaldo limpio mientras termina de cargar el PNG (o en entornos headless sin canvas de imagen)
-  const { muzzleOffset, range } = spec;
-  ctx.globalAlpha = spec.spriteAlpha;
-  ctx.strokeStyle = spec.strokeColor;
-  ctx.lineWidth = spec.isManual ? 1.8 : 1.2;
-  ctx.setLineDash(spec.isReloading ? AIM_DASH_RELOAD : AIM_DASH_SOLID);
+function drawLaneAimGuide(ctx: CanvasRenderingContext2D, spec: MobileAimSpec): void {
+  const { startOffset, range, halfWidth } = spec;
+  const laneLen = Math.max(16, range - startOffset);
 
-  if (spec.shape === 'cone') {
-    const halfA = spec.hitboxHalfAngleRad;
-    const cosA = Math.cos(halfA);
-    const sinA = Math.sin(halfA);
+  // Corredor translúcido estilo Piper / Colt
+  ctx.fillStyle = spec.fillColor;
+  ctx.fillRect(startOffset, -halfWidth, laneLen, halfWidth * 2);
+
+  // Rieles paralelos exteriores
+  ctx.globalAlpha = spec.lineAlpha;
+  ctx.strokeStyle = spec.strokeColor;
+  ctx.lineWidth = spec.isManual ? 2 : 1.4;
+  ctx.setLineDash(spec.isReloading ? AIM_DASH_RELOAD : spec.isManual ? AIM_DASH_SOLID : AIM_DASH_SUBTLE);
+
+  ctx.beginPath();
+  ctx.moveTo(startOffset, -halfWidth);
+  ctx.lineTo(range - 8, -halfWidth);
+  ctx.moveTo(startOffset, halfWidth);
+  ctx.lineTo(range - 8, halfWidth);
+  ctx.stroke();
+
+  // Marcas perforantes `>>` a lo largo del corredor en Ballesta (o línea central en Revólver)
+  ctx.setLineDash(AIM_DASH_SOLID);
+  if (spec.shape === 'pierce_lane') {
+    const count = spec.isManual ? 3 : 2;
+    ctx.strokeStyle = spec.isManual ? spec.accentColor : spec.strokeColor;
+    ctx.lineWidth = 1.8;
+    for (let i = 1; i <= count; i++) {
+      const cx = startOffset + (laneLen * i) / (count + 1);
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, -4);
+      ctx.lineTo(cx + 2, 0);
+      ctx.lineTo(cx - 4, 4);
+      ctx.stroke();
+    }
+  } else if (spec.isManual) {
+    ctx.setLineDash(AIM_DASH_SUBTLE);
+    ctx.globalAlpha = spec.lineAlpha * 0.55;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(muzzleOffset * cosA, -muzzleOffset * sinA);
-    ctx.lineTo(range * cosA, -range * sinA);
-    ctx.moveTo(muzzleOffset * cosA, muzzleOffset * sinA);
-    ctx.lineTo(range * cosA, range * sinA);
+    ctx.moveTo(startOffset + 6, 0);
+    ctx.lineTo(range - 12, 0);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, range, -halfA, halfA);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(muzzleOffset, -spec.hitboxHalfWidth);
-    ctx.lineTo(range, -spec.hitboxTipHalfWidth);
-    ctx.moveTo(muzzleOffset, spec.hitboxHalfWidth);
-    ctx.lineTo(range, spec.hitboxTipHalfWidth);
-    ctx.stroke();
+    ctx.setLineDash(AIM_DASH_SOLID);
+  }
+
+  // Punta/retícula final del puntero estilo Brawl Stars
+  ctx.globalAlpha = Math.min(1, spec.lineAlpha + 0.14);
+  ctx.strokeStyle = spec.strokeColor;
+  ctx.fillStyle = spec.isManual ? spec.accentColor : spec.strokeColor;
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.moveTo(range - 8, -halfWidth - 2);
+  ctx.lineTo(range + 2, 0);
+  ctx.lineTo(range - 8, halfWidth + 2);
+  ctx.stroke();
+
+  if (spec.isManual) {
+    // Retícula pixelada nítida en la punta del disparo manual
+    ctx.fillRect(Math.round(range - 1), -2, 4, 4);
+    ctx.fillStyle = spec.strokeColor;
+    ctx.fillRect(Math.round(range - 7), -1, 4, 2);
+    ctx.fillRect(Math.round(range + 5), -1, 4, 2);
   }
 }

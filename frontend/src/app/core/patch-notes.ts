@@ -27,8 +27,8 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
         kind: 'added',
         label: 'NUEVO',
         items: [
-          'Puntero direccional móvil estilo Brawl Stars con láminas ornamentales **Demon Tribal** y **Angel / Divine Tribal** en la paleta oficial de 5 colores (`dawn-aim-guides.png`), renderizado con opacidad sutil y calibrado en vivo a la hitbox física real del disparo (`spreadRad`, `bulletRadius` y `projectilesPerShot`).',
-          'Alineación dinámica Demon / Angel según el arma y tu build: Revólver (cambia al círculo ritual *Occult Seal* en As bajo la Manga) y Escopeta usan **Demon Tribal**; Subfusiles Tormenta y Ballesta del Vacío usan **Angel Tribal**, y se corrompen automáticamente a **Demon Tribal** si firmás un Pacto Maldito de Jefe, Corazón de Cristal o Corazón Oscuro.'
+          'Puntero direccional móvil proyectado en el suelo estilo Brawl Stars en la paleta oficial de 5 colores: cono dinámico sincronizado con la dispersión real (`spreadRad`) en Escopeta Ceniza y Subfusiles Tormenta, corredor perforante largo con marcas `>>` en Ballesta del Vacío, y línea de precisión con retícula en Revólver del Errante (cambia a carmesí `#F2506E` con As bajo la Manga).',
+          'Visibilidad adaptativa del puntero móvil: nítido y de alcance completo al arrastrar el joystick derecho (con respuesta instantánea sin latencia), guía sutil al usar auto-apuntado y línea punteada salvia (`#57705D`) durante la recarga.'
         ]
       },
       {
