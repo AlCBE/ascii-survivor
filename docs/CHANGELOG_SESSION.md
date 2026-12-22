@@ -52,4 +52,16 @@
   - `npm.cmd test -- --watch=false --coverage`: `27/27` archivos, **`145/145` tests OK** (`All: 86.66% Lines / 79.51% Branch`; `engine: 90.37% / 82.15%`, `game presenter: 90.16%`, `home presenter: 94.44%`, `settings: 97.05%`).
   - `npx.cmd ng build`: exit `0`, **`0` warnings / `0` errores** (`initial: 369.45 kB`, `game-page: 190.51 kB`, `styles: 3.07 kB`).
   - `320` partidas (`2` héroes × `4` armas × `4` estilos × `10` runs): `52/52` cartas, `18/18` sinergias, `19/19` Tomos, **`0` errores/overflows/NaNs**. `TTK` Jefe Final (`18:30`): **`summon_focus` `17.4s–23.9s` (`90–100%` win)**, `elemental_focus` `27.4s–41.2s` (`80–100%` win), `weapon_focus` `14.6s–43.2s` (`80–100%` win), `hybrid_all` `26.3s–38.9s` (`50–100%` win).
-- **Pendiente opcional (arte):** regenerar retrato busto plano de Ishamel + sprite `3` frames y tiles `32×32` nuevos en `dawn-icons-32.png` cuando vuelva la cuota de Nano Banana (~19:55), y diseños propios para los 4 Jefes.
+- **Pendiente opcional (arte):** regenerar retrato busto plano de Ishamel + tiles `32×32` nuevos en `dawn-icons-32.png`, y diseños propios para los 4 Jefes.
+
+---
+
+## Push 4 — `v0.11.1` — Arte Pixel-Art de Ishamel, Balas-Dragón y Quemado (5 Colores)
+- **Nuevo módulo `ishamel-sprites.ts`** (grids nativos `1:1` de Nano Banana post-procesados a escala exacta `8×8`, alfa binario, `0` mixels) usando **estrictamente los 5 colores oficiales** (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E`):
+  - **Ishamel (`30×37`, 3 frames):** caminata con sombra `#2B3346` en el cabello, pies alineados exactamente a `hero_0` (`dy = 23 - 35×2 = -47 px`) y bloque de ojos/cejas del frame `0` (`y=9..13, x=15..23`) fijado en los 3 frames para eliminar parpadeo lateral.
+  - **Bala-dragón (`41×32`, 3 frames):** aleteo `[0,1,2,1]` a escala `1×`, dithering `#F2506E`/`#2B3346` en membranas de alas (mantiene legible el ala trasera sobre el suelo `#2B3346` sin salir de los 5 colores) y corrección vertical (`scale(1, -1)`) al disparar hacia la izquierda.
+  - **Quemado en suelo (`38×24`, 3 frames):** llamas animadas estampadas a escala `1×` (opacidad `0.72 * lifeRatio`, máx. `4` por segmento) sobre la marca de ceniza y riel carmesí.
+- **Limpieza y caché:** `hero-character-renderer.ts` reutiliza `HeroCharacterSpriteCache.getFrame()` y mantiene fallback geométrico si no hay `<canvas>`.
+- **Tests:** agregado test de invariantes en `hero-character-renderer.spec.ts` (paleta estricta de 5 colores en las 3 familias de frames, dimensiones uniformes, ojos fijos al caminar y flip del dragón hacia la izquierda).
+- **Versionado:** `APP_VERSION`, `frontend/package.json` y `PATCH_NOTES` sincronizados a `v0.11.1`.
+- **Verificación:** `27/27` archivos, **`146/146` tests OK** (`All: 86.71% Lines / 79.70% Branch`; `ishamel-sprites.ts: 100%`, `engine: 90.37% / 82.15%`, `rendering: 88.19% / 81.14%`), `npx.cmd ng build` exit `0` (`0` warnings / `0` errores, `Initial: 378.22 kB`, `game-page: 190.51 kB`, `styles: 3.07 kB`).

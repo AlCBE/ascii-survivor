@@ -6,6 +6,11 @@ import {
   HeroId,
   MageElement
 } from '../models/game.models';
+import {
+  DRAGON_BULLET_FRAMES,
+  GROUND_BURN_FRAMES,
+  ISHAMEL_SPRITE_FRAMES
+} from './ishamel-sprites';
 
 /**
  * Paleta estricta de 5 colores oficiales (docs/PIXEL_ART_STYLE_GUIDE.md):
@@ -23,105 +28,11 @@ const PIXEL_CHAR_COLOR: Readonly<Record<string, string>> = {
   R: DAWN_PALETTE.crimson
 };
 
-// Sprites en partida de Ishamel (25×30 en 1×, renderizados a escala entera 2× igual que hero_0..2)
-const ISHAMEL_FRAME_0: readonly string[] = [
-  '........VVVVVVV..........',
-  '.......VRRRRRRRV.........',
-  '......VRRRRRRRRRV........',
-  '.....VRRSSSSRSSRRV.......',
-  '....VRRRSSSSRRRCRRV......',
-  '....VRRRCCCCCCCCRRV......',
-  '...VRRRRCVCCVCVCRRV......',
-  '...VRRRRCVCCCCVCRRV......',
-  '...VRRRRCGCCCCCGRRV......',
-  '...VRRRRRVCCCCVRRRV......',
-  '....VRRRVVCCCCVVRRV......',
-  '..VVVVVVVSSSSSSVVVVVVV...',
-  '.VCCCCCSVSSCCSSVSCCCCCV..',
-  '.VCSCSCSVSSCCSSVSCSCSCV..',
-  '.VVSSSSVSCCSSCCSVSSSSVV..',
-  '..VSSSSVSCSCSSCSVSSSSV...',
-  '..VSSSVVSCCCCCCSVVSSSV...',
-  '..VSSSVVSSGSSGSSVVSSSV...',
-  '..VSSSVVGGGGGGGGVVSSSV...',
-  '..VSRSVVGGGGGGGGVVSRSV...',
-  '..VRRVVVSSSSSSSSVVVRRV...',
-  '...VV..VSSSVVSSSV..VV....',
-  '.......VSSSVVSSSV........',
-  '.......VSSSVVSSSV........',
-  '.......VVSVV.VVSVV.......',
-  '.......VVVV..VVVV........',
-  '.......VSVV..VSVV........',
-  '.......VVVV..VVVV........',
-  '.........................',
-  '.........................'
-];
-
-const ISHAMEL_FRAME_1: readonly string[] = [
-  '........VVVVVVV..........',
-  '.......VRRRRRRRV.........',
-  '......VRRRRRRRRRV........',
-  '.....VRRSSSSRSSRRV.......',
-  '....VRRRSSSSRRRCRRV......',
-  '....VRRRCCCCCCCCRRV......',
-  '...VRRRRCVCCVCVCRRV......',
-  '...VRRRRCVCCCCVCRRV......',
-  '...VRRRRCGCCCCCGRRV......',
-  '...VRRRRRVCCCCVRRRV......',
-  '..VVRRRRVVCCCCVVRRVV.....',
-  '.VVVVVVVVSSSSSSVVVVVVV...',
-  '.VCCCCCSVSSCCSSVSCCCCCV..',
-  '.VCSCSCSVSSCCSSVSCSCSCV..',
-  '.VVSSSSVSCCSSCCSVSSSSVV..',
-  '..VSSSSVSCSCSSCSVSSSSV...',
-  '..VSSSVVSCCCCCCSVVSSSV...',
-  '..VSRSVVSSGSSGSSVVSSSV...',
-  '..VRRVVVGGGGGGGGVVSSSV...',
-  '...VV..VGGGGGGGGVVSRSV...',
-  '.......VSSSSSSSSVVVRRV...',
-  '......VSSSV..VSSSV.VV....',
-  '.....VSSSV....VSSSV......',
-  '.....VVSVV....VVSVV......',
-  '.....VVVV......VVVV......',
-  '.....VSVV......VSVV......',
-  '.....VVVV......VVVV......',
-  '.........................',
-  '.........................',
-  '.........................'
-];
-
-const ISHAMEL_FRAME_2: readonly string[] = [
-  '........VVVVVVV..........',
-  '.......VRRRRRRRV.........',
-  '......VRRRRRRRRRV........',
-  '.....VRRSSSSRSSRRV.......',
-  '....VRRRSSSSRRRCRRV......',
-  '....VRRRCCCCCCCCRRV......',
-  '...VRRRRCVCCVCVCRRV......',
-  '...VRRRRCVCCCCVCRRV......',
-  '...VRRRRCGCCCCCGRRV......',
-  '...VRRRRRVCCCCVRRRV......',
-  '....VRRRVVCCCCVVRRVV.....',
-  '..VVVVVVVSSSSSSVVVVVVVV..',
-  '.VCCCCCSVSSCCSSVSCCCCCV..',
-  '.VCSCSCSVSSCCSSVSCSCSCV..',
-  '.VVSSSSVSCCSSCCSVSSSSVV..',
-  '..VSSSSVSCSCSSCSVSSSSV...',
-  '..VSSSVVSCCCCCCSVVSSSV...',
-  '..VSSSVVSSGSSGSSVVSRSV...',
-  '..VSSSVVGGGGGGGGVVRRVV...',
-  '..VSRSVVGGGGGGGG..VV.....',
-  '..VRRVVVSSSSSSSS.........',
-  '...VV...VSSSVVSSSV.......',
-  '.........VSSSVVSSSV......',
-  '.........VVSVV.VVSVV.....',
-  '.........VVVV..VVVV......',
-  '.........VSVV..VSVV......',
-  '.........VVVV..VVVV......',
-  '.........................',
-  '.........................',
-  '.........................'
-];
+// Pies de Ishamel (30×37, base en y=35 a escala 2×) alineados con hero_0 (pies en sy + 23 px)
+const ISHAMEL_FEET_BOTTOM_ROW = 35;
+const HERO_FEET_OFFSET_Y = 23;
+const DRAGON_FLAP_SEQUENCE = [0, 1, 2, 1] as const;
+const MAX_BURN_STAMPS_PER_SEGMENT = 4;
 
 // Retratos busto estilo 20 Minutes Till Dawn (piel sage #57705D, sombra angular #2B3346, planos duros)
 export const ISHAMEL_PORTRAIT_GRID: readonly string[] = [
@@ -194,21 +105,36 @@ export const MAGE_PORTRAIT_GRID: readonly string[] = [
   '................................'
 ];
 
-const ISHAMEL_FRAMES = [ISHAMEL_FRAME_0, ISHAMEL_FRAME_1, ISHAMEL_FRAME_2] as const;
-
 class HeroCharacterSpriteCache {
   private readonly spriteCache = new Map<string, HTMLCanvasElement | null>();
   private readonly portraitUrlCache = new Map<HeroId, string | null>();
 
-  getIshamelSprite(frameIndex: number, variant: 'normal' | 'flash'): HTMLCanvasElement | null {
-    const safeIdx = ((frameIndex % ISHAMEL_FRAMES.length) + ISHAMEL_FRAMES.length) % ISHAMEL_FRAMES.length;
-    const key = `ishamel:${safeIdx}:${variant}`;
+  private getFrame(
+    prefix: string,
+    frames: readonly (readonly string[])[],
+    frameIndex: number,
+    flash: boolean
+  ): HTMLCanvasElement | null {
+    const safeIdx = ((frameIndex % frames.length) + frames.length) % frames.length;
+    const key = `${prefix}:${safeIdx}:${flash ? 'flash' : 'normal'}`;
     if (this.spriteCache.has(key)) {
       return this.spriteCache.get(key) ?? null;
     }
-    const baked = bakeGrid(ISHAMEL_FRAMES[safeIdx], variant === 'flash');
+    const baked = bakeGrid(frames[safeIdx], flash);
     this.spriteCache.set(key, baked);
     return baked;
+  }
+
+  getIshamelSprite(frameIndex: number, variant: 'normal' | 'flash'): HTMLCanvasElement | null {
+    return this.getFrame('ishamel', ISHAMEL_SPRITE_FRAMES, frameIndex, variant === 'flash');
+  }
+
+  getDragonSprite(frameIndex: number): HTMLCanvasElement | null {
+    return this.getFrame('dragon', DRAGON_BULLET_FRAMES, frameIndex, false);
+  }
+
+  getBurnSprite(frameIndex: number): HTMLCanvasElement | null {
+    return this.getFrame('burn', GROUND_BURN_FRAMES, frameIndex, false);
   }
 
   getPortraitDataUrl(heroId: HeroId): string | null {
@@ -284,7 +210,7 @@ export function drawIshamelHeroSprite(
   const rx = Math.round(sx);
   const ry = Math.round(sy);
   const dx = -Math.round(drawW * 0.5);
-  const dy = -Math.round(drawH * 0.62);
+  const dy = HERO_FEET_OFFSET_Y - ISHAMEL_FEET_BOTTOM_ROW * scale;
 
   ctx.imageSmoothingEnabled = false;
   if (!facingLeft && tiltRad === 0) {
@@ -305,7 +231,7 @@ export function getHeroPortraitDataUrl(heroId: HeroId): string | null {
   return heroCache.getPortraitDataUrl(heroId);
 }
 
-/** Silueta pixel-art de dragón de fuego para las balas de Ishamel (100% daño de bala al impactar). */
+/** Sprite pixel-art animado de dragón de fuego para las balas de Ishamel (100% daño de bala). */
 export function drawDragonBullet(
   ctx: CanvasRenderingContext2D,
   bullet: BulletState,
@@ -316,38 +242,38 @@ export function drawDragonBullet(
   const sx = Math.round(bullet.x - camX);
   const sy = Math.round(bullet.y - camY);
   const angle = Math.atan2(bullet.vy, bullet.vx);
-  const wingFlap = Math.sin(elapsedSeconds * 26 + bullet.id * 1.7) > 0 ? 1 : -1;
+  const flapIdx = DRAGON_FLAP_SEQUENCE[Math.floor(elapsedSeconds * 11 + bullet.id * 0.7) & 3];
+  const sprite = heroCache.getDragonSprite(flapIdx);
 
   ctx.save();
   ctx.translate(sx, sy);
   ctx.rotate(angle);
+  if (Math.cos(angle) < 0) {
+    ctx.scale(1, -1);
+  }
 
-  // Sombra/contorno void
+  if (sprite) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      sprite,
+      -Math.round(sprite.width * 0.5),
+      -Math.round(sprite.height * 0.5),
+      sprite.width,
+      sprite.height
+    );
+    ctx.restore();
+    return;
+  }
+
+  // Fallback geométrico si no hay DOM/canvas disponible
+  const wingFlap = flapIdx === 0 ? 1 : -1;
   ctx.fillStyle = DAWN_PALETTE.void;
   ctx.fillRect(-13, -4, 22, 8);
-  ctx.fillRect(-7, wingFlap > 0 ? -10 : -8, 9, wingFlap > 0 ? 20 : 16);
-
-  // Cola ondulada de fuego
-  const tailY = Math.sin(elapsedSeconds * 22 + bullet.id) * 2;
-  ctx.fillStyle = DAWN_PALETTE.crimson;
-  ctx.fillRect(-16, Math.round(tailY) - 2, 6, 4);
-  ctx.fillRect(-20, Math.round(-tailY) - 1, 4, 2);
-
-  // Alas + cuerpo del dragón
   ctx.fillStyle = DAWN_PALETTE.crimson;
   ctx.fillRect(-10, -3, 18, 6);
   ctx.fillRect(-5, wingFlap > 0 ? -9 : -7, 6, 4);
-  ctx.fillRect(-5, wingFlap > 0 ? 5 : 3, 6, 4);
-
-  // Hocico, cresta y ojo crema brillante
   ctx.fillStyle = DAWN_PALETTE.cream;
   ctx.fillRect(6, -3, 6, 6);
-  ctx.fillRect(11, -1, 3, 2);
-  ctx.fillRect(3, -5, 3, 2);
-  ctx.fillRect(-2, -1, 7, 2);
-
-  ctx.fillStyle = DAWN_PALETTE.void;
-  ctx.fillRect(8, -2, 2, 2);
   ctx.restore();
 }
 
@@ -365,6 +291,7 @@ export function drawFireTrails(
 
   ctx.save();
   ctx.lineCap = 'round';
+  ctx.imageSmoothingEnabled = false;
   const t = state.elapsedSeconds;
 
   for (let i = 0; i < trails.length; i++) {
@@ -382,7 +309,7 @@ export function drawFireTrails(
     const lifeRatio = Math.max(0.08, seg.life / Math.max(0.01, seg.maxLife));
 
     // Marca de ceniza/quemadura en el suelo
-    ctx.globalAlpha = 0.32 * lifeRatio;
+    ctx.globalAlpha = 0.34 * lifeRatio;
     ctx.strokeStyle = DAWN_PALETTE.void;
     ctx.lineWidth = seg.halfWidth * 1.9;
     ctx.beginPath();
@@ -391,21 +318,33 @@ export function drawFireTrails(
     ctx.stroke();
 
     // Línea de fuego carmesí (moderada para no tapar orbes enemigos)
-    ctx.globalAlpha = 0.42 * lifeRatio;
+    ctx.globalAlpha = 0.36 * lifeRatio;
     ctx.strokeStyle = DAWN_PALETTE.crimson;
-    ctx.lineWidth = Math.max(4, seg.halfWidth * 0.95);
+    ctx.lineWidth = Math.max(4, seg.halfWidth * 0.9);
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    // Chispas pixeladas crema danzando sobre la estela
+    // Llamas pixel-art animadas (5 colores oficiales, escala nativa 1×, opacidad moderada)
     const len = Math.hypot(x2 - x1, y2 - y1);
-    const sparkCount = Math.min(8, Math.max(1, Math.floor(len / 36)));
+    const stampCount = Math.min(MAX_BURN_STAMPS_PER_SEGMENT, Math.max(1, Math.floor(len / 44)));
+    const burnFrame = heroCache.getBurnSprite((Math.floor(t * 8) + seg.id) % GROUND_BURN_FRAMES.length);
+    if (burnFrame) {
+      ctx.globalAlpha = 0.72 * lifeRatio;
+      for (let s = 0; s < stampCount; s++) {
+        const f = (s + 0.5) / stampCount;
+        const fx = Math.round(x1 + (x2 - x1) * f - burnFrame.width * 0.5);
+        const fy = Math.round(y1 + (y2 - y1) * f - burnFrame.height + 5);
+        ctx.drawImage(burnFrame, fx, fy, burnFrame.width, burnFrame.height);
+      }
+      continue;
+    }
+
     ctx.globalAlpha = 0.72 * lifeRatio;
     ctx.fillStyle = DAWN_PALETTE.cream;
-    for (let s = 0; s < sparkCount; s++) {
-      const f = (s + 0.5) / sparkCount;
+    for (let s = 0; s < stampCount; s++) {
+      const f = (s + 0.5) / stampCount;
       const fx = x1 + (x2 - x1) * f;
       const fy = y1 + (y2 - y1) * f - Math.abs(Math.sin(t * 11 + seg.id + s * 2.1)) * 6;
       ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 1, 2, 2);

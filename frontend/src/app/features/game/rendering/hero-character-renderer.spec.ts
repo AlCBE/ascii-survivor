@@ -3,11 +3,17 @@ import { GameMother } from '../game.mother';
 import { GameEngine } from '../engine/game-engine';
 import { DAWN_PALETTE } from '../models/game.models';
 import {
+  DRAGON_BULLET_FRAMES,
+  GROUND_BURN_FRAMES,
+  ISHAMEL_SPRITE_FRAMES
+} from './ishamel-sprites';
+import {
   ISHAMEL_PORTRAIT_GRID,
   MAGE_PORTRAIT_GRID,
   drawDragonBullet,
   drawEnemyRootOverlay,
   drawFireTrails,
+  drawIshamelHeroSprite,
   drawMageElementTelegraph,
   drawRootZones
 } from './hero-character-renderer';
@@ -61,6 +67,38 @@ describe('hero-character-renderer', () => {
         for (const ch of row) {
           expect(allowedSymbols.has(ch)).toBe(true);
         }
+      }
+    }
+  });
+
+  it('spritesIshamelDragonYQuemado_SoloUsanCincoColoresYOjosFijosAlCaminar', () => {
+    // Arrange
+    const allowedSymbols = new Set(['.', 'V', 'S', 'G', 'C', 'R']);
+    const groups: readonly { frames: readonly (readonly string[])[]; w: number; h: number }[] = [
+      { frames: ISHAMEL_SPRITE_FRAMES, w: 30, h: 37 },
+      { frames: DRAGON_BULLET_FRAMES, w: 41, h: 32 },
+      { frames: GROUND_BURN_FRAMES, w: 38, h: 24 }
+    ];
+
+    // Act & Assert: paleta estricta de 5 colores y dimensiones uniformes
+    for (const group of groups) {
+      expect(group.frames.length).toBe(3);
+      for (const grid of group.frames) {
+        expect(grid.length).toBe(group.h);
+        for (const row of grid) {
+          expect(row.length).toBe(group.w);
+          for (const ch of row) {
+            expect(allowedSymbols.has(ch)).toBe(true);
+          }
+        }
+      }
+    }
+
+    // Regresión: el bloque de cejas/ojos (y=9..13, x=15..23) no debe desplazarse entre frames de caminata
+    const base = ISHAMEL_SPRITE_FRAMES[0];
+    for (let fi = 1; fi < ISHAMEL_SPRITE_FRAMES.length; fi++) {
+      for (let y = 9; y <= 13; y++) {
+        expect(ISHAMEL_SPRITE_FRAMES[fi][y].slice(15, 24)).toBe(base[y].slice(15, 24));
       }
     }
   });
@@ -120,16 +158,22 @@ describe('hero-character-renderer', () => {
     };
     const rootedEnemy = GameMother.crearEnemy({ id: 50, x: 120, y: 30, rootTimer: 1.0 });
     const { ctx, usedColors, fillRect, stroke } = createRecordedCtx();
+    const drawImage = ctx.drawImage as ReturnType<typeof vi.fn>;
+    const scale = ctx.scale as ReturnType<typeof vi.fn>;
+    const leftBullet = { ...bullet, id: 43, vx: -600, vy: 0 };
 
     // Act
+    drawIshamelHeroSprite(ctx, 100, 100, 1, true, false, 0, false);
     drawDragonBullet(ctx, bullet, 0, 0, 1.25);
+    drawDragonBullet(ctx, leftBullet, 0, 0, 1.25);
     drawFireTrails(ctx, engine.getState(), 0, 0, 800, 600);
     drawRootZones(ctx, engine.getState(), 0, 0, 800, 600);
     drawEnemyRootOverlay(ctx, rootedEnemy, 120, 30);
     drawMageElementTelegraph(ctx, 0, 0, engine.getState());
 
-    // Assert
-    expect(fillRect.mock.calls.length).toBeGreaterThan(60);
+    // Assert: sprites pixel-art cacheados o fallback respetando culling y 5 colores
+    expect(fillRect.mock.calls.length + drawImage.mock.calls.length).toBeGreaterThan(55);
+    expect(scale).toHaveBeenCalledWith(1, -1); // dragón volando hacia la izquierda no queda invertido
     expect(stroke.mock.calls.length).toBe(3); // 2 strokes visibles en fireTrail + 1 en telégrafo (el de x=4000 se descarta por culling)
     for (const c of usedColors) {
       expect(ALLOWED_HEX.has(c)).toBe(true);

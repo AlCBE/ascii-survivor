@@ -20,8 +20,30 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: '4 Jefes Únicos de 2 Fases, Barra de Jefe y Foco de Invocaciones',
+    title: 'Arte Pixel-Art de Ishamel, Balas-Dragón y Quemado (5 Colores)',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'improved',
+        label: 'ARTE',
+        items: [
+          'Nuevo sprite pixel-art animado de **Ishamel** (`30×37`, 3 frames de caminata a escala `2×`, pies alineados al héroe base) generado con Nano Banana y cuantizado estrictamente a los **5 colores oficiales** (`#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E`).',
+          'Nuevas animaciones pixel-art para las **balas-dragón de fuego** (`41×32`, 3 frames de aleteo, orientación derecha al disparar hacia la izquierda) y las **estelas de quemado en suelo** (`38×24`, 3 frames de llamas).'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          'Fijado el bloque de cejas y ojos de Ishamel al frame base para evitar parpadeo lateral durante la animación de caminata.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.11.0',
+    date: '2026-12-22',
+    title: '4 Jefes Únicos de 2 Fases, Barra de Jefe y Foco de Invocaciones',
     sections: [
       {
         kind: 'added',
