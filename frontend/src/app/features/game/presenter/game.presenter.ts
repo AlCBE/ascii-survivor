@@ -37,6 +37,7 @@ import {
   resolveCustomStorageWrite,
   resolveEffectiveLayout
 } from '../models/touch-config.models';
+import { aimGuideSpriteStore } from '../rendering/aim-guide-sprite-store';
 import { renderDawnFrame } from '../rendering/canvas-renderer';
 
 export interface ActiveUpgradeChip {
@@ -249,6 +250,7 @@ export class GamePresenter {
     this.mouseY = this.viewportHeight / 2;
 
     if (touchDevice) {
+      aimGuideSpriteStore.ensureLoaded();
       void this.orientationController.enterPreferredLandscape().then((metrics) => {
         this.ngZone.run(() => this.applyViewportMetrics(metrics));
       });
@@ -937,7 +939,9 @@ export class GamePresenter {
         lightRadius: stats.lightRadius,
         isTouchMode: this.isTouchMode(),
         touchOverlay: this.touchController.getOverlayState(),
-        aimSpreadRad: stats.spreadRad
+        aimSpreadRad: stats.spreadRad,
+        aimBulletRadius: stats.bulletRadius,
+        aimProjectilesPerShot: stats.projectilesPerShot
       },
       this.engine.getState()
     );
