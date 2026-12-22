@@ -76,7 +76,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
     name: 'Tomo del Relojero',
     tag: 'CD-25%',
     upside: '-25% cooldown en todas las pasivas · -15% recarga',
-    description: 'Acelera Escudo Sagrado, Vórtice, Tormenta Pasiva, Bola de Fuego y Calor Vital.',
+    description: 'Acelera Escudo Sagrado, Tormenta Pasiva, Bola de Fuego y Calor Vital, además de tu recarga.',
     accent: 'sage'
   },
   abyssal_magnet: {

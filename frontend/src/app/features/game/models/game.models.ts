@@ -291,7 +291,6 @@ export interface PlayerState {
   holyShieldCooldown: number;
   fireKillsForHeal: number;
   fireHealCooldown: number;
-  vortexCooldown: number;
   lightningHitCounter: number;
   chainLightningCooldown: number;
   sparkCooldown: number;
@@ -513,7 +512,7 @@ export interface GameState {
   enemies: EnemyState[];
   bullets: BulletState[];
   enemyBullets: EnemyBulletState[];
-  vortex: GravityVortexState | null;
+  vortices: GravityVortexState[];
   frostZones: FrostZoneState[];
   lightningArcs: LightningArcState[];
   shockwaves: ShockwaveState[];

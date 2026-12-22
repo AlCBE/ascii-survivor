@@ -15,53 +15,61 @@ describe('GameEngine (Till Dawn)', () => {
       if (engine.getState().player.isReloading) break;
     }
 
-    // Assert: entra en recarga al quedarse sin balas e invoca el Vórtice Lunar al instante (CD 4.5s)
+    // Assert: entra en recarga al quedarse sin balas e invoca el 1er Vórtice Lunar al instante
     expect(engine.getState().player.isReloading).toBe(true);
     expect(engine.getState().player.ammo).toBe(0);
     expect(engine.getState().bullets.length).toBeGreaterThan(0);
-    expect(engine.getState().vortex).not.toBeNull();
-    expect(engine.getState().player.vortexCooldown).toBeGreaterThan(0);
+    expect(engine.getState().vortices.length).toBe(1);
 
-    // Act: esperar fin de recarga
+    // Act: esperar fin de recarga y volver a vaciar el cargador mientras el 1ro sigue vivo (duración 3.4s)
     for (let i = 0; i < 30; i++) {
       engine.step(0.05, GameMother.crearInput());
       if (!engine.getState().player.isReloading) break;
     }
 
-    // Assert: recarga completada con munición llena
     expect(engine.getState().player.isReloading).toBe(false);
     expect(engine.getState().player.ammo).toBe(2);
-  });
 
-  it('step_BallestaRecargaManualConBalasRestantes_NoInvocaVorticeLunarHastaQuedarseSinBalas', () => {
-    // Arrange
-    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
-
-    // Act 1: dispara solo 1 virote (queda 1/2) y recarga manualmente con R
-    engine.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
-    expect(engine.getState().player.ammo).toBe(1);
-    engine.step(0.02, GameMother.crearInput({ reloadRequested: true }));
-    for (let i = 0; i < 30; i++) {
-      engine.step(0.05, GameMother.crearInput());
-      if (!engine.getState().player.isReloading) break;
-    }
-
-    // Assert 1: recargar manualmente sin vaciar el cargador NO invoca el Agujero Negro
-    expect(engine.getState().player.isReloading).toBe(false);
-    expect(engine.getState().player.ammo).toBe(2);
-    expect(engine.getState().vortex).toBeNull();
-    expect(engine.getState().player.vortexCooldown).toBe(0);
-
-    // Act 2: vaciar los 2 virotes hasta 0 balas
-    for (let i = 0; i < 25; i++) {
-      engine.step(0.05, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    for (let i = 0; i < 20; i++) {
+      engine.step(0.04, GameMother.crearInput({ firing: true, aimAngle: 0.6 }));
       if (engine.getState().player.isReloading) break;
     }
 
-    // Assert 2: al quedarse sin balas se invoca de inmediato el Vórtice Lunar
-    expect(engine.getState().player.ammo).toBe(0);
-    expect(engine.getState().vortex).not.toBeNull();
-    expect(engine.getState().player.vortexCooldown).toBeGreaterThan(0);
+    // Assert: coexisten 2 agujeros negros simultáneos en posiciones distintas sin reemplazarse
+    expect(engine.getState().vortices.length).toBe(2);
+    expect(engine.getState().vortices[0].x).not.toBe(engine.getState().vortices[1].x);
+  });
+
+  it('step_BallestaRecargaManualConBalasRestantes_NoInvocaVorticeLunarYAcumulaMultiplesAlVaciar', () => {
+    // Arrange
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
+    const mut = engine.getState() as {
+      player: { upgrades: Record<string, number>; synergies: string[] };
+    };
+    // Build rápida de recarga/cadencia para vaciar cargadores seguidos
+    mut.player.upgrades = { quick_hands: 1, short_salvo: 1, frenzy_trigger: 1 };
+    mut.player.synergies = ['mini_clip'];
+
+    // Act 1: con un arma de 2 balas base, probamos primero recarga manual sin vaciar en un motor limpio
+    const clean = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
+    clean.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    expect(clean.getState().player.ammo).toBe(1);
+    clean.step(0.02, GameMother.crearInput({ reloadRequested: true }));
+    for (let i = 0; i < 30; i++) {
+      clean.step(0.05, GameMother.crearInput());
+      if (!clean.getState().player.isReloading) break;
+    }
+
+    // Assert 1: recargar manualmente sin vaciar el cargador NO invoca ningún Agujero Negro
+    expect(clean.getState().vortices.length).toBe(0);
+
+    // Act 2: disparar y vaciar repetidamente con la build rápida durante 2.4s (< 3.4s duración de vórtice)
+    for (let i = 0; i < 60; i++) {
+      engine.step(0.04, GameMother.crearInput({ firing: true, aimAngle: i * 0.1 }));
+    }
+
+    // Assert 2: se acumulan 3 o más agujeros negros activos al mismo tiempo en pantalla
+    expect(engine.getState().vortices.length).toBeGreaterThanOrEqual(3);
   });
 
   it('step_RayoEnCadena_SoloSeActivaPorImpactoDeBalaYRespetaCooldownInterno', () => {
@@ -744,14 +752,14 @@ describe('GameEngine (Till Dawn)', () => {
     expect(hurricanes.length).toBeGreaterThanOrEqual(1);
     expect(hurricanes.length).toBeLessThanOrEqual(2);
 
-    // 2. Ballesta emite kind='vortex_collapse' al expirar el Vórtice Lunar
+    // 2. Ballesta emite kind='vortex_collapse' al expirar un Vórtice Lunar activo
     const xbw = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
     const xbwMut = xbw.getState() as {
-      vortex: { x: number; y: number; radius: number; life: number; maxLife: number } | null;
+      vortices: { x: number; y: number; radius: number; life: number; maxLife: number }[];
     };
-    xbwMut.vortex = { x: 100, y: 0, radius: 120, life: 0.02, maxLife: 2.6 };
+    xbwMut.vortices.push({ x: 100, y: 0, radius: 120, life: 0.02, maxLife: 3.4 });
     xbw.step(0.05, GameMother.crearInput());
-    expect(xbw.getState().vortex).toBeNull();
+    expect(xbw.getState().vortices.length).toBe(0);
     expect(xbw.getState().shockwaves.some((sw) => sw.kind === 'vortex_collapse')).toBe(true);
 
     // 3. Revólver en 4ta recarga enciende aceIgnitionTimer, marca balas isEmpowered y detona ace_impact

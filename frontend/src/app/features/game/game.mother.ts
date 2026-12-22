@@ -69,7 +69,6 @@ export class GameMother {
       holyShieldCooldown: 0,
       fireKillsForHeal: 0,
       fireHealCooldown: 0,
-      vortexCooldown: 0,
       lightningHitCounter: 0,
       chainLightningCooldown: 0,
       sparkCooldown: 0,

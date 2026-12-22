@@ -223,7 +223,7 @@ export function renderDawnFrame(
 
   drawGothicGround(ctx, width, height, camX, camY, state.elapsedSeconds);
   drawFrostZones(ctx, state, camX, camY);
-  drawVortex(ctx, state, camX, camY);
+  drawVortices(ctx, state, camX, camY, width, height);
   drawShockwaves(ctx, state, camX, camY);
   if (viewport.isTouchMode) {
     drawMobileAimIndicator(ctx, state, camX, camY, viewport.touchOverlay, viewport.aimSpreadRad);
@@ -287,16 +287,24 @@ function drawFrostZones(
   ctx.globalAlpha = 1;
 }
 
-function drawVortex(
+function drawVortices(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
   camX: number,
-  camY: number
+  camY: number,
+  width: number,
+  height: number
 ): void {
-  const v = state.vortex;
-  if (!v) return;
+  const vortices = state.vortices;
+  if (vortices.length === 0) return;
 
-  drawCosmicVortexVfx(ctx, v.x - camX, v.y - camY, v, state.elapsedSeconds);
+  for (let i = 0; i < vortices.length; i++) {
+    const v = vortices[i];
+    const sx = v.x - camX;
+    const sy = v.y - camY;
+    if (sx < -160 || sx > width + 160 || sy < -160 || sy > height + 160) continue;
+    drawCosmicVortexVfx(ctx, sx, sy, v, state.elapsedSeconds);
+  }
 }
 
 function drawShockwaves(

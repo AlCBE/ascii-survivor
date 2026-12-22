@@ -286,7 +286,7 @@ describe('canvas-renderer (Gemas de XP)', () => {
     const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng(), 'revolver');
     const state = engine.getState() as {
       elapsedSeconds: number;
-      vortex: { x: number; y: number; radius: number; life: number; maxLife: number } | null;
+      vortices: { x: number; y: number; radius: number; life: number; maxLife: number }[];
       shockwaves: {
         x: number;
         y: number;
@@ -313,7 +313,10 @@ describe('canvas-renderer (Gemas de XP)', () => {
     state.elapsedSeconds = 1.5;
     state.player.empoweredMagShots = 5;
     state.player.aceIgnitionTimer = 0.9;
-    state.vortex = { x: 140, y: -30, radius: 118, life: 1.4, maxLife: 2.6 };
+    state.vortices.push(
+      { x: 140, y: -30, radius: 118, life: 1.4, maxLife: 3.4 },
+      { x: -120, y: 55, radius: 118, life: 2.6, maxLife: 3.4 }
+    );
     state.shockwaves.push(
       { x: 0, y: 0, radius: 55, maxRadius: 108, color: DAWN_PALETTE.crimson, life: 1.2, maxLife: 1.85, kind: 'fire_hurricane' },
       { x: 140, y: -30, radius: 12, maxRadius: 32, color: DAWN_PALETTE.cream, life: 0.14, maxLife: 0.24, kind: 'vortex_collapse' },

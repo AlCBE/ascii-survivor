@@ -243,7 +243,6 @@ export class GameEngine {
         holyShieldCooldown: 0,
         fireKillsForHeal: 0,
         fireHealCooldown: 0,
-        vortexCooldown: 0,
         lightningHitCounter: 0,
         chainLightningCooldown: 0,
         sparkCooldown: 0,
@@ -271,7 +270,7 @@ export class GameEngine {
       enemies: [],
       bullets: [],
       enemyBullets: [],
-      vortex: null,
+      vortices: [],
       frostZones: [],
       lightningArcs: [],
       shockwaves: [],
@@ -300,7 +299,6 @@ export class GameEngine {
     if (p.freshClipTimer > 0) p.freshClipTimer = Math.max(0, p.freshClipTimer - dt);
     if (p.generatorTimer > 0) p.generatorTimer = Math.max(0, p.generatorTimer - dt);
     if (p.fireHealCooldown > 0) p.fireHealCooldown = Math.max(0, p.fireHealCooldown - dt);
-    if (p.vortexCooldown > 0) p.vortexCooldown = Math.max(0, p.vortexCooldown - dt);
     if (p.chainLightningCooldown > 0) {
       p.chainLightningCooldown = Math.max(0, p.chainLightningCooldown - dt);
     }
@@ -449,8 +447,8 @@ export class GameEngine {
     }
 
     if (p.ammo <= 0) {
-      if (p.weaponId === 'crossbow' && p.vortexCooldown <= 0) {
-        this.spawnCrossbowVortex(stats);
+      if (p.weaponId === 'crossbow') {
+        this.spawnCrossbowVortex();
       }
       if (this.hasUpgrade('ice_shards')) {
         this.fireIceShards(stats);
@@ -548,19 +546,71 @@ export class GameEngine {
     sounds.push('blast');
   }
 
-  private spawnCrossbowVortex(stats: EffectiveCombatStats): void {
+  private spawnCrossbowVortex(): void {
     const p = this.state.player;
-    const target = this.findNearestEnemy(p.x, p.y, 360);
-    const vx = target ? target.x : p.x + Math.cos(p.aimAngle) * 165;
-    const vy = target ? target.y : p.y + Math.sin(p.aimAngle) * 165;
-    this.state.vortex = {
+    const vortices = this.state.vortices;
+
+    // Priorizar enemigos cercanos que aún no estén atrapados en el núcleo de otro agujero negro activo
+    let target: EnemyState | null = null;
+    let bestDistSq = 380 * 380;
+    for (let i = 0; i < this.state.enemies.length; i++) {
+      const e = this.state.enemies[i];
+      if (e.hp <= 0) continue;
+      let alreadyTrapped = false;
+      for (let v = 0; v < vortices.length; v++) {
+        const dvx = e.x - vortices[v].x;
+        const dvy = e.y - vortices[v].y;
+        if (dvx * dvx + dvy * dvy <= 68 * 68) {
+          alreadyTrapped = true;
+          break;
+        }
+      }
+      if (alreadyTrapped) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        target = e;
+      }
+    }
+
+    let vx: number;
+    let vy: number;
+    if (target) {
+      vx = target.x;
+      vy = target.y;
+    } else {
+      // Si no hay enemigos libres, abrir la nueva singularidad hacia aimAngle (desfasando si ya existe una ahí)
+      let spawnAngle = p.aimAngle;
+      let spawnDist = 165;
+      for (let attempt = 0; attempt < vortices.length; attempt++) {
+        const candX = p.x + Math.cos(spawnAngle) * spawnDist;
+        const candY = p.y + Math.sin(spawnAngle) * spawnDist;
+        const clash = vortices.some(
+          (vor) => (vor.x - candX) * (vor.x - candX) + (vor.y - candY) * (vor.y - candY) < 56 * 56
+        );
+        if (!clash) break;
+        const stepIdx = attempt + 1;
+        const sign = stepIdx % 2 === 1 ? 1 : -1;
+        spawnAngle = p.aimAngle + sign * Math.ceil(stepIdx / 2) * 0.46;
+        spawnDist = 155 + (stepIdx % 3) * 28;
+      }
+      vx = p.x + Math.cos(spawnAngle) * spawnDist;
+      vy = p.y + Math.sin(spawnAngle) * spawnDist;
+    }
+
+    if (vortices.length >= BALANCE_LIMITS.MAX_ACTIVE_VORTICES) {
+      vortices.shift();
+    }
+
+    vortices.push({
       x: vx,
       y: vy,
       radius: BALANCE_LIMITS.VORTEX_RADIUS,
       life: BALANCE_LIMITS.VORTEX_DURATION,
       maxLife: BALANCE_LIMITS.VORTEX_DURATION
-    };
-    p.vortexCooldown = Math.max(2.2, BALANCE_LIMITS.VORTEX_COOLDOWN * stats.cooldownMultiplier);
+    });
   }
 
   private firePlayerWeapon(
@@ -880,33 +930,61 @@ export class GameEngine {
   }
 
   private updateVortexAndFrostZones(dt: number, stats: EffectiveCombatStats): void {
-    const vortex = this.state.vortex;
-    if (vortex) {
-      vortex.life -= dt;
-      if (vortex.life <= 0) {
-        this.state.shockwaves.push({
-          x: vortex.x,
-          y: vortex.y,
-          radius: 4,
-          maxRadius: 32,
-          color: DAWN_PALETTE.cream,
-          life: 0.24,
-          maxLife: 0.24,
-          kind: 'vortex_collapse'
-        });
-        this.state.vortex = null;
-      } else {
-        const rSq = vortex.radius * vortex.radius;
+    const vortices = this.state.vortices;
+    if (vortices.length > 0) {
+      let vWrite = 0;
+      for (let i = 0; i < vortices.length; i++) {
+        const vortex = vortices[i];
+        vortex.life -= dt;
+        if (vortex.life <= 0) {
+          this.state.shockwaves.push({
+            x: vortex.x,
+            y: vortex.y,
+            radius: 4,
+            maxRadius: 32,
+            color: DAWN_PALETTE.cream,
+            life: 0.24,
+            maxLife: 0.24,
+            kind: 'vortex_collapse'
+          });
+          continue;
+        }
+        vortices[vWrite++] = vortex;
+      }
+      vortices.length = vWrite;
+
+      if (vortices.length > 0) {
         for (const enemy of this.state.enemies) {
           if (enemy.hp <= 0) continue;
-          const dx = vortex.x - enemy.x;
-          const dy = vortex.y - enemy.y;
-          const dSq = dx * dx + dy * dy;
-          if (dSq > 16 && dSq <= rSq) {
-            const d = Math.sqrt(dSq);
-            const pullSpeed = enemy.isBoss ? 52 : 135;
-            enemy.x += (dx / d) * pullSpeed * dt;
-            enemy.y += (dy / d) * pullSpeed * dt;
+          let pullVx = 0;
+          let pullVy = 0;
+          const singlePull = enemy.isBoss
+            ? BALANCE_LIMITS.VORTEX_BOSS_PULL_SPEED
+            : BALANCE_LIMITS.VORTEX_PULL_SPEED;
+
+          for (let v = 0; v < vortices.length; v++) {
+            const vortex = vortices[v];
+            const dx = vortex.x - enemy.x;
+            const dy = vortex.y - enemy.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq > 16 && dSq <= vortex.radius * vortex.radius) {
+              const d = Math.sqrt(dSq);
+              pullVx += (dx / d) * singlePull;
+              pullVy += (dy / d) * singlePull;
+            }
+          }
+
+          if (pullVx !== 0 || pullVy !== 0) {
+            const maxPull = enemy.isBoss
+              ? BALANCE_LIMITS.VORTEX_BOSS_MAX_TOTAL_PULL_SPEED
+              : BALANCE_LIMITS.VORTEX_MAX_TOTAL_PULL_SPEED;
+            const mag = Math.hypot(pullVx, pullVy);
+            if (mag > maxPull) {
+              pullVx = (pullVx / mag) * maxPull;
+              pullVy = (pullVy / mag) * maxPull;
+            }
+            enemy.x += pullVx * dt;
+            enemy.y += pullVy * dt;
           }
         }
       }

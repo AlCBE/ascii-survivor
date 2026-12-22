@@ -39,7 +39,7 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
         items: [
           'Cristales de experiencia rediseñados en pixel-art 2× facetado (sin mixels, paleta oficial de 5 colores): esquirlas luminosas crema (`#F3D7BF`) con levitación y sombra en el suelo, cristales grandes con corazón carmesí (`#F2506E`) y destellos `✦`, Super-Gema reliquia con anillo pulsante, estela pixelada al magnetizarse y centelleo sutil visible incluso en la penumbra.',
           'Onda Incendiaria de la Escopeta Ceniza: ampliado el radio justo al borde visual (`108 px + radio del enemigo`), empuje inicial reforzado (`56 px`) y huracán de fuego activo mientras gira (`1.3 s` de empuje continuo `120 px/s` + quemadura a todo enemigo que intente cruzar las llamas).',
-          'Vórtice Lunar de la Ballesta del Vacío: ahora el agujero negro se invoca al quedarte sin balas (`0` munición, CD `4.5s`) en lugar de al completar una recarga manual, agrupando la horda mientras recargás para rematarla con virotes perforantes.',
+          'Vórtice Lunar de la Ballesta del Vacío: ahora invoca +1 agujero negro acumulable cada vez que te quedás sin balas (sin cooldown ni reemplazar los anteriores: coexisten 2, 3, 4+ singularidades según tu velocidad de disparo y recarga, pero nunca por recarga manual con balas restantes).',
           'Rayo en Cadena (`T1 Rayo`): ahora se activa cada 3 impactos reales de bala principal (CD interno `0.22s`) cayendo directamente sobre el enemigo impactado en lugar de activarse disparando al aire. Actualizada también la descripción de Llama Carmesí para reflejar activación al impactar.'
         ]
       },
