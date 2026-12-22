@@ -1,4 +1,4 @@
-import { EnemyKind, EnemyState, Rng } from '../models/game.models';
+import { BossArchetypeId, EnemyKind, EnemyState, Rng } from '../models/game.models';
 import { BALANCE_LIMITS, calculateEnemyHpScale } from './combat-balance';
 
 interface EnemyBlueprint {
@@ -108,7 +108,8 @@ export function createEnemyForWave(
   playerLevel: number,
   rng: Rng,
   isBoss = false,
-  activeRangedCount = 0
+  activeRangedCount = 0,
+  bossArchetype?: BossArchetypeId
 ): EnemyState {
   const kind: EnemyKind = isBoss
     ? 'boss'
@@ -118,7 +119,8 @@ export function createEnemyForWave(
   const angle = rng.next() * Math.PI * 2;
   const dist = 460 + rng.next() * 140;
   const timeScale = calculateEnemyHpScale(elapsedSeconds);
-  const bossLevelScale = isBoss ? 1 + playerLevel * 0.12 : 1;
+  // Escalado moderado por nivel (0.07 en vez de 0.12) para evitar Jefes esponja en Nvl 26-28
+  const bossLevelScale = isBoss ? 1 + playerLevel * 0.07 : 1;
   const maxHp = Math.round(bp.baseHp * timeScale * bossLevelScale);
 
   // Velocidad enemiga acotada para garantizar esquiva y kiting justo
@@ -160,10 +162,18 @@ export function createEnemyForWave(
     shootTelegraphTimer: 0,
     telegraphAimX: 0,
     telegraphAimY: 0,
-    dashTimer: isBoss ? 3.2 : 0,
+    dashTimer: isBoss ? 2.2 : 0,
     telegraphTimer: 0,
     dashDirX: 0,
     dashDirY: 0,
-    isBoss
+    isBoss,
+    ...(isBoss
+      ? {
+          bossArchetype: bossArchetype ?? 'abyssal_watcher',
+          bossPhase: 1 as const,
+          bossPatternIndex: 0,
+          bossPunishTimer: 0
+        }
+      : {})
   };
 }

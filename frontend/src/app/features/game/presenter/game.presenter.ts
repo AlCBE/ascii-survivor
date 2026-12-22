@@ -2,6 +2,7 @@ import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { APP_VERSION } from '../../../core/app-version';
 import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
+import { BOSS_DEFINITIONS_BY_ID } from '../engine/boss-patterns';
 import {
   CodexBossTomeEntry,
   CodexBranchTree,
@@ -159,6 +160,10 @@ export class GamePresenter {
   readonly dashCharges = signal(1);
   readonly dashMaxCharges = signal(1);
   readonly dashCooldownSec = signal(0);
+  readonly activeBossName = signal<string | null>(null);
+  readonly activeBossHpPct = signal(0);
+  readonly activeBossPhase = signal<1 | 2>(1);
+  readonly activeBossVulnerable = signal(false);
   readonly empoweredMagShots = signal(0);
   private readonly buildVersion = signal(0);
   readonly ownedUpgradesDetail = computed<CodexUpgradeNode[]>(() => {
@@ -1038,6 +1043,7 @@ export class GamePresenter {
       p.dashCharges,
       p.dashMaxCharges,
       Math.ceil(p.dashCooldown),
+      state.enemies.some((e) => e.isBoss && e.hp > 0) ? 1 : 0,
       p.empoweredMagShots > 0 ? 1 : 0,
       state.lastSynergyBanner ?? '',
       pendingSignature,
@@ -1110,6 +1116,18 @@ export class GamePresenter {
       this.dashCharges.set(p.dashCharges);
       this.dashMaxCharges.set(p.dashMaxCharges);
       this.dashCooldownSec.set(Math.ceil(p.dashCooldown));
+      const liveBoss = state.enemies.find((e) => e.isBoss && e.hp > 0);
+      if (liveBoss) {
+        const def = BOSS_DEFINITIONS_BY_ID[liveBoss.bossArchetype ?? 'abyssal_watcher'];
+        this.activeBossName.set(def.name);
+        this.activeBossHpPct.set(
+          Math.max(0, Math.min(100, Math.round((liveBoss.hp / Math.max(1, liveBoss.maxHp)) * 100)))
+        );
+        this.activeBossPhase.set(liveBoss.bossPhase ?? 1);
+        this.activeBossVulnerable.set((liveBoss.bossPunishTimer ?? 0) > 0);
+      } else {
+        this.activeBossName.set(null);
+      }
       this.empoweredMagShots.set(p.empoweredMagShots);
       this.xp.set(p.xp);
       this.xpToNext.set(p.xpToNext);

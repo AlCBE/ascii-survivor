@@ -15,6 +15,12 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-22] Esbirros invocados por El Vigía Abisal disparaban de inmediato (`shootTimer = 0`)
+- **Síntoma:** Al entrar en Fase 2, los `3` `eyebat`s invocados por `abyssal_watcher` disparaban un orbe en `0.45s` justo tras morir el Jefe.
+- **Causa raíz:** `spawnMinion()` reutilizaba `createEnemyForWave()` (que si sorteaba `'shadow'` dejaba `shootTimer = 0`) y luego sobrescribía `spawned.kind = kind` sin reiniciar `shootTimer`. Además, la lluvia de gemas del Jefe caía a `34 px` (dentro del imán) bloqueando la apertura del cofre con un `level_up` inmediato.
+- **Solución:** `game-engine.ts` fija `shootTimer = kind === 'eyebat' ? 2.4 : 0` al invocar esbirros, y separa el anillo de gemas del Jefe a `96 px` alrededor del cofre.
+- **Tests de regresión:** `GameEngine_InvocacionesPriorizanJefeYMuerteDeJefeLimpiaBalasYSueltaRespiro` (`boss-patterns.spec.ts`) y `step_JefeDerrotado_SueltaTomoConTresOpcionesYAplicaEleccion` (`game-engine.spec.ts`).
+
 ### [FIXED-21] Burn DoT y Chispa Viva ignoraban `elementalDamageMultiplier` y Cofre de Jefe ignoraba `player.heroId`
 - **Síntoma:** Builds elementales (`Mago Errante`) y de invocación (`Ishamel`) quedaban rezagadas en late-game (`Burn` fijo en `3.5 × stacks` sin escalar con *Tomo del Cataclismo* / *Eclipse Ciego* / *Cristal*; `Chispa Viva` SMG plana; y `Tomo de la Legión`/`Cataclismo` salían solo `~15%` sin cartas previas en vez de `~38%`).
 - **Causa raíz:** `tickEnemyStatuses()` no recibía `stats` y omitía `stats.elementalDamageMultiplier`; `Chispa Viva` no multiplicaba por `stats.elementalDamageMultiplier`; `computeDirectTomeWeight()` en `boss-tome-system.ts` solo revisaba `player.upgrades` e ignoraba `player.heroId`.

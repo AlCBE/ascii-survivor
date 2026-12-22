@@ -148,6 +148,31 @@ export type BossTomeId =
 
 export type EnemyKind = 'shadow' | 'eyebat' | 'cultist' | 'brute' | 'boss';
 
+export type BossArchetypeId =
+  | 'abyssal_watcher'
+  | 'thorn_colossus'
+  | 'eclipse_weaver'
+  | 'night_herald';
+
+export type BossPendingAction =
+  | 'dash'
+  | 'fan'
+  | 'double_fan'
+  | 'leap'
+  | 'curse'
+  | 'cross'
+  | 'spiral'
+  | 'teleport';
+
+export interface HazardZoneState {
+  x: number;
+  y: number;
+  radius: number;
+  telegraphTimer: number;
+  maxTelegraph: number;
+  kind: 'curse' | 'leap';
+}
+
 export type GamePhase = 'playing' | 'paused' | 'level_up' | 'chest' | 'victory' | 'game_over';
 
 export interface InputState {
@@ -426,6 +451,15 @@ export interface EnemyState {
   dashDirX: number;
   dashDirY: number;
   isBoss: boolean;
+  bossArchetype?: BossArchetypeId;
+  bossPhase?: 1 | 2;
+  bossPatternIndex?: number;
+  bossPunishTimer?: number;
+  bossDashedOnce?: boolean;
+  bossPendingAction?: BossPendingAction;
+  bossMinionsSummoned?: boolean;
+  bossTargetX?: number;
+  bossTargetY?: number;
 }
 
 export interface BulletState {
@@ -618,6 +652,7 @@ export interface GameState {
   frostZones: FrostZoneState[];
   fireTrails: FireTrailSegmentState[];
   rootZones: RootZoneState[];
+  hazardZones: HazardZoneState[];
   lightningArcs: LightningArcState[];
   shockwaves: ShockwaveState[];
   gems: XpGemState[];
@@ -632,6 +667,9 @@ export interface GameState {
   spawnTimer: number;
   enemyFireDirectorCooldown: number;
   nextBossAtSeconds: number;
+  bossScheduleIndex: number;
+  bossRespiteTimer: number;
+  bossHitStopTimer: number;
   nextEntityId: number;
 }
 

@@ -814,7 +814,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     requiresAny: ['errant_daggers'],
     name: 'Eco Depredador',
     tag: 'CAZA',
-    description: 'Invocaciones hacen +35% daño contra enemigos con estado, Brutos y Jefes.',
+    description: 'Invocaciones hacen +55% daño a Jefes/Brutos (+35% a enemigos con estado).',
     maxLevel: 1,
     accent: 'cream'
   },

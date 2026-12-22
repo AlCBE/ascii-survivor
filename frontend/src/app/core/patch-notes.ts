@@ -20,8 +20,33 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: 'Dash Estilo Hades, 3 Familias, 13 Ramas, 52 Cartas y 18 Sinergias',
+    title: '4 Jefes Únicos de 2 Fases, Barra de Jefe y Foco de Invocaciones',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '4 Jefes únicos con **2 Fases (`<50% HP`)** y ventanas vulnerables (`0.9–1.2s`) al terminar cada ataque: **El Vigía Abisal** (`04:00`), **El Coloso de Espinas** (`09:00`), **La Tejedora del Eclipse** (`14:00`) y **Heraldo de la Noche** (`18:30`, Jefe Final).',
+          'Barra de vida fija del Jefe en el HUD superior con marcador visual de Fase `50%` y etiqueta `VULN` durante su pausa de castigo.',
+          'Zonas telegrafiadas de salto sísmico y maldición (`≥ 0.75s` en `#F2506E`, siempre dejando sector libre `≥ 120°`, esquivables con Dash i-frames).',
+          'Muerte de Jefe mejorada: micro *hit-stop* (`0.22s`), onda que borra todos los orbes/maldiciones, lluvia de gemas `#F3D7BF`, Cofre de Jefe y valle de respiro de `10s` (`-25%` spawn; `-35%` durante el duelo).'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'BALANCE',
+        items: [
+          'Las invocaciones (**Espíritu Nocturno**, **Cría Dragón** y **Dagas Errantes**) ahora **priorizan al Jefe vivo** dentro de su rango.',
+          'Suavizado `bossLevelScale` (`0.12 → 0.07`) para que subir de nivel no infle al Jefe en esponja, y `Eco Depredador` subido a **`+55%`** contra Jefes/Brutos (`+35%` vs enemigos con estado).'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.10.0',
+    date: '2026-12-22',
+    title: 'Dash Estilo Hades, 3 Familias, 13 Ramas, 52 Cartas y 18 Sinergias',
     sections: [
       {
         kind: 'added',

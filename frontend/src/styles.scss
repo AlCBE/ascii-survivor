@@ -142,3 +142,41 @@ body.dawn-arena-lock {
     background-color: var(--dawn-cream);
   }
 }
+
+.boss-hud-bar {
+  margin-top: 4px;
+  width: min(260px, 52vw);
+  font-family: var(--dawn-font-mono);
+}
+
+.boss-hud-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--dawn-cream);
+  letter-spacing: 0.08em;
+}
+
+.boss-hud-track {
+  position: relative;
+  height: 7px;
+  background: var(--dawn-void);
+  border: 1.5px solid var(--dawn-crimson);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.boss-hud-fill {
+  height: 100%;
+  background: var(--dawn-crimson);
+}
+
+.boss-hud-mid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--dawn-cream);
+}

@@ -15,6 +15,11 @@ import {
   Rng,
   UpgradeId
 } from '../models/game.models';
+import {
+  BOSS_DEFINITIONS_BY_ID,
+  BOSS_SCHEDULE,
+  updateUniqueBossAI
+} from './boss-patterns';
 import { applyBossTomeOption, generateBossChestOptions } from './boss-tome-system';
 import { SYNERGY_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from './catalog';
 import {
@@ -170,7 +175,14 @@ export class GameEngine {
       return [];
     }
 
-    const safeDt = Math.min(0.05, Math.max(0, dt));
+    let safeDt = Math.min(0.05, Math.max(0, dt));
+    if (this.state.bossHitStopTimer > 0) {
+      this.state.bossHitStopTimer = Math.max(0, this.state.bossHitStopTimer - safeDt);
+      safeDt *= 0.25;
+    }
+    if (this.state.bossRespiteTimer > 0) {
+      this.state.bossRespiteTimer = Math.max(0, this.state.bossRespiteTimer - safeDt);
+    }
     const sounds: GameSoundEvent[] = [];
 
     this.tickPlayerTimers(safeDt);
@@ -199,6 +211,7 @@ export class GameEngine {
     this.updateSpawning(safeDt);
     this.updateBullets(safeDt, stats, sounds);
     this.updateEnemies(safeDt, stats, sounds);
+    this.updateHazardZones(safeDt, sounds);
     this.updateActiveFireHurricanes(safeDt);
     this.updateEnemyBullets(safeDt, sounds);
     this.updateGems(safeDt, stats, sounds);
@@ -302,6 +315,7 @@ export class GameEngine {
       frostZones: [],
       fireTrails: [],
       rootZones: [],
+      hazardZones: [],
       lightningArcs: [],
       shockwaves: [],
       gems: [],
@@ -315,7 +329,13 @@ export class GameEngine {
       synergyBannerTimer: 0,
       spawnTimer: 0.35,
       enemyFireDirectorCooldown: 0,
-      nextBossAtSeconds: this.config.bossIntervalSeconds,
+      nextBossAtSeconds:
+        this.config.bossIntervalSeconds === DEFAULT_GAME_CONFIG.bossIntervalSeconds
+          ? BOSS_SCHEDULE[0].spawnSeconds
+          : this.config.bossIntervalSeconds,
+      bossScheduleIndex: 0,
+      bossRespiteTimer: 0,
+      bossHitStopTimer: 0,
       nextEntityId: 1
     };
   }
@@ -1005,7 +1025,7 @@ export class GameEngine {
 
     const gx = p.x + Math.cos(p.ghostAngle) * 52;
     const gy = p.y + Math.sin(p.ghostAngle) * 52;
-    const target = this.findNearestEnemy(gx, gy, 380);
+    const target = this.findSummonTarget(gx, gy, 380);
     if (!target) {
       return;
     }
@@ -1056,7 +1076,7 @@ export class GameEngine {
 
     const dx = p.x + Math.cos(p.babyDragonAngle) * 44;
     const dy = p.y + Math.sin(p.babyDragonAngle) * 44;
-    const target = this.findNearestEnemy(dx, dy, 410);
+    const target = this.findSummonTarget(dx, dy, 410);
     if (!target) {
       return;
     }
@@ -1112,7 +1132,8 @@ export class GameEngine {
     const daggerCount = this.hasUpgrade('soul_choir') ? 4 : 2;
     const hitIds: number[] = [];
     for (let i = 0; i < daggerCount; i++) {
-      const target = this.findNearestEnemy(p.x, p.y, 440, hitIds) ?? this.findNearestEnemy(p.x, p.y, 440);
+      const target =
+        this.findSummonTarget(p.x, p.y, 440, hitIds) ?? this.findSummonTarget(p.x, p.y, 440);
       if (!target) break;
       hitIds.push(target.id);
       const ox = p.x + Math.cos(p.daggerAngle + (i * Math.PI * 2) / daggerCount) * 34;
@@ -1611,15 +1632,7 @@ export class GameEngine {
             const seg = trails[sIdx];
             const hitR = enemy.radius + seg.halfWidth;
             if (distSqPointToSegment(enemy.x, enemy.y, seg.x1, seg.y1, seg.x2, seg.y2) <= hitR * hitR) {
-              const predatorMult =
-                this.hasUpgrade('predator_echo') &&
-                (enemy.isBoss ||
-                  enemy.kind === 'brute' ||
-                  enemy.burnTimer > 0 ||
-                  enemy.chillTimer > 0 ||
-                  enemy.rootTimer > 0)
-                  ? 1.35
-                  : 1;
+              const predatorMult = this.resolvePredatorEchoMultiplier(enemy);
               const finalTrailDmg = Math.round(trailDmg * predatorMult);
               enemy.hp -= finalTrailDmg;
               enemy.hitFlashTimer = 0.08;
@@ -1698,18 +1711,47 @@ export class GameEngine {
     const p = this.state.player;
 
     if (this.state.elapsedSeconds >= this.state.nextBossAtSeconds) {
-      this.state.nextBossAtSeconds += this.config.bossIntervalSeconds;
-      this.state.enemies.push(
-        createEnemyForWave(
-          this.state.nextEntityId++,
-          this.state.elapsedSeconds,
-          p.x,
-          p.y,
-          p.level,
-          this.rng,
-          true
-        )
-      );
+      const useDefaultSchedule =
+        this.config.bossIntervalSeconds === DEFAULT_GAME_CONFIG.bossIntervalSeconds;
+      if (useDefaultSchedule) {
+        const idx = this.state.bossScheduleIndex;
+        if (idx < BOSS_SCHEDULE.length) {
+          const def = BOSS_SCHEDULE[idx];
+          this.state.bossScheduleIndex += 1;
+          this.state.nextBossAtSeconds =
+            this.state.bossScheduleIndex < BOSS_SCHEDULE.length
+              ? BOSS_SCHEDULE[this.state.bossScheduleIndex].spawnSeconds
+              : Number.POSITIVE_INFINITY;
+          this.state.enemies.push(
+            createEnemyForWave(
+              this.state.nextEntityId++,
+              this.state.elapsedSeconds,
+              p.x,
+              p.y,
+              p.level,
+              this.rng,
+              true,
+              0,
+              def.id
+            )
+          );
+          this.state.lastSynergyBanner = `JEFE: ${def.name}`;
+          this.state.synergyBannerTimer = 3.2;
+        }
+      } else {
+        this.state.nextBossAtSeconds += this.config.bossIntervalSeconds;
+        this.state.enemies.push(
+          createEnemyForWave(
+            this.state.nextEntityId++,
+            this.state.elapsedSeconds,
+            p.x,
+            p.y,
+            p.level,
+            this.rng,
+            true
+          )
+        );
+      }
     }
 
     this.state.spawnTimer -= dt;
@@ -1743,7 +1785,14 @@ export class GameEngine {
       this.state.enemies.push(spawned);
     }
 
-    this.state.spawnTimer = getSpawnIntervalSeconds(this.state.elapsedSeconds);
+    const hasBossActive = this.state.enemies.some((e) => e.hp > 0 && e.isBoss);
+    const baseInterval = getSpawnIntervalSeconds(this.state.elapsedSeconds);
+    const intervalMult = hasBossActive
+      ? 1.54 // -35% spawn de comunes durante duelo contra Jefe
+      : this.state.bossRespiteTimer > 0
+        ? 1.33 // -25% valle de respiro de 10s tras derrotar al Jefe
+        : 1;
+    this.state.spawnTimer = baseInterval * intervalMult;
   }
 
   private updateBullets(
@@ -1858,16 +1907,7 @@ export class GameEngine {
       stats.pierceBonusPerHit > 0 && bullet.hitEnemyIds.length > 0
         ? 1 + Math.min(0.8, bullet.hitEnemyIds.length * stats.pierceBonusPerHit)
         : 1;
-    const predatorMult =
-      bullet.fromGhost &&
-      this.hasUpgrade('predator_echo') &&
-      (enemy.isBoss ||
-        enemy.kind === 'brute' ||
-        enemy.burnTimer > 0 ||
-        enemy.chillTimer > 0 ||
-        enemy.rootTimer > 0)
-        ? 1.35
-        : 1;
+    const predatorMult = bullet.fromGhost ? this.resolvePredatorEchoMultiplier(enemy) : 1;
     const appliedDamage = Math.max(1, Math.round(bullet.damage * pierceBonusMult * predatorMult));
     enemy.hp -= appliedDamage;
     enemy.hitFlashTimer = 0.085;
@@ -2392,38 +2432,87 @@ export class GameEngine {
     ny: number,
     chillFactor: number
   ): void {
-    if (boss.telegraphTimer > 0) {
-      boss.telegraphTimer -= dt;
-      if (boss.telegraphTimer <= 0) {
-        boss.vx = boss.dashDirX * 360;
-        boss.vy = boss.dashDirY * 360;
-        boss.dashTimer = 0.55;
+    updateUniqueBossAI(boss, dt, nx, ny, chillFactor, {
+      player: this.state.player,
+      enemyBullets: this.state.enemyBullets,
+      hazardZones: this.state.hazardZones,
+      rng: this.rng,
+      nextEntityId: () => this.state.nextEntityId++,
+      spawnMinion: (kind, x, y) => {
+        if (this.state.enemies.length >= BALANCE_LIMITS.MAX_ENEMIES) return;
+        const spawned = createEnemyForWave(
+          this.state.nextEntityId++,
+          this.state.elapsedSeconds,
+          this.state.player.x,
+          this.state.player.y,
+          this.state.player.level,
+          this.rng,
+          false
+        );
+        spawned.kind = kind;
+        spawned.x = x;
+        spawned.y = y;
+        spawned.shootTimer = kind === 'eyebat' ? 2.4 : 0;
+        spawned.shootTelegraphTimer = 0;
+        this.state.enemies.push(spawned);
+      },
+      onPhaseTwo: (bossName) => {
+        this.state.lastSynergyBanner = `FASE 2: ${bossName}`;
+        this.state.synergyBannerTimer = 2.6;
+        this.addShake(6);
       }
-      return;
-    }
+    });
+  }
 
-    if (boss.vx !== 0 || boss.vy !== 0) {
-      boss.x += boss.vx * dt;
-      boss.y += boss.vy * dt;
-      boss.dashTimer -= dt;
-      if (boss.dashTimer <= 0) {
-        boss.vx = 0;
-        boss.vy = 0;
-        boss.dashTimer = 3.5;
-        boss.attackAnimTimer = 0.24;
+  private updateHazardZones(dt: number, sounds: GameSoundEvent[]): void {
+    const zones = this.state.hazardZones;
+    if (zones.length === 0) return;
+
+    const p = this.state.player;
+    let writeIdx = 0;
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      z.telegraphTimer -= dt;
+      if (z.telegraphTimer > 0) {
+        zones[writeIdx++] = z;
+        continue;
       }
-      return;
+      this.state.shockwaves.push({
+        x: z.x,
+        y: z.y,
+        radius: 10,
+        maxRadius: z.radius,
+        color: DAWN_PALETTE.crimson,
+        life: 0.28,
+        maxLife: 0.28
+      });
+      const dx = p.x - z.x;
+      const dy = p.y - z.y;
+      if (dx * dx + dy * dy <= z.radius * z.radius) {
+        if (p.dashIframesTimer > 0) {
+          if (p.bossTomes.includes('swift_shadow_pact')) {
+            p.dashPerfectBuffTimer = BALANCE_LIMITS.DASH_PERFECT_BUFF_SECONDS;
+          }
+          this.spawnFloatingText(p.x, p.y - 26, 'ESQUIVA', DAWN_PALETTE.cream);
+        } else {
+          this.damagePlayer(sounds);
+        }
+      }
     }
+    zones.length = writeIdx;
+  }
 
-    boss.x += nx * boss.speed * chillFactor * dt;
-    boss.y += ny * boss.speed * chillFactor * dt;
-    boss.dashTimer -= dt;
-
-    if (boss.dashTimer <= 0) {
-      boss.dashDirX = nx;
-      boss.dashDirY = ny;
-      boss.telegraphTimer = 0.75;
+  private resolvePredatorEchoMultiplier(enemy: EnemyState): number {
+    if (!this.hasUpgrade('predator_echo')) {
+      return 1;
     }
+    if (enemy.isBoss || enemy.kind === 'brute') {
+      return 1.55;
+    }
+    if (enemy.burnTimer > 0 || enemy.chillTimer > 0 || enemy.rootTimer > 0) {
+      return 1.35;
+    }
+    return 1;
   }
 
   private updateEnemyBullets(dt: number, sounds: GameSoundEvent[]): void {
@@ -2633,6 +2722,37 @@ export class GameEngine {
     }
 
     if (enemy.isBoss) {
+      // Muerte memorable: hit-stop breve, onda limpia-orbes, lluvia de gemas, cofre y respiro de 10s
+      const bossName = BOSS_DEFINITIONS_BY_ID[enemy.bossArchetype ?? 'abyssal_watcher'].name;
+      this.state.bossHitStopTimer = 0.22;
+      this.state.bossRespiteTimer = 10;
+      this.state.enemyBullets.length = 0;
+      this.state.hazardZones.length = 0;
+      this.state.lastSynergyBanner = `JEFE DERROTADO: ${bossName}`;
+      this.state.synergyBannerTimer = 3.5;
+      this.state.shockwaves.push({
+        x: enemy.x,
+        y: enemy.y,
+        radius: 18,
+        maxRadius: 240,
+        color: DAWN_PALETTE.cream,
+        life: 0.45,
+        maxLife: 0.45
+      });
+      for (let g = 0; g < 10 && this.state.gems.length < BALANCE_LIMITS.MAX_GEMS; g++) {
+        const a = (g / 10) * Math.PI * 2;
+        this.state.gems.push({
+          id: this.state.nextEntityId++,
+          x: enemy.x + Math.cos(a) * 96,
+          y: enemy.y + Math.sin(a) * 96,
+          value: 14,
+          large: true,
+          superGem: false,
+          magnetized: false
+        });
+      }
+      this.addShake(10);
+      if (!sounds.includes('chest')) sounds.push('chest');
       this.state.chests.push({ id: this.state.nextEntityId++, x: enemy.x, y: enemy.y });
       return;
     }
@@ -3041,6 +3161,25 @@ export class GameEngine {
       arr[w++] = sw;
     }
     arr.length = w;
+  }
+
+  private findSummonTarget(
+    x: number,
+    y: number,
+    maxRange: number,
+    excludeIds: readonly number[] = []
+  ): EnemyState | null {
+    const rangeSq = maxRange * maxRange;
+    for (let i = 0; i < this.state.enemies.length; i++) {
+      const e = this.state.enemies[i];
+      if (!e.isBoss || e.hp <= 0 || excludeIds.includes(e.id)) continue;
+      const dx = e.x - x;
+      const dy = e.y - y;
+      if (dx * dx + dy * dy <= rangeSq) {
+        return e;
+      }
+    }
+    return this.findNearestEnemy(x, y, maxRange, excludeIds);
   }
 
   private findNearestEnemy(

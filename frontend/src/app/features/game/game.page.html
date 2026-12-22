@@ -100,6 +100,18 @@
     <div class="hud-center">
       <div class="countdown">{{ presenter.formattedCountdown() }}</div>
       <div class="dawn-subtitle">HASTA EL AMANECER</div>
+      @if (presenter.activeBossName(); as bossName) {
+        <div class="boss-hud-bar" role="progressbar" [attr.aria-valuenow]="presenter.activeBossHpPct()">
+          <div class="boss-hud-meta">
+            <span>{{ bossName }}</span>
+            <span>F{{ presenter.activeBossPhase() }}@if (presenter.activeBossVulnerable()) { · VULN }</span>
+          </div>
+          <div class="boss-hud-track">
+            <div class="boss-hud-fill" [style.width.%]="presenter.activeBossHpPct()"></div>
+            <span class="boss-hud-mid"></span>
+          </div>
+        </div>
+      }
     </div>
 
     <div class="hud-right">

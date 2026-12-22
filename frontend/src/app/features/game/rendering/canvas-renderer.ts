@@ -236,6 +236,7 @@ export function renderDawnFrame(
   drawFrostZones(ctx, state, camX, camY);
   drawVortices(ctx, state, camX, camY, width, height);
   drawShockwaves(ctx, state, camX, camY);
+  drawHazardZones(ctx, state, camX, camY);
   if (viewport.isTouchMode) {
     drawMobileAimIndicator(ctx, state, camX, camY, viewport.touchOverlay, viewport.aimSpreadRad);
   }
@@ -316,6 +317,38 @@ function drawVortices(
     if (sx < -160 || sx > width + 160 || sy < -160 || sy > height + 160) continue;
     drawCosmicVortexVfx(ctx, sx, sy, v, state.elapsedSeconds);
   }
+}
+
+function drawHazardZones(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const zones = state.hazardZones;
+  if (zones.length === 0) return;
+
+  ctx.save();
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    const sx = z.x - camX;
+    const sy = z.y - camY;
+    const progress = 1 - Math.max(0, z.telegraphTimer / Math.max(0.01, z.maxTelegraph));
+
+    ctx.globalAlpha = 0.22 + 0.16 * progress;
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.beginPath();
+    ctx.arc(sx, sy, z.radius * Math.max(0.25, progress), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = DAWN_PALETTE.crimson;
+    ctx.lineWidth = z.kind === 'leap' ? 2.6 : 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, z.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawShockwaves(
