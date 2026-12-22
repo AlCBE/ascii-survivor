@@ -169,19 +169,19 @@ describe('upgrade-system', () => {
       player,
       'crimson_flame',
       activeBranches,
-      'stats'
+      'weapon'
     );
     const activeBranchT2Weight = calculateOrganicUpgradeWeight(
       player,
       'chaos_ricochet',
       activeBranches,
-      'stats'
+      'weapon'
     );
     const synergyActiveWeight = calculateOrganicUpgradeWeight(
       player,
       'short_salvo',
       activeBranches,
-      'stats'
+      'weapon'
     );
 
     // Simular 200 sorteos deterministas: short_salvo/chaos_ricochet salen mucho más que crimson_flame, pero crimson_flame aún sale

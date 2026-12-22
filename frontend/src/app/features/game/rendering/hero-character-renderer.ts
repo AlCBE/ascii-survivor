@@ -198,6 +198,7 @@ const ISHAMEL_FRAMES = [ISHAMEL_FRAME_0, ISHAMEL_FRAME_1, ISHAMEL_FRAME_2] as co
 
 class HeroCharacterSpriteCache {
   private readonly spriteCache = new Map<string, HTMLCanvasElement | null>();
+  private readonly portraitUrlCache = new Map<HeroId, string | null>();
 
   getIshamelSprite(frameIndex: number, variant: 'normal' | 'flash'): HTMLCanvasElement | null {
     const safeIdx = ((frameIndex % ISHAMEL_FRAMES.length) + ISHAMEL_FRAMES.length) % ISHAMEL_FRAMES.length;
@@ -211,15 +212,14 @@ class HeroCharacterSpriteCache {
   }
 
   getPortraitDataUrl(heroId: HeroId): string | null {
-    const key = `portrait:${heroId}`;
-    const existing = this.spriteCache.get(key);
-    if (existing !== undefined) {
-      return existing ? safeToDataUrl(existing) : null;
+    if (this.portraitUrlCache.has(heroId)) {
+      return this.portraitUrlCache.get(heroId) ?? null;
     }
     const grid = heroId === 'ishamel' ? ISHAMEL_PORTRAIT_GRID : MAGE_PORTRAIT_GRID;
     const canvas = bakeGrid(grid, false);
-    this.spriteCache.set(key, canvas);
-    return canvas ? safeToDataUrl(canvas) : null;
+    const url = canvas ? safeToDataUrl(canvas) : null;
+    this.portraitUrlCache.set(heroId, url);
+    return url;
   }
 }
 
@@ -483,6 +483,44 @@ export function drawEnemyRootOverlay(
   ctx.fillRect(rx + 8, ry - 5, 4, 5);
   ctx.fillStyle = DAWN_PALETTE.cream;
   ctx.fillRect(rx - 2, ry - 1, 4, 2);
+}
+
+/** Dibuja la cría dragón y las dagas espectrales orbitales (paleta estricta de 5 colores). */
+export function drawNewSummonsOrbitals(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number
+): void {
+  const p = state.player;
+  if ((p.upgrades.dragon_egg ?? 0) > 0) {
+    const dx = Math.round(p.x + Math.cos(p.babyDragonAngle) * 44 - camX);
+    const dy = Math.round(p.y + Math.sin(p.babyDragonAngle) * 44 - camY);
+    const isElder = (p.upgrades.elder_dragon ?? 0) > 0;
+    const wing = Math.sin(state.elapsedSeconds * 16) > 0 ? -2 : 0;
+    const s = isElder ? 1.35 : 1;
+    ctx.fillStyle = DAWN_PALETTE.void;
+    ctx.fillRect(dx - Math.round(7 * s), dy - Math.round(5 * s), Math.round(14 * s), Math.round(10 * s));
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.fillRect(dx - Math.round(5 * s), dy - Math.round(3 * s), Math.round(10 * s), Math.round(6 * s));
+    ctx.fillRect(dx - Math.round(4 * s), dy + wing - Math.round(7 * s), Math.round(4 * s), Math.round(4 * s));
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillRect(dx + Math.round(3 * s), dy - 2, 3, 3);
+  }
+  if ((p.upgrades.errant_daggers ?? 0) > 0) {
+    const count = (p.upgrades.soul_choir ?? 0) > 0 ? 4 : 2;
+    for (let i = 0; i < count; i++) {
+      const a = p.daggerAngle + (i * Math.PI * 2) / count;
+      const gx = Math.round(p.x + Math.cos(a) * 34 - camX);
+      const gy = Math.round(p.y + Math.sin(a) * 34 - camY);
+      ctx.fillStyle = DAWN_PALETTE.void;
+      ctx.fillRect(gx - 3, gy - 5, 6, 10);
+      ctx.fillStyle = DAWN_PALETTE.cream;
+      ctx.fillRect(gx - 2, gy - 4, 4, 6);
+      ctx.fillStyle = DAWN_PALETTE.sage;
+      ctx.fillRect(gx - 1, gy + 2, 2, 3);
+    }
+  }
 }
 
 /** Aviso visual (0.7s) antes de que el Mago Errante lance su siguiente conjuro elemental. */

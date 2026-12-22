@@ -11,7 +11,7 @@ describe('build-codex', () => {
     const trees = buildBranchTrees({});
 
     // Assert
-    expect(trees.length).toBe(10);
+    expect(trees.length).toBe(13);
     for (const tree of trees) {
       expect(tree.ownedCount).toBe(0);
       expect(tree.totalCount).toBe(4);
@@ -60,7 +60,7 @@ describe('build-codex', () => {
     );
 
     // Assert
-    expect(guide.length).toBe(12);
+    expect(guide.length).toBe(18);
     expect(guide[0].id).toBe('reload_storm');
     expect(guide[0].status).toBe('active');
     expect(guide[0].progressLabel).toBe('ACTIVA');

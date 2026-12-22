@@ -62,9 +62,10 @@ describe('Balance Invariants (GAME_BALANCE_GUIDE)', () => {
       branchAppearances.set(bDef.branch, (branchAppearances.get(bDef.branch) ?? 0) + 1);
     }
 
-    // Assert: 10 ramas, 12 sinergias y cada rama participa en al menos 2 sinergias
-    expect(ALL_BRANCH_IDS.length).toBe(10);
-    expect(SYNERGY_CATALOG.length).toBe(12);
+    // Assert: 13 ramas, 52 cartas, 18 sinergias y cada rama participa en al menos 2 sinergias
+    expect(ALL_BRANCH_IDS.length).toBe(13);
+    expect(ALL_UPGRADE_IDS.length).toBe(52);
+    expect(SYNERGY_CATALOG.length).toBe(18);
     for (const branch of ALL_BRANCH_IDS) {
       expect(branchAppearances.get(branch)).toBeGreaterThanOrEqual(2);
     }
@@ -103,6 +104,7 @@ describe('Balance Invariants (GAME_BALANCE_GUIDE)', () => {
         BALANCE_LIMITS.MIN_FIRE_RATE_PER_SECOND - 0.01
       );
       expect(stats.reloadTime).toBeGreaterThanOrEqual(BALANCE_LIMITS.MIN_RELOAD_TIME_SECONDS);
+      expect(stats.dashCooldown).toBeGreaterThanOrEqual(BALANCE_LIMITS.DASH_MIN_COOLDOWN);
       expect(stats.lightRadius).toBeGreaterThanOrEqual(BALANCE_LIMITS.MIN_LIGHT_RADIUS);
       expect(stats.firingMoveFactor).toBeGreaterThanOrEqual(BALANCE_LIMITS.MIN_FIRING_MOVE_FACTOR);
       expect(stats.moveSpeed).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_PLAYER_MOVE_SPEED);

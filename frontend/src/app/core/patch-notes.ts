@@ -20,8 +20,33 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: 'Personajes Jugables: Ishamel y Mago Errante (Ciclo de 4 Elementos)',
+    title: 'Dash Estilo Hades, 3 Familias, 13 Ramas, 52 Cartas y 18 Sinergias',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          'Dash táctico estilo *Hades* (`Espacio` / `Shift` / botón móvil `D`): `1` carga base, CD `4.5s` (tope duro `>= 2.4s`), `0.22s` de invulnerabilidad que no se cortan al disparar y ecos automáticos de Fuego, Escarcha y Rayo.',
+          'Nuevas ramas universales (`10 → 13` ramas, `40 → 52` cartas, `12 → 18` sinergias) separadas en **3 familias (`weapon / elemental / summon`)**: **Progenie Dracónica** (*Huevo Dracónico → Dragón Ancestral*), **Lanzas del Vacío** (*Dagas Errantes → Cosecha Espectral*) y **Naturaleza** (*Semilla de Espinas → Selva Nocturna*).',
+          '5 nuevos Tomos y Pactos de Jefe sin diluir Level-Up: **Tomo del Paso Espectral**, **Pacto de la Sombra Veloz**, **Tomo de la Doble Corona**, **Pacto de la Legión Hambrienta** y **Pacto del Crisol Elemental**.'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'BALANCE Y CORRECCIONES',
+        items: [
+          'Proyectiles enemigos `+28%` más rápidos (`182–198 px/s`), cadencia `+15%` y director `0.19s` para premiar habilidad activa y práctica frente al modo automático.',
+          'Corregido el escalado de **Quemadura (`Burn DoT`)** y **Chispa Viva (SMG)** con `Daño Elemental`, más pesos inteligentes por héroe en Cofre de Jefe (`Ishamel → Legión`, `Mago → Cataclismo`) y `+25%` daño de Fuego/Rayo contra enemigos enraizados.',
+          'Las cartas de `INVOCACIONES` ahora escalan `+75%` daño total y las ramas elementales suman `+8% T1 / +6% T2 / +12% T3` (`+5%` prob. estado en T2a); estela base de Ishamel ajustada de `8` a `10`.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.9.0',
+    date: '2026-12-22',
+    title: 'Personajes Jugables: Ishamel y Mago Errante (Ciclo de 4 Elementos)',
     sections: [
       {
         kind: 'added',

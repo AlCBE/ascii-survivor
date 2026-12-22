@@ -285,7 +285,15 @@ export class GameEngine {
         ghostAngle: 0,
         ghostCooldown: 0.5,
         scytheAngle: 0,
-        lensAngle: 0.8
+        lensAngle: 0.8,
+        babyDragonAngle: 2.2,
+        babyDragonCooldown: 0.5,
+        daggerAngle: 1.4,
+        daggerCooldown: 0.5,
+        thornSeedCooldown: 0,
+        nightJungleCooldown: 0,
+        reboundEchoCooldown: 0,
+        spectralHarvestCooldown: 0
       },
       enemies: [],
       bullets: [],
@@ -335,6 +343,16 @@ export class GameEngine {
     if (p.lastStandCooldown > 0) p.lastStandCooldown = Math.max(0, p.lastStandCooldown - dt);
     if (p.glassAegisBoostTimer > 0) {
       p.glassAegisBoostTimer = Math.max(0, p.glassAegisBoostTimer - dt);
+    }
+    if (p.thornSeedCooldown > 0) p.thornSeedCooldown = Math.max(0, p.thornSeedCooldown - dt);
+    if (p.nightJungleCooldown > 0) {
+      p.nightJungleCooldown = Math.max(0, p.nightJungleCooldown - dt);
+    }
+    if (p.reboundEchoCooldown > 0) {
+      p.reboundEchoCooldown = Math.max(0, p.reboundEchoCooldown - dt);
+    }
+    if (p.spectralHarvestCooldown > 0) {
+      p.spectralHarvestCooldown = Math.max(0, p.spectralHarvestCooldown - dt);
     }
     if (this.state.enemyFireDirectorCooldown > 0) {
       this.state.enemyFireDirectorCooldown = Math.max(0, this.state.enemyFireDirectorCooldown - dt);
@@ -967,6 +985,14 @@ export class GameEngine {
       this.applyOrbitalScytheHits(stats, sounds);
     }
 
+    if (stats.hasBabyDragon) {
+      this.updateBabyDragonSummon(dt, stats, sounds);
+    }
+
+    if (stats.hasDaggers) {
+      this.updateErrantDaggersSummon(dt, stats, sounds);
+    }
+
     if (!stats.hasGhost) {
       return;
     }
@@ -1014,6 +1040,140 @@ export class GameEngine {
 
     p.ghostCooldown = Math.max(0.24, 0.65 / stats.summonFireRateMultiplier);
     sounds.push('shoot');
+  }
+
+  private updateBabyDragonSummon(
+    dt: number,
+    stats: EffectiveCombatStats,
+    sounds: GameSoundEvent[]
+  ): void {
+    const p = this.state.player;
+    p.babyDragonAngle += dt * 1.9;
+    p.babyDragonCooldown -= dt;
+    if (p.babyDragonCooldown > 0 || this.state.enemies.length === 0) {
+      return;
+    }
+
+    const dx = p.x + Math.cos(p.babyDragonAngle) * 44;
+    const dy = p.y + Math.sin(p.babyDragonAngle) * 44;
+    const target = this.findNearestEnemy(dx, dy, 410);
+    if (!target) {
+      return;
+    }
+
+    const isElder = this.hasUpgrade('elder_dragon');
+    const baseAngle = Math.atan2(target.y - dy, target.x - dx);
+    const breathDmg = Math.round(BALANCE_LIMITS.BABY_DRAGON_BASE_DAMAGE * stats.summonDamageMultiplier);
+    const offsets = isElder ? [-0.12, 0.12] : [0];
+    for (const off of offsets) {
+      const a = baseAngle + off;
+      this.pushPlayerBullet(
+        {
+          id: this.state.nextEntityId++,
+          x: dx,
+          y: dy,
+          prevX: dx,
+          prevY: dy,
+          vx: Math.cos(a) * 510,
+          vy: Math.sin(a) * 510,
+          radius: isElder ? 7 : 5.5,
+          damage: breathDmg,
+          life: 1.0,
+          pierce: isElder ? 2 : 1,
+          bouncesLeft: 0,
+          knockback: 10,
+          fromGhost: true,
+          amplifiedByLens: false,
+          isFireball: false,
+          isFrostShard: false,
+          isSplinter: false,
+          isDragon: true,
+          hitEnemyIds: []
+        },
+        false
+      );
+    }
+    p.babyDragonCooldown = Math.max(0.32, BALANCE_LIMITS.BABY_DRAGON_COOLDOWN / stats.summonFireRateMultiplier);
+    if (!sounds.includes('shoot')) sounds.push('shoot');
+  }
+
+  private updateErrantDaggersSummon(
+    dt: number,
+    stats: EffectiveCombatStats,
+    sounds: GameSoundEvent[]
+  ): void {
+    const p = this.state.player;
+    p.daggerAngle += dt * 2.8;
+    p.daggerCooldown -= dt;
+    if (p.daggerCooldown > 0 || this.state.enemies.length === 0) {
+      return;
+    }
+
+    const daggerCount = this.hasUpgrade('soul_choir') ? 4 : 2;
+    const hitIds: number[] = [];
+    for (let i = 0; i < daggerCount; i++) {
+      const target = this.findNearestEnemy(p.x, p.y, 440, hitIds) ?? this.findNearestEnemy(p.x, p.y, 440);
+      if (!target) break;
+      hitIds.push(target.id);
+      const ox = p.x + Math.cos(p.daggerAngle + (i * Math.PI * 2) / daggerCount) * 34;
+      const oy = p.y + Math.sin(p.daggerAngle + (i * Math.PI * 2) / daggerCount) * 34;
+      this.spawnHomingDagger(ox, oy, target, stats);
+    }
+    p.daggerCooldown = Math.max(0.28, BALANCE_LIMITS.DAGGER_COOLDOWN / stats.summonFireRateMultiplier);
+    if (!sounds.includes('shoot')) sounds.push('shoot');
+  }
+
+  private spawnHomingDagger(
+    ox: number,
+    oy: number,
+    target: EnemyState,
+    stats: EffectiveCombatStats
+  ): void {
+    const angle = Math.atan2(target.y - oy, target.x - ox);
+    const dmg = Math.round(BALANCE_LIMITS.DAGGER_BASE_DAMAGE * stats.summonDamageMultiplier);
+    this.pushPlayerBullet(
+      {
+        id: this.state.nextEntityId++,
+        x: ox,
+        y: oy,
+        prevX: ox,
+        prevY: oy,
+        vx: Math.cos(angle) * 610,
+        vy: Math.sin(angle) * 610,
+        radius: 4.5,
+        damage: dmg,
+        life: 0.9,
+        pierce: 1,
+        bouncesLeft: 0,
+        knockback: 9,
+        fromGhost: true,
+        amplifiedByLens: false,
+        isFireball: false,
+        isFrostShard: false,
+        isSplinter: false,
+        isDagger: true,
+        hitEnemyIds: []
+      },
+      false
+    );
+  }
+
+  private applyVenom(enemy: EnemyState): void {
+    enemy.venomTimer = 3.0;
+    enemy.venomStacks = Math.min(3, Math.max(1, enemy.venomStacks + 1));
+  }
+
+  private spawnRootZoneAt(x: number, y: number): void {
+    if (this.state.rootZones.length >= BALANCE_LIMITS.MAX_ROOT_ZONES) {
+      this.state.rootZones.shift();
+    }
+    this.state.rootZones.push({
+      x,
+      y,
+      radius: BALANCE_LIMITS.ROOT_ZONE_RADIUS,
+      life: BALANCE_LIMITS.ROOT_ZONE_DURATION,
+      maxLife: BALANCE_LIMITS.ROOT_ZONE_DURATION
+    });
   }
 
   private applyOrbitalScytheHits(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
@@ -1436,10 +1596,13 @@ export class GameEngine {
       trails.length = tWrite;
 
       if (trails.length > 0) {
+        const elderBonus = this.hasUpgrade('elder_dragon') ? 1.2 : 1;
         const trailDmg = Math.max(
           1,
-          Math.round(BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * stats.summonDamageMultiplier)
+          Math.round(BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * stats.summonDamageMultiplier * elderBonus)
         );
+        const trailBurns = this.hasUpgrade('scorching_breath');
+        const hasPyre = this.state.player.synergies.includes('draconic_pyre');
         for (let eIdx = 0; eIdx < this.state.enemies.length; eIdx++) {
           const enemy = this.state.enemies[eIdx];
           if (enemy.hp <= 0 || enemy.dragonTrailCooldown > 0) continue;
@@ -1448,10 +1611,24 @@ export class GameEngine {
             const seg = trails[sIdx];
             const hitR = enemy.radius + seg.halfWidth;
             if (distSqPointToSegment(enemy.x, enemy.y, seg.x1, seg.y1, seg.x2, seg.y2) <= hitR * hitR) {
-              enemy.hp -= trailDmg;
+              const predatorMult =
+                this.hasUpgrade('predator_echo') &&
+                (enemy.isBoss ||
+                  enemy.kind === 'brute' ||
+                  enemy.burnTimer > 0 ||
+                  enemy.chillTimer > 0 ||
+                  enemy.rootTimer > 0)
+                  ? 1.35
+                  : 1;
+              const finalTrailDmg = Math.round(trailDmg * predatorMult);
+              enemy.hp -= finalTrailDmg;
               enemy.hitFlashTimer = 0.08;
               enemy.dragonTrailCooldown = BALANCE_LIMITS.FIRE_TRAIL_HIT_COOLDOWN;
-              this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 4, `${trailDmg}`, DAWN_PALETTE.crimson);
+              if (trailBurns) this.applyBurn(enemy);
+              if (hasPyre && enemy.burnTimer > 0) {
+                enemy.hp -= Math.round(14 * stats.elementalDamageMultiplier);
+              }
+              this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 4, `${finalTrailDmg}`, DAWN_PALETTE.crimson);
               this.spawnParticles(enemy.x, enemy.y, DAWN_PALETTE.crimson, 1, 55);
               break;
             }
@@ -1500,6 +1677,9 @@ export class GameEngine {
                 enemy.rootTimer = BALANCE_LIMITS.ROOT_COMMON_DURATION;
                 enemy.rootResistTimer = BALANCE_LIMITS.ROOT_RESIST_DURATION;
               }
+            }
+            if (this.hasUpgrade('venom_sprout')) {
+              this.applyVenom(enemy);
             }
             if (enemy.rootTickCooldown <= 0) {
               enemy.hp -= rootDmg;
@@ -1643,6 +1823,10 @@ export class GameEngine {
                 // Abrir una nueva línea de fuego independiente para la trayectoria del rebote
                 b.trailSegmentId = undefined;
               }
+              if (p.synergies.includes('rebound_echo') && p.reboundEchoCooldown <= 0) {
+                p.reboundEchoCooldown = BALANCE_LIMITS.REBOUND_ECHO_COOLDOWN;
+                this.spawnHomingDagger(b.x, b.y, nextTarget, stats);
+              }
               continue;
             }
           }
@@ -1674,15 +1858,63 @@ export class GameEngine {
       stats.pierceBonusPerHit > 0 && bullet.hitEnemyIds.length > 0
         ? 1 + Math.min(0.8, bullet.hitEnemyIds.length * stats.pierceBonusPerHit)
         : 1;
-    const appliedDamage = Math.max(1, Math.round(bullet.damage * pierceBonusMult));
+    const predatorMult =
+      bullet.fromGhost &&
+      this.hasUpgrade('predator_echo') &&
+      (enemy.isBoss ||
+        enemy.kind === 'brute' ||
+        enemy.burnTimer > 0 ||
+        enemy.chillTimer > 0 ||
+        enemy.rootTimer > 0)
+        ? 1.35
+        : 1;
+    const appliedDamage = Math.max(1, Math.round(bullet.damage * pierceBonusMult * predatorMult));
     enemy.hp -= appliedDamage;
     enemy.hitFlashTimer = 0.085;
+
+    if (bullet.fromGhost && this.hasUpgrade('scorching_breath')) {
+      this.applyBurn(enemy);
+    }
+    if (
+      bullet.fromGhost &&
+      this.hasUpgrade('ember_scales') &&
+      p.fireballCooldown <= 0 &&
+      enemy.burnTimer > 0
+    ) {
+      p.fireballCooldown = BALANCE_LIMITS.EMBER_SCALE_BLAST_COOLDOWN;
+      this.triggerDeathExplosion(
+        enemy,
+        48,
+        Math.round(14 * stats.summonDamageMultiplier),
+        DAWN_PALETTE.crimson,
+        false,
+        stats,
+        sounds
+      );
+    }
+    if (
+      bullet.fromGhost &&
+      p.synergies.includes('draconic_pyre') &&
+      enemy.burnTimer > 0
+    ) {
+      enemy.hp -= Math.round(14 * stats.elementalDamageMultiplier);
+    }
 
     if (bullet.isFireball) {
       this.detonateFireball(bullet.x, bullet.y, appliedDamage, sounds);
     }
 
     const canTriggerElements = !bullet.fromGhost || this.hasUpgrade('spectral_bond');
+
+    if (
+      canTriggerElements &&
+      stats.hasThornSeed &&
+      p.thornSeedCooldown <= 0 &&
+      this.rng.next() < 0.22 + stats.elementalProcBonus * 0.5
+    ) {
+      p.thornSeedCooldown = BALANCE_LIMITS.THORN_SEED_COOLDOWN;
+      this.spawnRootZoneAt(enemy.x, enemy.y);
+    }
 
     if (bullet.isFrostShard) {
       this.applyChill(enemy, stats);
@@ -1734,6 +1966,14 @@ export class GameEngine {
         (14 + this.countLightningNodes() * 5) * stats.elementalDamageMultiplier
       );
       this.triggerLightningBurst(enemy.x, enemy.y, 1, sparkDmg, stats, sounds);
+    }
+
+    if (enemy.hp <= 0 && bullet.fromGhost && this.hasUpgrade('spectral_harvest') && p.spectralHarvestCooldown <= 0) {
+      const next = this.findNearestEnemy(enemy.x, enemy.y, 340, [enemy.id]);
+      if (next) {
+        p.spectralHarvestCooldown = BALANCE_LIMITS.SPECTRAL_HARVEST_COOLDOWN;
+        this.spawnHomingDagger(enemy.x, enemy.y, next, stats);
+      }
     }
 
     // Balas Segadoras (T3 Balística): ejecuta comunes <15% HP
@@ -2006,7 +2246,11 @@ export class GameEngine {
           burnMult *= 1.5;
         }
         if (enemy.rootTimer > 0) {
-          burnMult *= 1.25;
+          burnMult *= this.state.player.synergies.includes('burning_brambles')
+            ? 1.3
+            : this.hasUpgrade('dry_brambles')
+              ? 1.25
+              : 1.25;
         }
         const tickDmg = Math.max(1, Math.round(3.5 * enemy.burnStacks * burnMult));
         enemy.hp -= tickDmg;
@@ -2014,6 +2258,27 @@ export class GameEngine {
       if (enemy.burnTimer <= 0) {
         enemy.burnStacks = 0;
         enemy.burnTickTimer = 0;
+      }
+    }
+
+    if (enemy.venomTimer > 0 && enemy.venomStacks > 0) {
+      enemy.venomTimer = Math.max(0, enemy.venomTimer - dt);
+      enemy.venomTickTimer += dt;
+      if (enemy.venomTickTimer >= 0.5) {
+        enemy.venomTickTimer -= 0.5;
+        const venomDmg = Math.max(
+          1,
+          Math.round(
+            BALANCE_LIMITS.VENOM_BASE_TICK_DAMAGE *
+              enemy.venomStacks *
+              stats.elementalDamageMultiplier
+          )
+        );
+        enemy.hp -= venomDmg;
+      }
+      if (enemy.venomTimer <= 0) {
+        enemy.venomStacks = 0;
+        enemy.venomTickTimer = 0;
       }
     }
   }
@@ -2340,6 +2605,24 @@ export class GameEngine {
       this.triggerDeathExplosion(enemy, 78, blastDmg, DAWN_PALETTE.crimson, false, stats, sounds);
     }
 
+    // Selva Nocturna (T3 Naturaleza): enemigo enraizado al morir brota otra raíz cerca
+    if (enemy.rootTimer > 0 && this.hasUpgrade('night_jungle') && p.nightJungleCooldown <= 0) {
+      p.nightJungleCooldown = BALANCE_LIMITS.NIGHT_JUNGLE_COOLDOWN;
+      this.spawnRootZoneAt(enemy.x, enemy.y);
+    }
+
+    // Zarzas Ardientes (Sinergia Naturaleza + Fuego): propaga quemadura al morir enraizado
+    if (enemy.rootTimer > 0 && p.synergies.includes('burning_brambles')) {
+      for (const other of this.state.enemies) {
+        if (other.hp <= 0 || other.id === enemy.id) continue;
+        const dx = other.x - enemy.x;
+        const dy = other.y - enemy.y;
+        if (dx * dx + dy * dy <= 90 * 90) {
+          this.applyBurn(other);
+        }
+      }
+    }
+
     // Estallido Helado (T3 Escarcha): enemigos congelados explotan congelando vecinos
     if (enemy.chillTimer > 0 && this.hasUpgrade('glacial_shatter')) {
       const shatterDmg = Math.round(
@@ -2530,9 +2813,23 @@ export class GameEngine {
       if (!target) break;
 
       hitIds.push(target.id);
-      target.hp -= damage;
+      const rootBoost =
+        target.rootTimer > 0 &&
+        (this.hasUpgrade('dry_brambles') || p.synergies.includes('night_conductor'))
+          ? 1.25
+          : 1;
+      const hitDmg = Math.round(damage * rootBoost);
+      target.hp -= hitDmg;
       target.hitFlashTimer = 0.1;
-      this.spawnFloatingText(target.x, target.y - target.radius - 6, `!${damage}`, DAWN_PALETTE.cream);
+      this.spawnFloatingText(target.x, target.y - target.radius - 6, `!${hitDmg}`, DAWN_PALETTE.cream);
+      if (
+        target.rootTimer > 0 &&
+        p.synergies.includes('night_conductor') &&
+        i === bolts - 1 &&
+        bolts < 6
+      ) {
+        bolts += 1;
+      }
       if (this.state.lightningArcs.length >= 24) {
         this.state.lightningArcs.shift();
       }

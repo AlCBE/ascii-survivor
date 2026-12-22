@@ -16,6 +16,7 @@ import {
   drawFireTrails,
   drawIshamelHeroSprite,
   drawMageElementTelegraph,
+  drawNewSummonsOrbitals,
   drawRootZones
 } from './hero-character-renderer';
 import {
@@ -792,6 +793,7 @@ function drawHero(
 
   drawDemonicRevolverAura(ctx, sx, sy + bob, p.aimAngle, p, state.elapsedSeconds);
   drawMageElementTelegraph(ctx, sx, sy + bob, state);
+  drawNewSummonsOrbitals(ctx, state, camX, camY);
 
   // Estela breve y anillo de i-frames durante el Dash estilo Hades (paleta oficial)
   if (p.dashIframesTimer > 0) {

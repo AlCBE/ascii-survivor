@@ -36,15 +36,35 @@ export function calculateCombatStats(
   const hasTome = (id: BossTomeId): boolean => dynamic.bossTomes?.includes(id) ?? false;
   const standingStill = !dynamic.isMoving;
 
+  // Daño de Invocación aditivo (base 1 + bonos de las 3 ramas de Invocación + Sinergias + Tomos)
+  let summonBonusPct = 0;
+  if (has('ghost_summon')) summonBonusPct += 0.15;
+  if (has('orbital_scythes')) summonBonusPct += 0.2;
+  if (has('magic_lens')) summonBonusPct += 0.15;
+  if (has('spectral_bond')) summonBonusPct += 0.25;
+  if (has('dragon_egg')) summonBonusPct += 0.15;
+  if (has('scorching_breath')) summonBonusPct += 0.2;
+  if (has('elder_dragon')) summonBonusPct += 0.35;
+  if (has('errant_daggers')) summonBonusPct += 0.15;
+  if (has('spectral_harvest')) summonBonusPct += 0.3;
+  if (hasSyn('spectral_fortress') && dynamic.shieldActive) summonBonusPct += 0.2;
+  if (hasSyn('spectral_volley')) summonBonusPct += 0.3;
+  if (hasTome('spectral_legion')) summonBonusPct += 0.4;
+  if (hasTome('hungry_legion_pact')) summonBonusPct += 0.55;
+  if (hasTome('double_crown_tome')) summonBonusPct += 0.22;
+  if (hasTome('pact_of_blind_eclipse')) summonBonusPct += 0.55;
+
   // 1. Daño de arma (acumulación aditiva con piso seguro MIN_DAMAGE_MULTIPLIER = 0.25)
   let damageBonusPct = 0;
   if (has('heavy_caliber')) damageBonusPct += 0.25;
   if (has('reaper_rounds')) damageBonusPct += 0.3;
   if (has('fresh_clip') && dynamic.freshClipActive) damageBonusPct += 0.35;
   if (hasSyn('mini_clip')) damageBonusPct += 0.4;
+  if (hasSyn('shared_breath') && summonBonusPct > 0) damageBonusPct += summonBonusPct * 0.25;
   if (dynamic.empoweredMagActive) damageBonusPct += 0.35;
   if (hasSyn('spectral_fortress') && dynamic.shieldActive) damageBonusPct += 0.2;
   if (hasSyn('glass_aegis') && dynamic.shieldActive) damageBonusPct += 0.35;
+  if (has('soul_choir')) damageBonusPct -= 0.08;
 
   // Ramas de intercambio (Pacto de Cristal y Sobremarcha)
   if (has('crystal_edge')) damageBonusPct += 0.42;
@@ -57,6 +77,9 @@ export function calculateCombatStats(
 
   // Tomos y Pactos de Jefe
   if (hasTome('piercing_munitions')) damageBonusPct += 0.2;
+  if (hasTome('double_crown_tome')) damageBonusPct += 0.22;
+  if (hasTome('hungry_legion_pact')) damageBonusPct -= 0.18;
+  if (hasTome('elemental_crucible_pact')) damageBonusPct -= 0.15;
   if (hasTome('pact_of_colossus')) damageBonusPct += 0.75;
   if (hasTome('pact_of_pinball')) damageBonusPct -= 0.25;
   if (hasTome('pact_of_broken_chamber')) damageBonusPct -= 0.12;
@@ -113,9 +136,10 @@ export function calculateCombatStats(
   if (hasSyn('lightning_drum')) reloadSpeedBonus += 0.3;
   if (hasTome('clockmaker_tome')) reloadSpeedBonus += 0.18;
   if (hasTome('pact_of_broken_chamber')) reloadSpeedBonus += 0.33;
+  if (hasTome('elemental_crucible_pact')) reloadSpeedBonus -= 0.12;
   const reloadTime = Math.max(
     BALANCE_LIMITS.MIN_RELOAD_TIME_SECONDS,
-    weapon.reloadTime / (1 + reloadSpeedBonus)
+    weapon.reloadTime / Math.max(0.5, 1 + reloadSpeedBonus)
   );
 
   // 4. Proyectiles, dispersión y tamaño de bala
@@ -234,24 +258,50 @@ export function calculateCombatStats(
     Number((baseDashCd * cooldownMultiplier * (hasTome('swift_shadow_pact') ? 0.65 : 1)).toFixed(2))
   );
 
-  const elementalDamageMultiplier =
-    (1 +
-      (hasTome('elemental_cataclysm') ? 0.35 : 0) +
-      (hasTome('pact_of_blind_eclipse') ? 0.55 : 0)) *
-    glassFinalMult;
-  const elementalProcBonus = hasTome('elemental_cataclysm') ? 0.15 : 0;
+  let elemBonusPct = 0;
+  for (const t1 of ['chain_lightning', 'crimson_flame', 'night_frost', 'thorn_seed'] as UpgradeId[]) {
+    if (has(t1)) elemBonusPct += 0.08;
+  }
+  for (const t2 of [
+    'energized',
+    'passive_storm',
+    'combustion',
+    'fireball',
+    'frostbite',
+    'ice_shards',
+    'dry_brambles',
+    'venom_sprout'
+  ] as UpgradeId[]) {
+    if (has(t2)) elemBonusPct += 0.06;
+  }
+  for (const t3 of ['electro_mastery', 'soothing_heat', 'glacial_shatter', 'night_jungle'] as UpgradeId[]) {
+    if (has(t3)) elemBonusPct += 0.12;
+  }
+  if (hasSyn('draconic_pyre')) elemBonusPct += 0.2;
+  if (hasTome('elemental_cataclysm')) elemBonusPct += 0.35;
+  if (hasTome('elemental_crucible_pact')) elemBonusPct += 0.5;
+  if (hasTome('double_crown_tome')) elemBonusPct += 0.22;
+  if (hasTome('pact_of_blind_eclipse')) elemBonusPct += 0.55;
+
+  const elementalDamageMultiplier = (1 + elemBonusPct) * glassFinalMult;
+  const elementalProcBonus =
+    (has('energized') ? 0.05 : 0) +
+    (has('combustion') ? 0.05 : 0) +
+    (has('frostbite') ? 0.05 : 0) +
+    (has('venom_sprout') ? 0.05 : 0) +
+    (hasTome('elemental_cataclysm') ? 0.15 : 0) +
+    (hasTome('elemental_crucible_pact') ? 0.18 : 0);
 
   const summonFireRateMultiplier =
     1 +
     (has('spectral_bond') ? 0.5 : 0) +
+    (has('ember_scales') ? 0.2 : 0) +
+    (has('soul_choir') ? 0.25 : 0) +
     (hasSyn('spectral_fortress') && dynamic.shieldActive ? 0.45 : 0) +
-    (hasTome('spectral_legion') ? 0.25 : 0);
-  const summonDamageMultiplier =
-    (1 +
-      (hasSyn('spectral_fortress') && dynamic.shieldActive ? 0.2 : 0) +
-      (hasTome('spectral_legion') ? 0.4 : 0) +
-      (hasTome('pact_of_blind_eclipse') ? 0.55 : 0)) *
-    glassFinalMult;
+    (hasSyn('spectral_volley') ? 0.25 : 0) +
+    (hasTome('spectral_legion') ? 0.25 : 0) +
+    (hasTome('hungry_legion_pact') ? 0.25 : 0);
+  const summonDamageMultiplier = (1 + summonBonusPct) * glassFinalMult;
 
   return {
     maxHearts,
@@ -295,6 +345,9 @@ export function calculateCombatStats(
     hasFrost: has('night_frost'),
     hasGhost: has('ghost_summon'),
     hasScythes: has('orbital_scythes'),
-    hasMagicLens: has('magic_lens')
+    hasMagicLens: has('magic_lens'),
+    hasBabyDragon: has('dragon_egg'),
+    hasDaggers: has('errant_daggers'),
+    hasThornSeed: has('thorn_seed')
   };
 }

@@ -159,7 +159,7 @@ Si al probar una build promedio los tiempos se salen de estas bandas, hay que re
 
 Para evitar tanto el azar frustrante como las partidas siempre idénticas:
 1. **Rerolls por partida:** `2` rerolls base (`4` con Revólver, `+4` extra con *Tomo del Estratega*).
-2. **Pool con Probabilidad Ponderada (Afinidad Orgánica — 10 Ramas · 40 Nodos · 12 Sinergias):**
+2. **Pool con Probabilidad Ponderada (3 Familias: `weapon / elemental / summon` — 13 Ramas · 52 Nodos · 18 Sinergias):**
    - Incluye 8 ramas clásicas + 2 ramas de intercambio de estadísticas (*Pacto de Cristal* para Glass Cannon y *Sobremarcha* para cadencia/rebotes/ráfagas) con ventajas `▲` y castigos `▼` explícitos.
    - Al sortear cartas de Level-Up, cada nodo recibe peso dinámico sin forzar el 100%:
      - **`1.0×`** rama nueva (`T1`).
@@ -171,7 +171,7 @@ Para evitar tanto el azar frustrante como las partidas siempre idénticas:
      - **✦ Tomo Directo (4 variantes):** potencia ofensiva o cierra sinergias.
      - **◈ Tomo Táctico / Indirecto (4 variantes):** economía de build (*Estratega* 4 opciones/Level-Up, *Relojero* `-25%` CDs, *Imán Abisal*, *Bastión Vivo*).
      - **☠ Pacto Maldito (6 variantes, `~65%` chance y garantizado en los primeros 2 Jefes):** multiplicadores extremos o mecánicas de alto riesgo (*Cristal `1 ♥`*, *Cañón Colosal*, *Rebote Frenético*, *Recámara Rota*, *Eclipse Ciego*, *Postura Firme*) que premian habilidad e intelecto de build.
-4. **Visibilidad de Sinergias:** toda carta que complete una Sinergia muestra `★ DESBLOQUEA <SINERGIA>` y todo el árbol de 10 ramas + 12 sinergias + Tomos activos es consultable en el Códice (`MI BUILD Y RAMAS`).
+4. **Visibilidad de Sinergias:** toda carta que complete una Sinergia muestra `★ DESBLOQUEA <SINERGIA>` y todo el árbol de 13 ramas + 18 sinergias + Tomos activos es consultable en el Códice (`MI BUILD Y RAMAS`).
 5. **Dificultad escalable opcional (futuro — "Noches I a V"):** para jugadores expertos que ya dominan la noche normal, agregar modificadores claros y elegibles con bonus de almas, sin arruinar el modo estándar para jugadores nuevos.
 
 ---

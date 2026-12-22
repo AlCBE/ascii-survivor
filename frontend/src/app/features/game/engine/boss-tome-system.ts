@@ -57,6 +57,16 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
     description: 'Acelera tu build cerrando (o acercando) una Sinergia activa inmediatamente.',
     accent: 'cream'
   },
+  double_crown_tome: {
+    id: 'double_crown_tome',
+    category: 'direct',
+    categoryLabel: 'TOMO DIRECTO',
+    name: 'Tomo de la Doble Corona',
+    tag: 'HIBR',
+    upside: '+22% daño de arma · +22% daño invocación · +22% daño elemental',
+    description: 'Potencia por igual las tres familias para cualquier héroe o build híbrida.',
+    accent: 'cream'
+  },
 
   // ── B. TOMOS INDIRECTOS / TÁCTICOS (4) ────────────────────────────────────
   strategist_tome: {
@@ -187,6 +197,28 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
     downside: '-1 corazón máximo (mín. 1)',
     description: 'Premia esquivar proyectiles al límite con tus i-frames de Dash.',
     accent: 'crimson'
+  },
+  hungry_legion_pact: {
+    id: 'hungry_legion_pact',
+    category: 'pact',
+    categoryLabel: 'PACTO MALDITO',
+    name: 'Pacto de la Legión Hambrienta',
+    tag: 'INVO!',
+    upside: '+55% daño de invocación · +25% vel. de invocaciones',
+    downside: '-18% daño de bala',
+    description: 'Compromete tu build a que tus invocaciones y estelas dominen la arena.',
+    accent: 'crimson'
+  },
+  elemental_crucible_pact: {
+    id: 'elemental_crucible_pact',
+    category: 'pact',
+    categoryLabel: 'PACTO MALDITO',
+    name: 'Pacto del Crisol Elemental',
+    tag: 'ELEM!',
+    upside: '+50% daño elemental · +18% prob. de estado',
+    downside: '-15% daño de bala · +12% tiempo de recarga',
+    description: 'Convierte estados, rayos, quemaduras y raíces en tu fuente letal principal.',
+    accent: 'crimson'
   }
 };
 
@@ -198,7 +230,8 @@ const DIRECT_TOME_IDS: readonly BossTomeId[] = [
   'elemental_cataclysm',
   'spectral_legion',
   'piercing_munitions',
-  'synergy_convergence'
+  'synergy_convergence',
+  'double_crown_tome'
 ];
 
 const TACTICAL_TOME_IDS: readonly BossTomeId[] = [
@@ -216,7 +249,9 @@ const PACT_TOME_IDS: readonly BossTomeId[] = [
   'pact_of_broken_chamber',
   'pact_of_blind_eclipse',
   'pact_of_iron_stance',
-  'swift_shadow_pact'
+  'swift_shadow_pact',
+  'hungry_legion_pact',
+  'elemental_crucible_pact'
 ];
 
 const PACT_SLOT_CHANCE = 0.65;
@@ -385,12 +420,17 @@ function computeDirectTomeWeight(player: PlayerState, id: BossTomeId): number {
     player.heroId === 'mage' ||
     (player.upgrades.chain_lightning ?? 0) > 0 ||
     (player.upgrades.crimson_flame ?? 0) > 0 ||
-    (player.upgrades.night_frost ?? 0) > 0;
+    (player.upgrades.night_frost ?? 0) > 0 ||
+    (player.upgrades.thorn_seed ?? 0) > 0;
   const hasSummons =
-    player.heroId === 'ishamel' || (player.upgrades.ghost_summon ?? 0) > 0;
+    player.heroId === 'ishamel' ||
+    (player.upgrades.ghost_summon ?? 0) > 0 ||
+    (player.upgrades.dragon_egg ?? 0) > 0 ||
+    (player.upgrades.errant_daggers ?? 0) > 0;
 
   if (id === 'elemental_cataclysm') return hasElemental ? 2.6 : 0.7;
   if (id === 'spectral_legion') return hasSummons ? 2.6 : 0.65;
+  if (id === 'double_crown_tome') return hasElemental && hasSummons ? 2.5 : 1.7;
   if (id === 'synergy_convergence') {
     const hasPending = findBestSynergyUnlocker(player, { next: () => 0 }) !== null;
     return hasPending ? 2.2 : 0.9;

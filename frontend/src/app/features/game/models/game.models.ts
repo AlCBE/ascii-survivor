@@ -21,12 +21,15 @@ export type UpgradeBranchId =
   | 'lightning'
   | 'fire'
   | 'frost'
+  | 'nature'
   | 'summons'
+  | 'draconic'
+  | 'void_spears'
   | 'survival'
   | 'glass_pact'
   | 'overdrive';
 
-export type UpgradePlaystyleTag = 'stats' | 'elemental';
+export type UpgradePlaystyleTag = 'weapon' | 'elemental' | 'summon';
 
 export type UpgradeTier = 1 | 2 | 3;
 
@@ -80,7 +83,22 @@ export type UpgradeId =
   | 'frenzy_trigger'
   | 'chaos_ricochet'
   | 'short_salvo'
-  | 'relentless_hail';
+  | 'relentless_hail'
+  // 11. Naturaleza (Elemental / Raíces / Esporas)
+  | 'thorn_seed'
+  | 'dry_brambles'
+  | 'venom_sprout'
+  | 'night_jungle'
+  // 12. Progenie Dracónica (Invocación / Cría / Fuego)
+  | 'dragon_egg'
+  | 'scorching_breath'
+  | 'ember_scales'
+  | 'elder_dragon'
+  // 13. Lanzas del Vacío (Invocación / Enjambre / Cazador)
+  | 'errant_daggers'
+  | 'soul_choir'
+  | 'predator_echo'
+  | 'spectral_harvest';
 
 export type SynergyId =
   | 'mini_clip'
@@ -94,30 +112,39 @@ export type SynergyId =
   | 'lethal_pinball'
   | 'glass_aegis'
   | 'lightning_drum'
-  | 'piercing_cannon';
+  | 'piercing_cannon'
+  | 'shared_breath'
+  | 'draconic_pyre'
+  | 'spectral_volley'
+  | 'rebound_echo'
+  | 'burning_brambles'
+  | 'night_conductor';
 
 export type BossTomeCategory = 'direct' | 'tactical' | 'pact';
 
 export type BossTomeId =
-  // Directos (4)
+  // Directos (5)
   | 'elemental_cataclysm'
   | 'spectral_legion'
   | 'piercing_munitions'
   | 'synergy_convergence'
+  | 'double_crown_tome'
   // Indirectos / Tácticos (5)
   | 'strategist_tome'
   | 'clockmaker_tome'
   | 'abyssal_magnet'
   | 'living_bastion'
   | 'spectral_step'
-  // Pactos Malditos de Alto Riesgo / Skill (7)
+  // Pactos Malditos de Alto Riesgo / Skill (9)
   | 'pact_of_glass'
   | 'pact_of_colossus'
   | 'pact_of_pinball'
   | 'pact_of_broken_chamber'
   | 'pact_of_blind_eclipse'
   | 'pact_of_iron_stance'
-  | 'swift_shadow_pact';
+  | 'swift_shadow_pact'
+  | 'hungry_legion_pact'
+  | 'elemental_crucible_pact';
 
 export type EnemyKind = 'shadow' | 'eyebat' | 'cultist' | 'brute' | 'boss';
 
@@ -279,6 +306,9 @@ export interface EffectiveCombatStats {
   hasGhost: boolean;
   hasScythes: boolean;
   hasMagicLens: boolean;
+  hasBabyDragon: boolean;
+  hasDaggers: boolean;
+  hasThornSeed: boolean;
 }
 
 export interface PlayerState {
@@ -346,6 +376,14 @@ export interface PlayerState {
   ghostCooldown: number;
   scytheAngle: number;
   lensAngle: number;
+  babyDragonAngle: number;
+  babyDragonCooldown: number;
+  daggerAngle: number;
+  daggerCooldown: number;
+  thornSeedCooldown: number;
+  nightJungleCooldown: number;
+  reboundEchoCooldown: number;
+  spectralHarvestCooldown: number;
 }
 
 export interface EnemyState {
@@ -373,6 +411,9 @@ export interface EnemyState {
   rootTimer: number;
   rootResistTimer: number;
   rootTickCooldown: number;
+  venomTimer: number;
+  venomStacks: number;
+  venomTickTimer: number;
   animPhase: number;
   attackAnimTimer: number;
   meleeAnimCooldown: number;
@@ -408,6 +449,7 @@ export interface BulletState {
   isSplinter: boolean;
   isEmpowered?: boolean;
   isDragon?: boolean;
+  isDagger?: boolean;
   trailSegmentId?: number;
   hitEnemyIds: number[];
 }

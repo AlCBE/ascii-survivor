@@ -13,10 +13,11 @@ import { calculateCombatStats } from './stats-calculator';
 
 export const ORGANIC_WEIGHTS = {
   NEW_BRANCH_BASE: 1.0,
-  ACTIVE_BRANCH_CONTINUATION: 2.4,
-  SYNERGY_COMPLETION: 3.2,
-  SYNERGY_IN_ACTIVE_BRANCH: 4.0,
-  DOMINANT_PLAYSTYLE_MULTIPLIER: 1.4
+  ACTIVE_BRANCH_CONTINUATION: 2.6,
+  SYNERGY_COMPLETION: 3.5,
+  SYNERGY_IN_ACTIVE_BRANCH: 4.2,
+  DOMINANT_PLAYSTYLE_MULTIPLIER: 1.5,
+  HERO_AFFINITY_MULTIPLIER: 1.35
 } as const;
 
 export function isUpgradeEligible(player: PlayerState, id: UpgradeId): boolean {
@@ -61,6 +62,12 @@ export function calculateOrganicUpgradeWeight(
 
   if (dominantStyle !== null && def.playstyle === dominantStyle) {
     weight *= ORGANIC_WEIGHTS.DOMINANT_PLAYSTYLE_MULTIPLIER;
+  } else if (
+    dominantStyle === null &&
+    ((player.heroId === 'ishamel' && def.playstyle === 'summon') ||
+      (player.heroId === 'mage' && def.playstyle === 'elemental'))
+  ) {
+    weight *= ORGANIC_WEIGHTS.HERO_AFFINITY_MULTIPLIER;
   }
 
   return weight;
@@ -305,22 +312,21 @@ function getActiveBranches(player: PlayerState): Set<UpgradeBranchId> {
 }
 
 function resolveDominantPlaystyle(player: PlayerState): UpgradePlaystyleTag | null {
-  let statsCount = 0;
-  let elementalCount = 0;
+  const counts: Record<UpgradePlaystyleTag, number> = {
+    weapon: 0,
+    elemental: 0,
+    summon: 0
+  };
   for (const id of ALL_UPGRADE_IDS) {
     if ((player.upgrades[id] ?? 0) > 0) {
-      if (UPGRADE_CATALOG[id].playstyle === 'stats') {
-        statsCount += 1;
-      } else {
-        elementalCount += 1;
-      }
+      counts[UPGRADE_CATALOG[id].playstyle] += 1;
     }
   }
-  if (statsCount >= 2 && statsCount >= elementalCount + 1) {
-    return 'stats';
-  }
-  if (elementalCount >= 2 && elementalCount >= statsCount + 1) {
-    return 'elemental';
+  const ranked = (Object.entries(counts) as [UpgradePlaystyleTag, number][]).sort(
+    (a, b) => b[1] - a[1]
+  );
+  if (ranked[0][1] >= 2 && ranked[0][1] >= ranked[1][1] + 1) {
+    return ranked[0][0];
   }
   return null;
 }

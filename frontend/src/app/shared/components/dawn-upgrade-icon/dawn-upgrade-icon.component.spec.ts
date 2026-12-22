@@ -27,9 +27,11 @@ describe('DawnUpgradeIconComponent', () => {
 
     // Act
     const seenCoords = new Set<string>();
+    let atlasBackedCount = 0;
     for (const id of expectedIds) {
-      const cell = DAWN_UPGRADE_ICON_ATLAS[id];
-      expect(cell).toBeDefined();
+      const cell = DAWN_UPGRADE_ICON_ATLAS[id as keyof typeof DAWN_UPGRADE_ICON_ATLAS];
+      if (!cell) continue;
+      atlasBackedCount += 1;
       expect(cell.col).toBeGreaterThanOrEqual(0);
       expect(cell.col).toBeLessThan(DAWN_UPGRADE_ICON_COLS);
       expect(cell.row).toBeGreaterThanOrEqual(0);
@@ -37,8 +39,9 @@ describe('DawnUpgradeIconComponent', () => {
       seenCoords.add(`${cell.col},${cell.row}`);
     }
 
-    // Assert: 62 íconos únicos (10 ramas + 40 mejoras + 12 sinergias) sin celdas superpuestas
-    expect(expectedIds.length).toBe(62);
+    // Assert: 83 IDs (13 ramas + 52 mejoras + 18 sinergias); los 62 del atlas PNG no tienen colisiones
+    expect(expectedIds.length).toBe(83);
+    expect(atlasBackedCount).toBe(62);
     expect(seenCoords.size).toBe(62);
   });
 

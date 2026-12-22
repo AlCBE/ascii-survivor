@@ -1114,4 +1114,58 @@ describe('GameEngine (Till Dawn)', () => {
     expect(200 - plainBurn.hp).toBe(9);
     expect(200 - rootedBurn.hp).toBe(12);
   });
+
+  it('step_TresRamasNuevas_ProgenieDraconicaLanzasDelVacioYNaturalezaYAlientoCompartidoFuncionan', () => {
+    // Arrange: Ishamel con las 3 ramas nuevas + sinergia híbrida Aliento Compartido
+    const engine = new GameEngine({}, GameMother.crearRng([0.0]), 'revolver', 'ishamel');
+    const mut = engine.getState() as {
+      spawnTimer: number;
+      player: {
+        upgrades: Record<string, number>;
+        synergies: string[];
+        babyDragonCooldown: number;
+        daggerCooldown: number;
+      };
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+    };
+    mut.spawnTimer = 999;
+    mut.player.upgrades = {
+      dragon_egg: 1,
+      scorching_breath: 1,
+      elder_dragon: 1,
+      errant_daggers: 1,
+      soul_choir: 1,
+      predator_echo: 1,
+      thorn_seed: 1,
+      venom_sprout: 1
+    };
+    mut.player.synergies = ['shared_breath'];
+    mut.player.babyDragonCooldown = 0.01;
+    mut.player.daggerCooldown = 0.01;
+
+    const target = GameMother.crearEnemy({
+      id: 951,
+      x: 150,
+      y: 0,
+      speed: 0,
+      hp: 800,
+      maxHp: 800,
+      rootTimer: 1.0,
+      venomTimer: 2,
+      venomStacks: 2,
+      venomTickTimer: 0.48
+    });
+    mut.enemies.push(target);
+
+    // Act: paso de combate dispara cría dragón (doble aliento perforante) + 4 dagas + tick veneno + bala con Aliento Compartido
+    const stats = engine.getCombatStats();
+    engine.step(0.05, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+
+    // Assert: summonDamageMultiplier sube fuerte (+15+20+35+15 = +85%), shared_breath alimenta el arma
+    expect(stats.summonDamageMultiplier).toBeCloseTo(1.85, 2);
+    expect(stats.damage).toBeGreaterThan(24);
+    expect(engine.getState().bullets.some((b) => b.isDagger)).toBe(true);
+    expect(engine.getState().bullets.some((b) => b.fromGhost && b.isDragon)).toBe(true);
+    expect(target.hp).toBeLessThan(800);
+  });
 });

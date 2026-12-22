@@ -104,6 +104,14 @@ export class GameMother {
       ghostCooldown: 0.2,
       scytheAngle: 0,
       lensAngle: 0.8,
+      babyDragonAngle: 2.2,
+      babyDragonCooldown: 0.5,
+      daggerAngle: 1.4,
+      daggerCooldown: 0.5,
+      thornSeedCooldown: 0,
+      nightJungleCooldown: 0,
+      reboundEchoCooldown: 0,
+      spectralHarvestCooldown: 0,
       ...overrides
     };
   }
@@ -134,6 +142,9 @@ export class GameMother {
       rootTimer: 0,
       rootResistTimer: 0,
       rootTickCooldown: 0,
+      venomTimer: 0,
+      venomStacks: 0,
+      venomTickTimer: 0,
       animPhase: 0,
       attackAnimTimer: 0,
       meleeAnimCooldown: 0,
