@@ -607,4 +607,35 @@ describe('GamePresenter', () => {
     expect(presenter.overflowHudUpgradesCount()).toBe(8);
     expect(presenter.visibleHudUpgrades().map((c) => c.id)).toEqual(['swift_steps', 'crystal_edge']);
   });
+
+  it('reloadYContextMenuConTecladoYRaton_MientrasSeMantieneWASD_NuncaFrenaAlPersonaje', () => {
+    // Arrange: regresión de FIXED-19 (personaje quieto al recargar o hacer clic derecho con teclado y ratón)
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 600;
+    presenter.start(canvas, 'revolver');
+
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { player: { x: number; ammo: number; isReloading: boolean } } };
+    }).engine;
+
+    // Act 1: caminar a la derecha con D, disparar 1 bala y presionar R + clic derecho (contextmenu)
+    presenter.handleKeyDown('d', 'KeyD');
+    presenter.handleMouseDown(0);
+    presenter.stepOnceForTesting(0.04);
+    presenter.handleMouseUp(0);
+    const xBeforeReload = engine.getState().player.x;
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', cancelable: true }));
+    const ctxEvt = new MouseEvent('contextmenu', { cancelable: true });
+    window.dispatchEvent(ctxEvt);
+
+    presenter.stepOnceForTesting(0.05);
+    presenter.stepOnceForTesting(0.05);
+
+    // Assert: contextmenu prevenido sin borrar WASD; el héroe sigue recargando y avanzando hacia +X
+    expect(ctxEvt.defaultPrevented).toBe(true);
+    expect(engine.getState().player.isReloading).toBe(true);
+    expect(engine.getState().player.x).toBeGreaterThan(xBeforeReload + 8);
+  });
 });

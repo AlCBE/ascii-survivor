@@ -243,6 +243,8 @@ export class GameEngine {
         fireKillsForHeal: 0,
         fireHealCooldown: 0,
         vortexCooldown: 0,
+        lightningHitCounter: 0,
+        chainLightningCooldown: 0,
         sparkCooldown: 0,
         energizedCooldown: 0,
         fireballCooldown: 0,
@@ -298,6 +300,9 @@ export class GameEngine {
     if (p.generatorTimer > 0) p.generatorTimer = Math.max(0, p.generatorTimer - dt);
     if (p.fireHealCooldown > 0) p.fireHealCooldown = Math.max(0, p.fireHealCooldown - dt);
     if (p.vortexCooldown > 0) p.vortexCooldown = Math.max(0, p.vortexCooldown - dt);
+    if (p.chainLightningCooldown > 0) {
+      p.chainLightningCooldown = Math.max(0, p.chainLightningCooldown - dt);
+    }
     if (p.sparkCooldown > 0) p.sparkCooldown = Math.max(0, p.sparkCooldown - dt);
     if (p.energizedCooldown > 0) p.energizedCooldown = Math.max(0, p.energizedCooldown - dt);
     if (p.fireballCooldown > 0) p.fireballCooldown = Math.max(0, p.fireballCooldown - dt);
@@ -438,15 +443,14 @@ export class GameEngine {
       p.empoweredMagShots -= 1;
     }
 
-    if (stats.hasLightning && p.shotsFired % 3 === 0) {
-      this.triggerChainLightning(p.x, p.y, stats, 1, sounds);
-    }
-
     if (this.hasUpgrade('fireball') && p.shotsFired % 5 === 0 && p.fireballCooldown <= 0) {
       this.fireFireball(stats, sounds);
     }
 
     if (p.ammo <= 0) {
+      if (p.weaponId === 'crossbow' && p.vortexCooldown <= 0) {
+        this.spawnCrossbowVortex(stats);
+      }
       if (this.hasUpgrade('ice_shards')) {
         this.fireIceShards(stats);
       }
@@ -485,8 +489,6 @@ export class GameEngine {
       this.spawnFloatingText(p.x, p.y - 24, '* AS CARGADO', DAWN_PALETTE.cream);
     } else if (p.weaponId === 'shotgun') {
       this.triggerShotgunFireWave(stats, sounds);
-    } else if (p.weaponId === 'crossbow' && p.vortexCooldown <= 0) {
-      this.spawnCrossbowVortex(stats);
     }
 
     if (p.synergies.includes('reload_storm')) {
@@ -1106,6 +1108,25 @@ export class GameEngine {
       this.rng.next() < 0.5 + stats.elementalProcBonus
     ) {
       this.applyBurn(enemy);
+    }
+
+    // Rayo en Cadena (T1 Rayo): se activa cada 3 impactos de bala principal (CD interno 0.22s)
+    if (
+      stats.hasLightning &&
+      !bullet.fromGhost &&
+      !bullet.isSplinter &&
+      !bullet.isFireball &&
+      !bullet.isFrostShard
+    ) {
+      p.lightningHitCounter += 1;
+      if (
+        p.lightningHitCounter >= BALANCE_LIMITS.CHAIN_LIGHTNING_HITS_REQUIRED &&
+        p.chainLightningCooldown <= 0
+      ) {
+        p.lightningHitCounter = 0;
+        p.chainLightningCooldown = BALANCE_LIMITS.CHAIN_LIGHTNING_COOLDOWN;
+        this.triggerChainLightning(enemy.x, enemy.y, stats, 1, sounds, enemy);
+      }
     }
 
     // Pasiva de Subfusiles Tormenta: Chispa Viva (10% al impactar, CD 0.22s)
@@ -1839,11 +1860,12 @@ export class GameEngine {
     originY: number,
     stats: EffectiveCombatStats,
     damageMultiplier: number,
-    sounds: GameSoundEvent[]
+    sounds: GameSoundEvent[],
+    preferredFirstTarget?: EnemyState
   ): void {
     const jumps = 2 + (this.hasUpgrade('electro_mastery') ? 1 : 0);
     const dmg = this.computeLightningDamage(stats, damageMultiplier);
-    this.triggerLightningBurst(originX, originY, jumps, dmg, stats, sounds);
+    this.triggerLightningBurst(originX, originY, jumps, dmg, stats, sounds, preferredFirstTarget);
   }
 
   private triggerLightningBurst(
@@ -1852,7 +1874,8 @@ export class GameEngine {
     bolts: number,
     damage: number,
     stats: EffectiveCombatStats,
-    sounds: GameSoundEvent[]
+    sounds: GameSoundEvent[],
+    preferredFirstTarget?: EnemyState
   ): void {
     const p = this.state.player;
     const hitIds: number[] = [];
@@ -1862,7 +1885,10 @@ export class GameEngine {
     const hasOverload = p.synergies.includes('overload');
 
     for (let i = 0; i < bolts; i++) {
-      const target = this.findNearestEnemy(fromX, fromY, 340, hitIds);
+      const target =
+        i === 0 && preferredFirstTarget && preferredFirstTarget.hp > 0
+          ? preferredFirstTarget
+          : this.findNearestEnemy(fromX, fromY, 340, hitIds);
       if (!target) break;
 
       hitIds.push(target.id);

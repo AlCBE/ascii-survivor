@@ -15,6 +15,17 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-19] Personaje detenido al recargar o hacer clic derecho mientras se mantiene movimiento (`WASD` / táctil)
+- **Síntoma:** Al jugar con teclado y ratón (y también al tocar el botón `R` en móvil), había situaciones donde el personaje dejaba de moverse durante la recarga aunque el jugador siguiera manteniendo `WASD` o el joystick izquierdo.
+- **Causa raíz:**
+  1. `window.addEventListener('contextmenu', onContext)` ejecutaba `this.clearAllInput()` tras `e.preventDefault()`, borrando `heldDirectionKeys` (`WASD`) en cuanto el jugador tocaba clic derecho (aunque el menú contextual ya estaba bloqueado y el SO no robaba `keyup`). Como Windows solo auto-repite la última tecla presionada, al haber presionado `R` las teclas `WASD` mantenidas no volvían a disparar `keydown`, dejando al héroe inmóvil hasta soltar y volver a presionar.
+  2. `onKeyDown` no interceptaba `e.preventDefault()` para `R` en combate ni protegía combinaciones con `Ctrl`/`Alt`/`Meta`, y `requestReload()` / `handleMouseDown()` no liberaban foco de botones del HUD.
+  3. En móvil, `.touch-reload-btn` usaba solo `(click)` sin `(touchstart)` con `preventDefault()/stopPropagation()`, y `touchcancel` podía resetear el joystick de movimiento activo.
+- **Solución:**
+  - `game.presenter.ts`: `onContext` ejecuta únicamente `e.preventDefault()` sin limpiar `heldDirectionKeys`; `onKeyDown` soporta `KeyR` sin modificadores con `preventDefault()`, `requestReload()` y `handleMouseDown()` llaman `blurActiveElement()`, y `onTouchCancel` solo libera toques ausentes de `e.touches`.
+  - `game.page.html` / `game.page.scss`: agregado `(touchstart)` con `preventDefault()+stopPropagation()` en `.touch-reload-btn` y `min-height: 28px` estable en `.ammo-box`.
+- **Test de regresión:** `reloadYContextMenuConTecladoYRaton_MientrasSeMantieneWASD_NuncaFrenaAlPersonaje` (`game.presenter.spec.ts`).
+
 ### [FIXED-18] Barra izquierda de mejoras en móvil tapaba e inutilizaba el joystick táctil al llenarse
 - **Síntoma:** Al acumular varias mejoras en móvil, los íconos `32×32` en la barra superior izquierda (`.upgrade-chips`) se apilaban en múltiples filas hacia abajo, cubriendo la zona táctil izquierda e impidiendo usar el joystick de movimiento. Además, los contenedores `.hud-left` y `.hud-right` tenían `pointer-events: auto` sobre su espacio vacío.
 - **Causa raíz:** `.upgrade-chips` tenía `flex-wrap: wrap` sin límite de ranuras visibles (`max-width: 145px` → solo 3 íconos por fila, creciendo más de 220px hacia abajo con 15+ mejoras) y `.hud-left`/`.hud-right` interceptaban toques en toda su columna en lugar de delegar solo en botones concretos.

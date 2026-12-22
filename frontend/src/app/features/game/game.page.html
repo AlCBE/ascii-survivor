@@ -173,6 +173,7 @@
       [style.left.%]="presenter.touchSettings().mode !== 'floating' || presenter.touchSettings().swapped ? presenter.effectiveTouchLayout().reloadBtn.x * 100 : null"
       [style.top.%]="presenter.touchSettings().mode !== 'floating' || presenter.touchSettings().swapped ? presenter.effectiveTouchLayout().reloadBtn.y * 100 : null"
       aria-label="Recargar arma"
+      (touchstart)="$event.preventDefault(); $event.stopPropagation(); presenter.requestReload()"
       (click)="presenter.requestReload()"
     >
       {{ presenter.isReloading() ? '…' : 'R' }}

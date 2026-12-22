@@ -57,7 +57,7 @@ export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = 
     role: 'piercing_slow',
     description: 'Virotes pesados de alto daño que atraviesan 3 enemigos.',
     passiveName: 'Vórtice Lunar',
-    passiveDescription: 'Al recargar invoca un agujero negro (CD 4.5s) que agrupa la horda.',
+    passiveDescription: 'Al quedarte sin balas invoca un agujero negro (CD 4.5s) que agrupa la horda.',
     startingRerollsBonus: 0,
     damage: 46,
     fireRate: 1.4,
@@ -263,7 +263,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     tier: 1,
     name: 'Rayo en Cadena',
     tag: 'RAYO',
-    description: 'Cada 3er disparo cae un rayo a 2 enemigos (20 base + 20% daño del disparo).',
+    description: 'Cada 3 impactos de bala cae un rayo a 2 enemigos (20 base + 20% daño del disparo, CD 0.22s).',
     maxLevel: 1,
     accent: 'cream'
   },
@@ -316,7 +316,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     tier: 1,
     name: 'Llama Carmesí',
     tag: 'FUEG',
-    description: '50% al disparar de quemar (7 dmg/s por 3s, hasta 3 acumulaciones).',
+    description: '50% al impactar de quemar (7 dmg/s por 3s, hasta 3 acumulaciones).',
     maxLevel: 1,
     accent: 'crimson'
   },

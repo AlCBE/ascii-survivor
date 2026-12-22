@@ -292,6 +292,8 @@ export interface PlayerState {
   fireKillsForHeal: number;
   fireHealCooldown: number;
   vortexCooldown: number;
+  lightningHitCounter: number;
+  chainLightningCooldown: number;
   sparkCooldown: number;
   energizedCooldown: number;
   fireballCooldown: number;

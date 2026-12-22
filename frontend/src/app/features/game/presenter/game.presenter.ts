@@ -423,6 +423,7 @@ export class GamePresenter {
   requestReload(): void {
     if (this.phase() === 'playing') {
       this.input.reloadRequested = true;
+      this.blurActiveElement();
     }
   }
 
@@ -505,6 +506,7 @@ export class GamePresenter {
 
   handleMouseDown(button: number): void {
     if (button !== 0 || this.engine.getState().phase !== 'playing') return;
+    this.blurActiveElement();
     this.mousePressed = true;
     this.input.firing = true;
   }
@@ -593,7 +595,7 @@ export class GamePresenter {
       return;
     }
 
-    if (k === 'r' && currentPhase === 'playing') {
+    if ((k === 'r' || code === 'KeyR') && currentPhase === 'playing') {
       this.input.reloadRequested = true;
       return;
     }
@@ -693,8 +695,8 @@ export class GamePresenter {
     const onDown = (e: MouseEvent) => this.handleMouseDown(e.button);
     const onUp = (e: MouseEvent) => this.handleMouseUp(e.button);
     const onContext = (e: MouseEvent) => {
+      // Prevenir el menú contextual sin borrar heldDirectionKeys (FIXED-19: click derecho nunca debe frenar WASD)
       e.preventDefault();
-      this.clearAllInput();
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -716,6 +718,18 @@ export class GamePresenter {
         this.handleTouchEnd(e.changedTouches[i].identifier);
       }
     };
+    const onTouchCancel = (e: TouchEvent) => {
+      const activeIds = new Set<number>();
+      for (let i = 0; i < e.touches.length; i++) {
+        activeIds.add(e.touches[i].identifier);
+      }
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const id = e.changedTouches[i].identifier;
+        if (!activeIds.has(id)) {
+          this.handleTouchEnd(id);
+        }
+      }
+    };
 
     const onDocumentTouchMove = (e: TouchEvent) => {
       // Durante combate activo bloqueamos cualquier scroll/rebote/pull-to-refresh del navegador móvil,
@@ -732,6 +746,16 @@ export class GamePresenter {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'F3'].includes(e.key)) {
+        e.preventDefault();
+      }
+      // Ignorar atajos del navegador con modificadores (ej. Ctrl+R / Alt+R) en teclas de acción
+      if ((e.ctrlKey || e.altKey || e.metaKey) && (e.key.toLowerCase() === 'r' || e.code === 'KeyR')) {
+        return;
+      }
+      if (
+        (e.key.toLowerCase() === 'r' || e.code === 'KeyR') &&
+        this.engine.getState().phase === 'playing'
+      ) {
         e.preventDefault();
       }
       this.handleKeyDown(e.key, e.code, e.repeat);
@@ -759,7 +783,7 @@ export class GamePresenter {
     canvas.addEventListener('touchstart', onTouchStart, { passive: false });
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
-    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
     window.addEventListener('keydown', onKeyDown, { capture: true });
     window.addEventListener('keyup', onKeyUp, { capture: true, passive: true });
     window.addEventListener('blur', onBlur);
@@ -780,7 +804,7 @@ export class GamePresenter {
       () => canvas.removeEventListener('touchstart', onTouchStart),
       () => canvas.removeEventListener('touchmove', onTouchMove),
       () => window.removeEventListener('touchend', onTouchEnd),
-      () => window.removeEventListener('touchcancel', onTouchEnd),
+      () => window.removeEventListener('touchcancel', onTouchCancel),
       () => window.removeEventListener('keydown', onKeyDown, { capture: true }),
       () => window.removeEventListener('keyup', onKeyUp, { capture: true }),
       () => window.removeEventListener('blur', onBlur),

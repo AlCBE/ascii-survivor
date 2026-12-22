@@ -32,9 +32,18 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
         ]
       },
       {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          'Vórtice Lunar de la Ballesta del Vacío: ahora el agujero negro se invoca al quedarte sin balas (`0` munición, CD `4.5s`) en lugar de al completar una recarga manual, agrupando la horda mientras recargás para rematarla con virotes perforantes.',
+          'Rayo en Cadena (`T1 Rayo`): ahora se activa cada 3 impactos reales de bala principal (CD interno `0.22s`) cayendo directamente sobre el enemigo impactado en lugar de activarse disparando al aire. Actualizada también la descripción de Llama Carmesí para reflejar activación al impactar.'
+        ]
+      },
+      {
         kind: 'fixed',
         label: 'CORREGIDO',
         items: [
+          'Corregido el freno de movimiento al recargar o hacer clic derecho con teclado y ratón (`FIXED-19`): `contextmenu` ya no borra `WASD`, `R`/`KeyR` recarga sin perder teclas retenidas, los clics liberan foco de botones y el botón táctil `R` responde en `touchstart` sin cancelar el joystick de movimiento.',
           'Bloqueado el desplazamiento, rebote y zoom del navegador móvil durante el combate activo (`dawn-arena-lock`, `position: fixed` y prevención de `touchmove`/gestos solo en partida), manteniendo el scroll normal dentro de Pausa, Códice y Level-Up.',
           'Corregida la barra de mejoras en el HUD izquierdo: ahora en móvil se compacta siempre en 1 sola fila fija (2 íconos recientes + píldora `+N`) y el espacio libre del HUD es 100% transparente al tacto para nunca bloquear el joystick de movimiento.'
         ]

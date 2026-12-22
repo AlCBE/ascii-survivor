@@ -70,6 +70,8 @@ export class GameMother {
       fireKillsForHeal: 0,
       fireHealCooldown: 0,
       vortexCooldown: 0,
+      lightningHitCounter: 0,
+      chainLightningCooldown: 0,
       sparkCooldown: 0,
       energizedCooldown: 0,
       fireballCooldown: 0,

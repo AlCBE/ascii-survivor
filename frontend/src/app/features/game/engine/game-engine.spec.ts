@@ -15,9 +15,12 @@ describe('GameEngine (Till Dawn)', () => {
       if (engine.getState().player.isReloading) break;
     }
 
-    // Assert: entra en recarga
+    // Assert: entra en recarga al quedarse sin balas e invoca el Vórtice Lunar al instante (CD 4.5s)
     expect(engine.getState().player.isReloading).toBe(true);
+    expect(engine.getState().player.ammo).toBe(0);
     expect(engine.getState().bullets.length).toBeGreaterThan(0);
+    expect(engine.getState().vortex).not.toBeNull();
+    expect(engine.getState().player.vortexCooldown).toBeGreaterThan(0);
 
     // Act: esperar fin de recarga
     for (let i = 0; i < 30; i++) {
@@ -25,11 +28,100 @@ describe('GameEngine (Till Dawn)', () => {
       if (!engine.getState().player.isReloading) break;
     }
 
-    // Assert: recarga completada y Vórtice Lunar invocado con CD 4.5s
+    // Assert: recarga completada con munición llena
     expect(engine.getState().player.isReloading).toBe(false);
     expect(engine.getState().player.ammo).toBe(2);
+  });
+
+  it('step_BallestaRecargaManualConBalasRestantes_NoInvocaVorticeLunarHastaQuedarseSinBalas', () => {
+    // Arrange
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'crossbow');
+
+    // Act 1: dispara solo 1 virote (queda 1/2) y recarga manualmente con R
+    engine.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    expect(engine.getState().player.ammo).toBe(1);
+    engine.step(0.02, GameMother.crearInput({ reloadRequested: true }));
+    for (let i = 0; i < 30; i++) {
+      engine.step(0.05, GameMother.crearInput());
+      if (!engine.getState().player.isReloading) break;
+    }
+
+    // Assert 1: recargar manualmente sin vaciar el cargador NO invoca el Agujero Negro
+    expect(engine.getState().player.isReloading).toBe(false);
+    expect(engine.getState().player.ammo).toBe(2);
+    expect(engine.getState().vortex).toBeNull();
+    expect(engine.getState().player.vortexCooldown).toBe(0);
+
+    // Act 2: vaciar los 2 virotes hasta 0 balas
+    for (let i = 0; i < 25; i++) {
+      engine.step(0.05, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+      if (engine.getState().player.isReloading) break;
+    }
+
+    // Assert 2: al quedarse sin balas se invoca de inmediato el Vórtice Lunar
+    expect(engine.getState().player.ammo).toBe(0);
     expect(engine.getState().vortex).not.toBeNull();
     expect(engine.getState().player.vortexCooldown).toBeGreaterThan(0);
+  });
+
+  it('step_RayoEnCadena_SoloSeActivaPorImpactoDeBalaYRespetaCooldownInterno', () => {
+    // Arrange: Revólver con Rayo en Cadena, sin enemigos al principio
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const mut = engine.getState() as {
+      player: { upgrades: Record<string, number> };
+      enemies: unknown[];
+    };
+    mut.player.upgrades = { chain_lightning: 1 };
+
+    // Act 1: disparar 3 veces al aire sin acertar ningún enemigo
+    for (let i = 0; i < 30; i++) {
+      engine.step(0.04, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    }
+
+    // Assert 1: cero impactos = cero relámpagos
+    expect(engine.getState().player.shotsFired).toBeGreaterThanOrEqual(3);
+    expect(engine.getState().player.lightningHitCounter).toBe(0);
+    expect(engine.getState().lightningArcs.length).toBe(0);
+
+    // Act 2: colocar 2 enemigos en línea y acertar 3 balas con un Revólver con cargador lleno
+    const revHit = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const revMut = revHit.getState() as {
+      player: { upgrades: Record<string, number> };
+      enemies: unknown[];
+    };
+    revMut.player.upgrades = { chain_lightning: 1 };
+    revMut.enemies.push(
+      GameMother.crearEnemy({ id: 401, x: 55, y: 0, hp: 500, maxHp: 500 }),
+      GameMother.crearEnemy({ id: 402, x: 130, y: 12, hp: 500, maxHp: 500 })
+    );
+    for (let i = 0; i < 35; i++) {
+      revHit.step(0.04, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+      if (revHit.getState().lightningArcs.length > 0) break;
+    }
+
+    // Assert 2: al 3er impacto descarga el rayo sobre el enemigo golpeado y salta al vecino con ICD activo
+    expect(revHit.getState().lightningArcs.length).toBeGreaterThanOrEqual(2);
+    expect(revHit.getState().player.chainLightningCooldown).toBeGreaterThan(0);
+
+    // Act 3: Escopeta + Doble Disparo (7 perdigones) golpeando un objetivo resistente en <0.1s solo dispara 1 cadena por ICD 0.22s
+    const shg = new GameEngine({}, GameMother.crearRng([0.5]), 'shotgun');
+    const shgMut = shg.getState() as {
+      player: { upgrades: Record<string, number> };
+      enemies: unknown[];
+    };
+    shgMut.player.upgrades = { chain_lightning: 1, double_shot: 1 };
+    shgMut.enemies.push(
+      GameMother.crearEnemy({ id: 501, kind: 'boss', isBoss: true, x: 48, y: 0, radius: 32, hp: 1000, maxHp: 1000 }),
+      GameMother.crearEnemy({ id: 502, x: 130, y: 0, hp: 500, maxHp: 500 })
+    );
+    shg.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    for (let i = 0; i < 5; i++) {
+      shg.step(0.02, GameMother.crearInput());
+    }
+
+    // Assert 3: aunque impacten 7 perdigones juntos (<0.12s), ICD 0.22s acota a 1 sola cadena (2 arcos, nunca 4)
+    expect(shg.getState().lightningArcs.length).toBe(2);
+    expect(shg.getState().player.chainLightningCooldown).toBeGreaterThan(0);
   });
 
   it('step_PasivasUnicasDeEscopetaRevolverYSmg_SeActivanCorrectamente', () => {
@@ -646,19 +738,23 @@ describe('GameEngine (Till Dawn)', () => {
     }
     expect(rev.getState().shockwaves.some((sw) => sw.kind === 'ace_impact')).toBe(true);
 
-    // 4. SMG / Rayo en Cadena marca el impacto primario como isDivineStrike y saltos secundarios como false
-    const smg = new GameEngine({}, GameMother.crearRng([0.05]), 'smg');
+    // 4. SMG / Rayo en Cadena por impacto marca el impacto primario como isDivineStrike y saltos secundarios como false
+    const smg = new GameEngine({}, GameMother.crearRng([0.5]), 'smg');
     const smgMut = smg.getState() as {
-      player: { upgrades: Record<string, number>; shotsFired: number };
+      player: { upgrades: Record<string, number>; lightningHitCounter: number };
       enemies: unknown[];
     };
     smgMut.player.upgrades = { chain_lightning: 1 };
-    smgMut.player.shotsFired = 2;
+    smgMut.player.lightningHitCounter = 2;
     smgMut.enemies.push(
-      GameMother.crearEnemy({ id: 960, x: 70, y: 0, hp: 200 }),
-      GameMother.crearEnemy({ id: 961, x: 140, y: 20, hp: 200 })
+      GameMother.crearEnemy({ id: 960, x: 55, y: 0, hp: 200 }),
+      GameMother.crearEnemy({ id: 961, x: 130, y: 15, hp: 200 })
     );
     smg.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    for (let i = 0; i < 6; i++) {
+      smg.step(0.02, GameMother.crearInput());
+      if (smg.getState().lightningArcs.length > 0) break;
+    }
     const arcs = smg.getState().lightningArcs;
     expect(arcs.some((a) => a.isDivineStrike === true)).toBe(true);
     expect(arcs.some((a) => a.isDivineStrike === false)).toBe(true);
