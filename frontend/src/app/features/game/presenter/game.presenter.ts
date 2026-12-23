@@ -2,6 +2,7 @@ import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { APP_VERSION } from '../../../core/app-version';
 import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
+import { MusicService } from '../audio/music.service';
 import { BOSS_DEFINITIONS_BY_ID } from '../engine/boss-patterns';
 import {
   CodexBossTomeEntry,
@@ -97,6 +98,7 @@ function resolveOptionHotkeyIndex(key: string, code?: string): number {
 @Injectable()
 export class GamePresenter {
   private readonly sound = inject(ChiptuneSoundService);
+  private readonly music = inject(MusicService);
   private readonly ngZone = inject(NgZone);
   private readonly touchSettingsService = inject(TouchSettingsService);
   private readonly engine = new GameEngine();
@@ -279,6 +281,8 @@ export class GamePresenter {
     this.resetHudSignatures();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
+    this.music.setMode('combat');
+    this.music.unlock();
     this.renderCurrentFrame();
 
     this.lastTimestamp = null;
@@ -373,6 +377,7 @@ export class GamePresenter {
     this.orientationController.release();
     this.setViewportScrollLock(false);
     this.clearAllInput();
+    this.music.setMode('menu');
   }
 
   restart(weaponId: PrimaryWeaponId = 'revolver', heroId: HeroId = 'mage'): void {
@@ -390,6 +395,7 @@ export class GamePresenter {
     this.resetHudSignatures();
     this.renderedFrozenFrame = false;
     this.syncSignalsIfChanged(true);
+    this.music.setMode('combat');
     this.renderCurrentFrame();
   }
 
@@ -1084,10 +1090,20 @@ export class GamePresenter {
       this.lastPendingChestSignature = pendingChestSignature;
     }
 
+    const phaseChanged = this.lastObservedPhase !== state.phase;
     const enteringGuardedModal =
-      (state.phase === 'level_up' || state.phase === 'chest') &&
-      this.lastObservedPhase !== state.phase;
+      (state.phase === 'level_up' || state.phase === 'chest') && phaseChanged;
     this.lastObservedPhase = state.phase;
+
+    if (phaseChanged) {
+      if (state.phase === 'playing') {
+        this.music.setMode('combat');
+      } else if (state.phase === 'paused' || state.phase === 'level_up' || state.phase === 'chest') {
+        this.music.setMode('ducked');
+      } else {
+        this.music.setMode('menu');
+      }
+    }
 
     if (enteringGuardedModal) {
       this.modalUnlockAtMs = performance.now() + MODAL_INPUT_GUARD_MS;

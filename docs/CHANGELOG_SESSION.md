@@ -141,3 +141,17 @@
 - **Verificación:**
   - `npm test -- --watch=false --coverage`: **`29/29` archivos, `159/159` tests OK** (`All: 86.78% Líneas / 79.55% Ramas`, `ishamel-sprites: 100%`, `mage-sprites: 100%`, `engine: 90.20% / 82.05%`, `hero-character-renderer: 75.44% / 65.47%`).
   - `npx ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 458.59 kB`, `game-page: 173.93 kB`, `styles: 3.07 kB`).
+
+---
+
+## Push 10 — `v0.13.3` — Música Adaptativa con Bucle Continuo y Menú Ralentizado
+- **Activo movido:** `Musica de juego.mp3` → `frontend/public/assets/audio/game-theme.mp3` (`4.54 MB`, `4:40.08`, Stereo `48 kHz` VBR), cargado en segundo plano tras la primera interacción del usuario.
+- **Nuevo `MusicService` (`frontend/src/app/features/game/audio/music.service.ts`):**
+  - Bucle sin saltos con 2 voces alternadas y **equal-power crossfade** (`cos/sin`, `2.0s`) entre **`04:26` → `00:11`** (intro en la 1.ª vuelta, cola final `04:36–04:40` omitida).
+  - **3 modos adaptativos sobre el mismo MP3 (0 KB extra):** `menu` (`0.78×`, `lowpass 680 Hz`, reverb de catedral procedural `0.28`, `0.55×` ganancia), `combat` (`1.00×`, `20 kHz`, seco, `1.00×` ganancia) y `ducked` para `paused`/`level_up`/`chest` (`1.00×`, `950 Hz`, `0.42×` ganancia).
+  - Rebasing dinámico de `playbackRate` para no desfasar el punto de crossfade al alternar entre menú y combate; volumen persistido en `localStorage` (`ascii_survivor_music_v1`, default `0.38`) y sincronizado con silencio global de `ChiptuneSoundService`.
+- **Integración UI (`home.page.*` y `game.presenter.ts`):** desbloqueo en primer gesto (`pointerdown`/`keydown`), control independiente de **`MÚSICA`** (`ACTIVA/SILENCIADA` + slider) junto a **`EFECTOS`** en `OPCIONES`, y transiciones automáticas por fase (`playing → combat`, `paused/level_up/chest → ducked`, `victory/game_over/stop → menu`).
+- **Tests y versión:** nuevo `music.service.spec.ts` (incluyendo simulación completa de `AudioContext`, cambio `menu → combat` y crossfade `04:26 → 00:11`), aserciones de controles de música en `home.integration.spec.ts`, y `APP_VERSION`, `package.json` y `PATCH_NOTES` sincronizados a **`v0.13.3`**.
+- **Verificación:**
+  - `npm test -- --watch=false --coverage`: **`30/30` archivos, `164/164` tests OK** (`All: 87.00% Líneas / 79.53% Ramas`, `music.service: 92.47% / 76.85%`, `home: 93.22%`, `engine: 90.20% / 82.05%`, `game/presenter: 90.19%`).
+  - `npx ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 470.80 kB`, `game-page: 174.23 kB`, `styles: 3.07 kB`).

@@ -73,6 +73,18 @@ describe('HomePage (Integration)', () => {
     expect(sound.volume()).toBe(0.45);
     expect(sound.muted()).toBe(false);
 
+    el.querySelector<HTMLButtonElement>('.music-mute-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.music-mute-btn')?.textContent?.trim()).toBe('SILENCIADA');
+
+    const musicSlider = el.querySelector<HTMLInputElement>('.music-volume-slider');
+    expect(musicSlider).not.toBeNull();
+    musicSlider!.value = '60';
+    musicSlider!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('.music-volume-value')?.textContent?.trim()).toBe('60%');
+    expect(el.querySelector('.music-mute-btn')?.textContent?.trim()).toBe('ACTIVA');
+
     const fixedModeBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('.mode-btn')).find(
       (b) => b.textContent?.includes('FIJO')
     );

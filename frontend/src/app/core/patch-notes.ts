@@ -20,8 +20,24 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-23',
-    title: 'Sprites Pixel-Art de Raíces del Pantano y Apagado Final de Ishamel',
+    title: 'Música Adaptativa con Bucle Continuo y Menú Ralentizado',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          'Integrada la pista oficial **`game-theme.mp3`** (`4:40`, descargada en segundo plano tras la primera interacción) con **Web Audio API** y bucle continuo sin saltos (*equal-power crossfade* de `2.0s` entre **`04:26 → 00:11`**, conservando la intro en la primera vuelta y omitiendo la cola de silencio final).',
+          '**Música adaptativa desde la misma pista (0 KB extra):** en el **menú** suena ralentizada (`0.78×`), filtrada (`680 Hz`) y con **reverb de catedral** para crear un ambiente sereno y gótico; al **entrar a la noche** sube suavemente a energía plena (`1.00×`); y en **Pausa / Level-Up / Cofre** aplica *ducking* cálido (`950 Hz`, `-58%` volumen) estilo *Hades* y *20 Minutes Till Dawn*.',
+          'Nuevo control independiente de **`MÚSICA`** (`ACTIVA / SILENCIADA` y slider persistido, `38%` por defecto) junto a **`EFECTOS`** en el modal de `OPCIONES`, respetando el silencio global del HUD.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.13.2',
+    date: '2026-12-23',
+    title: 'Sprites Pixel-Art de Raíces del Pantano y Apagado Final de Ishamel',
     sections: [
       {
         kind: 'improved',

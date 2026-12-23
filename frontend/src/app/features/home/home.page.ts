@@ -12,6 +12,7 @@ import { TouchSettingsService } from '../../data-access/settings/touch-settings.
 import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { ChiptuneSoundService } from '../game/audio/chiptune-sound.service';
+import { MusicService } from '../game/audio/music.service';
 import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/build-codex-panel.component';
 import { ALL_HERO_IDS, ALL_WEAPON_IDS, HERO_CATALOG, WEAPON_CATALOG } from '../game/engine/catalog';
 import { HeroId, PrimaryWeaponId } from '../game/models/game.models';
@@ -54,6 +55,7 @@ interface StoredLoadout {
 export class HomePage implements OnInit {
   readonly presenter = inject(HomePresenter);
   readonly sound = inject(ChiptuneSoundService);
+  readonly music = inject(MusicService);
   readonly touchSettings = inject(TouchSettingsService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -69,6 +71,7 @@ export class HomePage implements OnInit {
   readonly currentHero = computed(() => HERO_CATALOG[this.selectedHero()]);
   readonly currentWeapon = computed(() => WEAPON_CATALOG[this.selectedWeapon()]);
   readonly volumePercent = computed(() => Math.round(this.sound.volume() * 100));
+  readonly musicVolumePercent = computed(() => Math.round(this.music.volume() * 100));
 
   readonly touchModes: readonly { id: TouchStickMode; label: string }[] = [
     { id: 'floating', label: 'FLOTANTE' },
@@ -107,6 +110,7 @@ export class HomePage implements OnInit {
   }
 
   openLoadout(): void {
+    this.music.unlock();
     this.view.set('loadout');
     this.activeModal.set('none');
   }
@@ -139,7 +143,19 @@ export class HomePage implements OnInit {
     this.sound.setVolume(value / 100);
   }
 
+  onMusicVolumeChange(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.music.unlock();
+    this.music.setVolume(value / 100);
+  }
+
+  toggleMusicMute(): void {
+    this.music.unlock();
+    this.music.toggleMute();
+  }
+
   testSound(): void {
+    this.music.unlock();
     this.sound.play('reload_done');
   }
 
@@ -150,14 +166,27 @@ export class HomePage implements OnInit {
 
   ngOnInit(): void {
     this.presenter.checkApi();
+    this.music.setMode('menu');
     if (typeof window !== 'undefined') {
       const onKey = (ev: KeyboardEvent): void => this.handleKeyDown(ev);
+      const onFirstGesture = (): void => {
+        this.music.unlock();
+        window.removeEventListener('pointerdown', onFirstGesture);
+        window.removeEventListener('keydown', onFirstGesture);
+      };
       window.addEventListener('keydown', onKey);
-      this.destroyRef.onDestroy(() => window.removeEventListener('keydown', onKey));
+      window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+      window.addEventListener('keydown', onFirstGesture, { passive: true });
+      this.destroyRef.onDestroy(() => {
+        window.removeEventListener('keydown', onKey);
+        window.removeEventListener('pointerdown', onFirstGesture);
+        window.removeEventListener('keydown', onFirstGesture);
+      });
     }
   }
 
   play(): void {
+    this.music.unlock();
     this.saveLastLoadout();
     // Si está en teléfono, intenta activar fullscreen + horizontal aprovechando el gesto real del tap
     if (
