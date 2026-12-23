@@ -8,38 +8,7 @@
   align-items: center;
   gap: 1rem;
   overflow-x: hidden;
-  background: radial-gradient(circle at 50% 42%, var(--dawn-slate) 0%, var(--dawn-void) 72%);
-}
-
-.night-backdrop {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-}
-
-.ember {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  background-color: var(--dawn-cream);
-  opacity: 0.16;
-  animation: drift 11s linear infinite;
-
-  &--1 { left: 12%; top: 76%; animation-delay: 0s; }
-  &--2 { left: 26%; top: 88%; background-color: var(--dawn-crimson); opacity: 0.28; animation-delay: -3s; }
-  &--3 { left: 48%; top: 92%; animation-delay: -6s; }
-  &--4 { left: 68%; top: 80%; width: 6px; height: 6px; background-color: var(--dawn-crimson); opacity: 0.2; animation-delay: -2s; }
-  &--5 { left: 84%; top: 74%; animation-delay: -8s; }
-  &--6 { left: 91%; top: 90%; background-color: var(--dawn-sage); opacity: 0.26; animation-delay: -5s; }
-}
-
-@keyframes drift {
-  0% { transform: translateY(0); opacity: 0; }
-  20% { opacity: 0.28; }
-  80% { opacity: 0.14; }
-  100% { transform: translateY(-65vh); opacity: 0; }
+  background-color: var(--dawn-void);
 }
 
 .home-topbar,
@@ -63,44 +32,182 @@
 .topbar-right {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.85rem;
+}
+
+.topbar-sigil {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dawn-cream);
+  text-shadow: 0 2px 0 var(--dawn-void);
+
+  &--crimson {
+    color: var(--dawn-crimson);
+  }
+
+  &--sage {
+    color: var(--dawn-sage);
+  }
 }
 
 .icon-flip-x {
   transform: rotate(180deg);
 }
 
-.nav-chip {
+/* === BOTONES DE TEXTO DEMONÍACOS (SIN RECUADROS) === */
+.demon-cta {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.42rem 0.78rem;
+  gap: 0.85rem;
+  padding: 0.55rem 0.75rem;
+  background: transparent;
+  border: 0;
   font-family: var(--dawn-font-mono);
-  font-size: 0.72rem;
+  font-size: clamp(1.85rem, 4.4vw, 2.75rem);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.28em;
   color: var(--dawn-cream);
-  background-color: var(--dawn-void);
-  border: 2px solid var(--dawn-sage);
-  border-radius: 4px;
   cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease, transform 0.08s ease;
+  text-transform: uppercase;
+  text-shadow:
+    0 4px 0 var(--dawn-void),
+    3px 3px 0 rgba(242, 80, 110, 0.75),
+    0 0 18px rgba(242, 80, 110, 0.45);
+  transition: color 0.16s ease, text-shadow 0.16s ease, transform 0.14s ease, letter-spacing 0.16s ease;
 
-  &:hover {
-    border-color: var(--dawn-cream);
-    background-color: var(--dawn-slate);
+  &::after {
+    content: '';
+    position: absolute;
+    left: 16%;
+    right: 16%;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--dawn-crimson), var(--dawn-cream), var(--dawn-crimson), transparent);
+    opacity: 0.55;
+    transform: scaleX(0.45);
+    transition: transform 0.18s ease, opacity 0.18s ease;
+  }
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--dawn-crimson);
+    letter-spacing: 0.34em;
+    transform: translateY(-2px);
+    text-shadow:
+      0 4px 0 var(--dawn-void),
+      0 0 12px rgba(242, 80, 110, 0.9),
+      0 0 28px rgba(242, 80, 110, 0.55);
+
+    &::after {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+
+    .sigil-wing {
+      opacity: 1;
+      transform: scale(1.18);
+    }
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &--sm {
+    font-size: 1rem;
+    letter-spacing: 0.2em;
+    gap: 0.6rem;
+    padding: 0.5rem 0.4rem;
+
+    &:hover,
+    &:focus-visible {
+      letter-spacing: 0.24em;
+    }
+  }
+}
+
+.demon-cta-text {
+  padding-left: 0.24em;
+}
+
+.sigil-wing {
+  width: 14px;
+  height: 10px;
+  flex-shrink: 0;
+  background-color: var(--dawn-crimson);
+  opacity: 0.72;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+
+  &--left {
+    clip-path: polygon(0 50%, 62% 10%, 100% 50%, 62% 90%);
+  }
+
+  &--right {
+    clip-path: polygon(100% 50%, 38% 10%, 0 50%, 38% 90%);
+  }
+}
+
+.demon-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  padding: 0.3rem 0.2rem;
+  background: transparent;
+  border: 0;
+  font-family: var(--dawn-font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(243, 215, 191, 0.84);
+  text-shadow: 0 2px 0 var(--dawn-void), 0 0 8px rgba(242, 80, 110, 0.22);
+  cursor: pointer;
+  transition: color 0.14s ease, text-shadow 0.14s ease, transform 0.12s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background-color: var(--dawn-crimson);
+    transform: scaleX(0);
+    transition: transform 0.15s ease;
+  }
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--dawn-crimson);
+    text-shadow: 0 2px 0 var(--dawn-void), 0 0 12px rgba(242, 80, 110, 0.78);
     transform: translateY(-1px);
+
+    &::after {
+      transform: scaleX(1);
+    }
   }
 
   &--menu {
-    padding: 0.58rem 1rem;
-    font-size: 0.76rem;
+    font-size: 0.92rem;
+    letter-spacing: 0.2em;
+    padding: 0.28rem 0.65rem;
   }
 
   &--active {
-    border-color: var(--dawn-crimson);
-    background-color: rgba(242, 80, 110, 0.14);
+    color: var(--dawn-crimson);
+    text-shadow: 0 2px 0 var(--dawn-void), 0 0 10px rgba(242, 80, 110, 0.72);
+
+    &::after {
+      transform: scaleX(1);
+    }
   }
 }
 
@@ -112,7 +219,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 1.6rem;
+  gap: 2rem;
   padding: 1rem 0;
 }
 
@@ -125,19 +232,23 @@
 
 .title-kicker {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.26em;
   color: var(--dawn-crimson);
+  text-shadow: 0 2px 0 var(--dawn-void), 0 0 12px rgba(242, 80, 110, 0.55);
 }
 
 .title-logo {
   margin: 0;
-  font-size: clamp(2.8rem, 8.5vw, 5.4rem);
-  line-height: 0.96;
+  font-size: clamp(2.9rem, 8.8vw, 5.6rem);
+  line-height: 0.95;
   letter-spacing: 0.14em;
   color: var(--dawn-cream);
-  text-shadow: 5px 5px 0 var(--dawn-crimson), 9px 9px 0 var(--dawn-void);
+  text-shadow:
+    5px 5px 0 var(--dawn-crimson),
+    9px 9px 0 var(--dawn-void),
+    0 0 28px rgba(242, 80, 110, 0.35);
 }
 
 .logo-break {
@@ -146,42 +257,34 @@
 
 .title-meta {
   margin: 0.25rem 0 0;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   color: var(--dawn-sage);
+  text-shadow: 0 2px 0 var(--dawn-void);
 }
 
-.title-play-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  min-width: 240px;
-  padding: 0.95rem 2.4rem;
-  font-size: 1.12rem;
-  letter-spacing: 0.16em;
-  box-shadow: 0 6px 0 var(--dawn-void);
-
-  &:active {
-    transform: translateY(3px);
-    box-shadow: 0 3px 0 var(--dawn-void);
-  }
-}
-
-.title-menu-row {
+.title-menu {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.title-sublinks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 0.65rem;
 }
 
 /* === PANTALLA 2: SELECCIÓN === */
 .loadout-stage {
-  padding: 1.25rem;
+  padding: 1.2rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  background-color: rgba(43, 51, 70, 0.9);
 }
 
 .loadout-heading {
@@ -196,8 +299,9 @@
   h2 {
     margin: 0;
     font-size: 1rem;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.14em;
     color: var(--dawn-cream);
+    text-shadow: 0 2px 0 var(--dawn-void);
   }
 }
 
@@ -242,10 +346,12 @@
 }
 
 .pick-card {
+  position: relative;
   text-align: left;
-  background-color: var(--dawn-void);
-  border: 2px solid var(--dawn-sage);
-  border-radius: 5px;
+  background-color: rgba(37, 33, 48, 0.76);
+  border: 0;
+  border-bottom: 2px solid rgba(87, 112, 93, 0.55);
+  border-radius: 3px;
   padding: 0.65rem;
   color: var(--dawn-cream);
   font-family: var(--dawn-font-mono);
@@ -253,17 +359,18 @@
   display: flex;
   flex-direction: column;
   gap: 0.42rem;
-  transition: border-color 0.12s ease, transform 0.08s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
 
   &:hover {
-    border-color: var(--dawn-cream);
+    background-color: rgba(37, 33, 48, 0.94);
+    border-bottom-color: var(--dawn-cream);
     transform: translateY(-1px);
   }
 
   &--active {
-    border-color: var(--dawn-crimson);
-    box-shadow: 0 0 0 2px var(--dawn-crimson);
-    background-color: rgba(242, 80, 110, 0.08);
+    background-color: rgba(242, 80, 110, 0.12);
+    border-bottom: 2px solid var(--dawn-crimson);
+    box-shadow: inset 0 -10px 18px -12px rgba(242, 80, 110, 0.6);
   }
 }
 
@@ -276,10 +383,8 @@
 .sprite-socket {
   display: grid;
   place-items: center;
-  background-color: var(--dawn-slate);
-  border: 2px solid var(--dawn-void);
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px rgba(243, 215, 191, 0.14);
+  background-color: rgba(43, 51, 70, 0.65);
+  border-radius: 3px;
 
   &--hero {
     width: 68px;
@@ -331,8 +436,8 @@
 .item-tag {
   font-size: 0.64rem;
   font-weight: 700;
-  padding: 0.12rem 0.36rem;
-  border-radius: 3px;
+  padding: 0.1rem 0.32rem;
+  border-radius: 2px;
   background-color: var(--dawn-sage);
   color: var(--dawn-void);
   flex-shrink: 0;
@@ -349,9 +454,9 @@
 }
 
 .loadout-summary {
-  background-color: var(--dawn-void);
-  border: 2px solid var(--dawn-cream);
-  border-radius: 5px;
+  background-color: rgba(37, 33, 48, 0.88);
+  border-left: 2px solid var(--dawn-crimson);
+  border-radius: 3px;
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -387,9 +492,8 @@
 .passive-box {
   margin-top: 0.15rem;
   padding: 0.45rem 0.55rem;
-  background-color: var(--dawn-slate);
+  background-color: rgba(43, 51, 70, 0.72);
   border-left: 3px solid var(--dawn-crimson);
-  border-radius: 2px;
   display: flex;
   flex-direction: column;
   gap: 0.18rem;
@@ -420,9 +524,8 @@
 }
 
 .stat-cell {
-  background-color: var(--dawn-slate);
-  border: 1px solid rgba(243, 215, 191, 0.2);
-  border-radius: 3px;
+  background-color: rgba(43, 51, 70, 0.72);
+  border-radius: 2px;
   padding: 0.3rem 0.25rem;
   text-align: center;
   display: flex;
@@ -448,13 +551,7 @@
 
 .enter-night-btn {
   margin-top: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  padding: 0.85rem 1.4rem;
-  font-size: 0.96rem;
-  letter-spacing: 0.12em;
+  align-self: center;
 }
 
 /* === FOOTER Y MODALES === */
@@ -464,22 +561,12 @@
 }
 
 .footer-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  background: transparent;
-  border: 0;
-  padding: 0.2rem 0.5rem;
-  font-family: var(--dawn-font-mono);
   font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  color: var(--dawn-cream);
-  opacity: 0.72;
-  cursor: pointer;
+  letter-spacing: 0.12em;
+  opacity: 0.74;
 
   &:hover {
     opacity: 1;
-    color: var(--dawn-crimson);
   }
 }
 
@@ -537,7 +624,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.65rem;
 }
 
 .option-title {
@@ -554,7 +641,7 @@
   display: grid;
   grid-template-columns: auto 1fr auto auto;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.75rem;
   font-size: 0.72rem;
   color: var(--dawn-sage);
   font-weight: 700;
@@ -572,9 +659,9 @@
 }
 
 .mode-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.45rem;
+  display: flex;
+  justify-content: space-around;
+  gap: 0.65rem;
 }
 
 .mini-rules {
@@ -617,16 +704,13 @@
     grid-template-columns: 1fr;
   }
 
-  .hero-pick-card {
-    padding: 0.55rem;
-  }
-
   .volume-control {
     grid-template-columns: auto 1fr auto;
   }
 
-  .volume-control .nav-chip {
+  .volume-control .demon-link {
     grid-column: 1 / -1;
+    justify-self: center;
   }
 }
 
@@ -642,7 +726,18 @@
   }
 
   .title-logo {
-    font-size: clamp(2rem, 7vw, 3.2rem);
+    font-size: clamp(2.1rem, 7vw, 3.2rem);
+  }
+
+  .title-menu {
+    gap: 0.65rem;
+  }
+
+  .title-sublinks {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.45rem 1.2rem;
   }
 
   .loadout-stage {

@@ -40,6 +40,7 @@ describe('HomePage (Integration)', () => {
     expect(el.textContent).toContain('ASCII SURVIVOR');
     expect(el.textContent).toContain('13 RAMAS · 18 SINERGIAS');
     expect(el.textContent).toContain(APP_VERSION);
+    expect(el.querySelector('app-home-map-backdrop canvas')).not.toBeNull();
     expect(el.querySelector('.title-play-btn')?.textContent).toContain('JUGAR');
     expect(el.querySelectorAll('.weapon-pixel-sprite').length).toBe(0);
 

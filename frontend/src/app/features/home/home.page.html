@@ -1,35 +1,28 @@
 <main class="home-shell" [class.home-shell--loadout]="view() === 'loadout'">
-  <div class="night-backdrop" aria-hidden="true">
-    <span class="ember ember--1"></span>
-    <span class="ember ember--2"></span>
-    <span class="ember ember--3"></span>
-    <span class="ember ember--4"></span>
-    <span class="ember ember--5"></span>
-    <span class="ember ember--6"></span>
-  </div>
+  <app-home-map-backdrop />
 
   <header class="home-topbar">
     <div class="topbar-left">
       @if (view() === 'loadout') {
-        <button type="button" class="nav-chip back-btn" (click)="backToTitle()">
-          <app-dawn-icon name="chevron_right" tone="cream" [size]="12" class="icon-flip-x" />
+        <button type="button" class="demon-link back-btn" (click)="backToTitle()">
+          <app-dawn-icon name="chevron_right" tone="crimson" [size]="12" class="icon-flip-x" />
           <span>VOLVER</span>
         </button>
       }
-      <span class="dawn-badge dawn-badge--crimson">TILL DAWN EDITION</span>
+      <span class="topbar-sigil topbar-sigil--crimson">TILL DAWN EDITION</span>
     </div>
 
     <div class="topbar-right">
       @if (presenter.showDevStatus()) {
         @if (presenter.apiStatus() === 'online') {
-          <span class="dawn-badge dawn-badge--sage">API ONLINE</span>
+          <span class="topbar-sigil topbar-sigil--sage">API ONLINE</span>
         } @else if (presenter.apiStatus() === 'checking') {
-          <span class="dawn-badge">CONECTANDO API...</span>
+          <span class="topbar-sigil">CONECTANDO API...</span>
         } @else {
-          <span class="dawn-badge dawn-badge--crimson">MODO LOCAL</span>
+          <span class="topbar-sigil topbar-sigil--crimson">MODO LOCAL</span>
         }
       } @else {
-        <span class="dawn-badge dawn-badge--sage">20 MINUTOS</span>
+        <span class="topbar-sigil topbar-sigil--sage">20 MINUTOS</span>
       }
     </div>
   </header>
@@ -42,24 +35,24 @@
         <p class="title-meta">20:00 · 4 JEFES · {{ presenter.branchCount }} RAMAS · {{ presenter.synergyCount }} SINERGIAS</p>
       </div>
 
-      <button type="button" class="dawn-btn dawn-btn--crimson title-play-btn" (click)="openLoadout()">
-        <app-dawn-icon name="play" [size]="16" />
-        <span>JUGAR</span>
-      </button>
+      <nav class="title-menu" aria-label="Menú principal">
+        <button type="button" class="demon-cta title-play-btn" (click)="openLoadout()">
+          <span class="sigil-wing sigil-wing--left" aria-hidden="true"></span>
+          <span class="demon-cta-text">JUGAR</span>
+          <span class="sigil-wing sigil-wing--right" aria-hidden="true"></span>
+        </button>
 
-      <nav class="title-menu-row" aria-label="Menú principal">
-        <button type="button" class="nav-chip nav-chip--menu notes-open-btn" (click)="openModal('notes')">
-          <app-dawn-icon name="scroll" tone="cream" [size]="13" />
-          <span>NOTAS DE PARCHE</span>
-        </button>
-        <button type="button" class="nav-chip nav-chip--menu options-open-btn" (click)="openModal('options')">
-          <app-dawn-icon name="gear" tone="cream" [size]="13" />
-          <span>OPCIONES</span>
-        </button>
-        <button type="button" class="nav-chip nav-chip--menu codex-open-btn" (click)="openModal('codex')">
-          <app-dawn-icon name="book" tone="cream" [size]="13" />
-          <span>RAMAS Y MEJORAS</span>
-        </button>
+        <div class="title-sublinks">
+          <button type="button" class="demon-link demon-link--menu notes-open-btn" (click)="openModal('notes')">
+            <span>NOTAS DE PARCHE</span>
+          </button>
+          <button type="button" class="demon-link demon-link--menu options-open-btn" (click)="openModal('options')">
+            <span>OPCIONES</span>
+          </button>
+          <button type="button" class="demon-link demon-link--menu codex-open-btn" (click)="openModal('codex')">
+            <span>RAMAS Y MEJORAS</span>
+          </button>
+        </div>
       </nav>
     </section>
   } @else {
@@ -171,9 +164,10 @@
             </div>
           </div>
 
-          <button type="button" class="dawn-btn dawn-btn--crimson enter-night-btn" (click)="play()">
-            <app-dawn-icon name="play" [size]="15" />
-            <span>ENTRAR A LA NOCHE</span>
+          <button type="button" class="demon-cta demon-cta--sm enter-night-btn" (click)="play()">
+            <span class="sigil-wing sigil-wing--left" aria-hidden="true"></span>
+            <span class="demon-cta-text">ENTRAR A LA NOCHE</span>
+            <span class="sigil-wing sigil-wing--right" aria-hidden="true"></span>
           </button>
         </aside>
       </div>
@@ -181,7 +175,7 @@
   }
 
   <footer class="home-footer">
-    <button type="button" class="footer-link version-btn" (click)="openModal('notes')">
+    <button type="button" class="demon-link footer-link version-btn" (click)="openModal('notes')">
       <app-dawn-icon name="scroll" tone="sage" [size]="12" />
       <span>ASCII SURVIVOR · {{ presenter.appVersion }}</span>
     </button>
@@ -203,11 +197,11 @@
     >
       <div class="modal-header">
         <h2>
-          <app-dawn-icon name="gear" tone="cream" [size]="15" />
+          <app-dawn-icon name="gear" tone="crimson" [size]="15" />
           <span>OPCIONES</span>
         </h2>
-        <button type="button" class="nav-chip modal-close-btn" aria-label="Cerrar opciones" (click)="closeModal()">
-          <app-dawn-icon name="close" tone="cream" [size]="13" />
+        <button type="button" class="demon-link modal-close-btn" aria-label="Cerrar opciones" (click)="closeModal()">
+          <app-dawn-icon name="close" tone="crimson" [size]="13" />
           <span>CERRAR</span>
         </button>
       </div>
@@ -220,8 +214,8 @@
           </span>
           <button
             type="button"
-            class="nav-chip mute-toggle-btn"
-            [class.nav-chip--active]="!sound.muted()"
+            class="demon-link mute-toggle-btn"
+            [class.demon-link--active]="!sound.muted()"
             (click)="sound.toggleMute()"
           >
             {{ sound.muted() ? 'SILENCIADO' : 'ACTIVO' }}
@@ -241,7 +235,7 @@
             (input)="onVolumeChange($event)"
           />
           <strong class="volume-value">{{ volumePercent() }}%</strong>
-          <button type="button" class="nav-chip" (click)="testSound()">PROBAR</button>
+          <button type="button" class="demon-link" (click)="testSound()">PROBAR</button>
         </label>
       </div>
 
@@ -256,8 +250,8 @@
           @for (mode of touchModes; track mode.id) {
             <button
               type="button"
-              class="nav-chip mode-btn"
-              [class.nav-chip--active]="touchSettings.settings().mode === mode.id"
+              class="demon-link mode-btn"
+              [class.demon-link--active]="touchSettings.settings().mode === mode.id"
               (click)="touchSettings.setMode(mode.id)"
             >
               {{ mode.label }}
@@ -267,14 +261,14 @@
         <div class="option-row">
           <button
             type="button"
-            class="nav-chip swap-touch-btn"
-            [class.nav-chip--active]="touchSettings.settings().swapped"
+            class="demon-link swap-touch-btn"
+            [class.demon-link--active]="touchSettings.settings().swapped"
             (click)="touchSettings.toggleSwapped()"
           >
-            <app-dawn-icon name="swap" tone="cream" [size]="13" />
+            <app-dawn-icon name="swap" tone="crimson" [size]="13" />
             <span>{{ touchSettings.settings().swapped ? 'JOYSTICKS INVERTIDOS' : 'INVERTIR JOYSTICKS' }}</span>
           </button>
-          <button type="button" class="nav-chip" (click)="resetTouchControls()">
+          <button type="button" class="demon-link" (click)="resetTouchControls()">
             <app-dawn-icon name="refresh" tone="sage" [size]="12" />
             <span>RESTABLECER</span>
           </button>
@@ -306,11 +300,11 @@
     >
       <div class="modal-header">
         <h2>
-          <app-dawn-icon name="book" tone="cream" [size]="15" />
+          <app-dawn-icon name="book" tone="crimson" [size]="15" />
           <span>{{ presenter.branchCount }} RAMAS · {{ presenter.synergyCount }} SINERGIAS</span>
         </h2>
-        <button type="button" class="nav-chip modal-close-btn" aria-label="Cerrar ramas y mejoras" (click)="closeModal()">
-          <app-dawn-icon name="close" tone="cream" [size]="13" />
+        <button type="button" class="demon-link modal-close-btn" aria-label="Cerrar ramas y mejoras" (click)="closeModal()">
+          <app-dawn-icon name="close" tone="crimson" [size]="13" />
           <span>CERRAR</span>
         </button>
       </div>

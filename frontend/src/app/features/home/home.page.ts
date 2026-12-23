@@ -24,6 +24,7 @@ import {
   DAWN_SPRITE_SHEET_URL,
   WEAPON_ICON_SPRITE_MAP
 } from '../game/rendering/sprite-atlas';
+import { HomeMapBackdropComponent } from './components/home-map-backdrop/home-map-backdrop.component';
 import { HomePresenter } from './presenter/home.presenter';
 
 type HomeScreenView = 'title' | 'loadout';
@@ -40,7 +41,12 @@ interface StoredLoadout {
   selector: 'app-home-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BuildCodexPanelComponent, DawnIconComponent, PatchNotesModalComponent],
+  imports: [
+    BuildCodexPanelComponent,
+    DawnIconComponent,
+    HomeMapBackdropComponent,
+    PatchNotesModalComponent
+  ],
   providers: [HomePresenter],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss'

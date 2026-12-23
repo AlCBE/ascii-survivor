@@ -119,3 +119,13 @@
 - **Verificación:**
   - `npm.cmd test -- --watch=false --coverage`: **`28/28` archivos, `156/156` tests OK** (`All: 86.69% Líneas / 79.36% Ramas`, `core: 100%`, `engine: 90.16% / 81.94%`, `game/presenter: 90.16%`, `home: 92.66%`, `home/presenter: 95.00%`).
   - `npx.cmd ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 426.45 kB`, `game-page: 187.16 kB`, `styles: 3.07 kB`).
+
+---
+
+## Push 8 — `v0.13.1` — Menú Demoníaco sin Recuadros y Mapa Gótico Vivo en Movimiento
+- **Fondo vivo del mapa real (`HomeMapBackdropComponent`):** renderiza `drawGothicGround` en `<canvas>` a pantalla completa fuera de `NgZone`, caminando suavemente por el santuario, ruinas, velas, círculos arcanos y grietas (`computeMenuCameraPosition`, `~16–31 px/s`), con luz de farol suave, viñeta oscura, `18` brasas en la paleta de 5 colores y soporte para `prefers-reduced-motion`.
+- **Botones de texto demoníacos sin recuadros:** reemplazados los botones encuadrados del menú principal, cabecera, modales y `ENTRAR A LA NOCHE` por tipografía transparente con sombra carmesí/vacío, alas sigilo CSS (`clip-path`, cero emojis/Unicode), resplandor y subrayado rúnico en hover/foco/activo; tarjetas de héroe/arma suavizadas con borde inferior carmesí al seleccionarse.
+- **Tests y versión:** nuevo `home-map-backdrop.component.spec.ts`, aserción del canvas en `home.integration.spec.ts`, y `APP_VERSION`, `frontend/package.json` y `PATCH_NOTES` sincronizados a `v0.13.1`.
+- **Verificación:**
+  - `npm.cmd test -- --watch=false --coverage`: **`29/29` archivos, `159/159` tests OK** (`All: 86.83% Líneas / 79.51% Ramas`, `core: 100%`, `engine: 90.20% / 82.05%`, `home: 92.69%`, `home-map-backdrop: 98.70% / 90.00%`, `home/presenter: 95.00%`).
+  - `npx.cmd ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 445.50 kB`, `game-page: 173.93 kB`, `styles: 3.07 kB`).

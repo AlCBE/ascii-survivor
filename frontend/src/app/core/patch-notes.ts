@@ -20,8 +20,23 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: 'Menú Principal Estilo Till Dawn (2 Pasos, Opciones y Códice)',
+    title: 'Menú Demoníaco sin Recuadros y Mapa Gótico Vivo en Movimiento',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          'El fondo del menú principal ahora renderiza el **mapa gótico real** (`drawGothicGround`) recorriéndolo lentamente a paso de caminata (`~16–31 px/s`), con **luz de farol nocturno**, viñeta oscura y brasas ascendentes fuera de Angular Change Detection (respeta `prefers-reduced-motion`).',
+          'Todos los botones del menú principal, selección (`VOLVER` / `ENTRAR A LA NOCHE`) y modales ahora son **texto con estética demoníaca sin recuadros** (flanqueo de puntas carmesí, resplandor y subrayado rúnico al pasar el cursor), manteniendo estrictamente la paleta de 5 colores.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.13.0',
+    date: '2026-12-22',
+    title: 'Menú Principal Estilo Till Dawn (2 Pasos, Opciones y Códice)',
     sections: [
       {
         kind: 'added',
