@@ -281,3 +281,22 @@ Ningún activo generado con Nano Banana puede pasar a `frontend/public/assets/` 
 - [ ] **Cero texto o basura visual:** sin letras, números, marcos dibujados, píxeles huérfanos ni artefactos de compresión.
 - [ ] **Centrado y Hitbox Coherente:** sujeto centrado en su grilla con margen mínimo de `1 px` y proporción coherente con su radio de colisión.
 - [ ] **Presupuesto de Peso y Rendimiento:** integrado en Sprite Sheet (`< 40 KB` entidades / `< 35 KB` cartas), renderizado con `imageSmoothingEnabled = false` / `image-rendering: pixelated` sin bajar de 60 FPS.
+
+---
+
+## 10. Protocolo Rápido para Generar Enemigos Nuevos (Brief Directo)
+
+Reglas prácticas (derivadas de la iteración del *Sabueso del Eclipse*) para asegurar que todo enemigo nuevo iguale la calidad de `frontend/public/assets/sprites/dawn-entities.png`:
+
+1. **Leer primero esta guía y `dawn-entities.png`:** antes de armar el prompt para Nano Banana (`image-generator`), inspeccionar ambos archivos.
+2. **Estilo ancla *chunky* (baja resolución real):** exigir contorno grueso y continuo en `#252130` y rellenos planos en `#2B3346` / `#57705D`, **NO** arte detallado/realista tipo *Castlevania* (si se generan trazos finos y luego se achica `368×209 → 40×24`, se empastan patas, orejas y hocico).
+3. **Resolución nativa objetivo (escala entera `2×`, cero mixels):**
+   - Horda pequeña (`shadow`, `eyebat`, `hound`): **`20×20` a `32×24`**
+   - Medio (`cultist`, Espectro, Lancero): **`24×24` a `28×28`**
+   - Pesado (`brute`, Bastión): **`32×32` a `36×36`**
+   - Jefes (`boss`): **`48×48` a `64×64`** *(1 Jefe individual por llamada, formato `1:1`)*
+4. **Solo 2–3 frames coherentes por enemigo:** misma cabeza, orejas, torso y altura en todos los frames; únicamente cambian patas/alas/boca y el arco crema/carmesí en el frame de ataque (como `shadow_0 / shadow_1 / shadow_atk` en `dawn-entities.png`). **Nunca** mezclar poses con anatomía distinta porque al animar parece que la criatura muta.
+5. **Paleta estricta de 5 colores sobre fondo plano puro `#FF00FF`** (sin sombras ni degradados): `#252130` (contorno `1 px` + patas traseras), `#2B3346` (cuerpo), `#57705D` (luces Noroeste), `#F3D7BF` (**`0–5%` máx.** en comunes; `20–25%` en Jefes) y `#F2506E` (ojos/boca/peligro emisivo sobre el velo `0.86`).
+6. **Prohibido improvisar criaturas con código:** si Nano Banana devuelve **`HTTP 429`** o falla, **frenar y avisar de inmediato** al usuario; no sustituir enemigos orgánicos con figuras dibujadas por código (`ellipse()` / `line()` / `fillRect`).
+7. **Validar visualmente antes de commitear:** mostrar el sprite extraído y la animación en vivo antes de subir cambios a `dev`.
+8. **Extracción y QA:** extraer píxeles `1:1` con alfa binario (`0`/`255`), `imageSmoothingEnabled = false`, orientación base mirando a la derecha (`+X`), sin píxeles huérfanos, verificando jerarquía de colores (`< 5%` crema en comunes) y auditándolo sobre fondo oscuro `#252130`.
