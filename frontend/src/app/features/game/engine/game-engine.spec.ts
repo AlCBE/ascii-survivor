@@ -1200,4 +1200,21 @@ describe('GameEngine (Till Dawn)', () => {
     expect(engine.getState().bullets.some((b) => b.fromGhost && b.isDragon)).toBe(true);
     expect(target.hp).toBeLessThan(800);
   });
+
+  it('updateCamera_DisableCameraLookAheadEnMovil_MantieneCamaraCentradaEnJugador', () => {
+    // Arrange
+    const mobileEngine = new GameEngine({}, GameMother.crearRng([0.5]));
+    const desktopEngine = new GameEngine({}, GameMother.crearRng([0.5]));
+
+    // Act
+    for (let i = 0; i < 30; i++) {
+      mobileEngine.step(0.05, GameMother.crearInput({ aimAngle: 0, disableCameraLookAhead: true }));
+      desktopEngine.step(0.05, GameMother.crearInput({ aimAngle: 0, disableCameraLookAhead: false }));
+    }
+
+    // Assert
+    expect(mobileEngine.getState().cameraX).toBe(0);
+    expect(mobileEngine.getState().cameraY).toBe(0);
+    expect(desktopEngine.getState().cameraX).toBeGreaterThan(25);
+  });
 });

@@ -13,6 +13,7 @@ import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.c
 import { DawnUpgradeIconComponent } from '../../shared/components/dawn-upgrade-icon/dawn-upgrade-icon.component';
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { BuildCodexPanelComponent } from './components/build-codex-panel/build-codex-panel.component';
+import { LevelUpModalComponent } from './components/level-up-modal/level-up-modal.component';
 import { ALL_HERO_IDS, ALL_WEAPON_IDS } from './engine/catalog';
 import { HeroId, PrimaryWeaponId } from './models/game.models';
 import { TouchControlTarget } from './models/touch-config.models';
@@ -24,6 +25,7 @@ import { GamePresenter } from './presenter/game.presenter';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BuildCodexPanelComponent,
+    LevelUpModalComponent,
     DawnIconComponent,
     DawnUpgradeIconComponent,
     PatchNotesModalComponent

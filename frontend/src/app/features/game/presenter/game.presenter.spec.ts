@@ -638,4 +638,53 @@ describe('GamePresenter', () => {
     expect(engine.getState().player.isReloading).toBe(true);
     expect(engine.getState().player.x).toBeGreaterThan(xBeforeReload + 8);
   });
+
+  it('levelUpCodex_BloqueaAtajosYCierraConEscapeSinPerderOpciones', () => {
+    // Arrange
+    let nowMs = 2000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 600;
+    presenter.start(canvas, 'revolver');
+
+    const engine = (presenter as unknown as {
+      engine: { getState: () => { phase: string; pendingUpgrades: unknown[] } };
+    }).engine;
+    const state = engine.getState();
+    state.phase = 'level_up';
+    state.pendingUpgrades = [
+      {
+        id: 'upgrade:heavy_caliber',
+        kind: 'upgrade',
+        upgradeId: 'heavy_caliber',
+        title: 'Calibre Pesado',
+        tag: 'DMG+',
+        levelLabel: 'T1 · Balística',
+        description: '+daño por disparo',
+        accent: 'cream'
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+    nowMs += MODAL_INPUT_GUARD_MS + 50;
+
+    // Act 1: abrir codex durante level_up e intentar elegir [1] o reroll [r]
+    presenter.openLevelUpCodex();
+    presenter.handleKeyDown('1', 'Digit1');
+    presenter.handleKeyDown('r', 'KeyR');
+
+    // Assert 1: sigue en level_up con codex abierto y sin gastar rerolls ni elegir carta
+    expect(presenter.levelUpCodexOpen()).toBe(true);
+    expect(presenter.phase()).toBe('level_up');
+    expect(presenter.rerollsLeft()).toBe(4);
+    expect(presenter.pendingUpgrades().length).toBe(1);
+
+    // Act 2: Escape cierra el codex y vuelve a las cartas (no pausa)
+    presenter.handleKeyDown('Escape', 'Escape');
+
+    // Assert 2
+    expect(presenter.levelUpCodexOpen()).toBe(false);
+    expect(presenter.phase()).toBe('level_up');
+    expect(presenter.levelUpCardInsights()['heavy_caliber']?.branchProgressLabel).toBe('0/4');
+  });
 });

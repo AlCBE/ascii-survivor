@@ -47,6 +47,15 @@
         >
           <span>{{ presenter.dashCharges() > 0 ? 'DASH ' + presenter.dashCharges() + '/' + presenter.dashMaxCharges() : presenter.dashCooldownSec() + 's' }}</span>
         </span>
+        @if (presenter.isEclipseHero()) {
+          <span
+            class="shield-badge"
+            [class.empowered-badge]="presenter.eclipseHighlight()"
+            title="Aurel & Véspera: relevo de pareja y Unión 180°"
+          >
+            <span>{{ presenter.eclipseLabel() }}</span>
+          </span>
+        }
       </div>
 
       <div class="ammo-box">
@@ -218,87 +227,7 @@
 
   <!-- Modal: SUBISTE DE NIVEL -->
   @if (presenter.phase() === 'level_up') {
-    <div class="overlay" role="dialog" aria-label="Subiste de nivel">
-      <div class="modal dawn-panel" [class.modal--guard]="presenter.modalInputLocked()">
-        <div class="level-modal-head">
-          <span class="dawn-badge dawn-badge--cream">NVL {{ presenter.level() }}</span>
-          <button
-            type="button"
-            class="dawn-btn hud-btn reroll-btn"
-            [disabled]="presenter.rerollsLeft() <= 0 || presenter.modalInputLocked()"
-            (click)="presenter.rerollUpgrades()"
-          >
-            <app-dawn-icon name="refresh" [size]="12" />
-            <span>REROLL ({{ presenter.rerollsLeft() }})</span>
-          </button>
-        </div>
-        <h2>ELEGÍ UNA MEJORA</h2>
-
-        <div class="upgrade-list" [class.upgrade-list--four]="presenter.pendingUpgrades().length >= 4">
-          @for (option of presenter.pendingUpgrades(); track option.id; let idx = $index) {
-            <button
-              type="button"
-              class="upgrade-card"
-              [class]="'upgrade-card upgrade-card--' + option.accent"
-              [disabled]="presenter.modalInputLocked()"
-              (click)="presenter.chooseUpgrade(option.id)"
-            >
-              <div class="upgrade-card-row">
-                <div class="upgrade-card-art">
-                  @if (option.upgradeId; as upgId) {
-                    <app-dawn-upgrade-icon
-                      [iconId]="upgId"
-                      [scale]="presenter.pendingUpgrades().length >= 4 ? 1 : 2"
-                      [tone]="option.accent"
-                    />
-                  } @else {
-                    <span class="upgrade-fallback-art">
-                      <app-dawn-icon
-                        [name]="option.kind === 'heal' ? 'heart' : 'soul'"
-                        [tone]="option.accent"
-                        [size]="24"
-                      />
-                    </span>
-                  }
-                </div>
-                <div class="upgrade-card-body">
-                  <div class="upgrade-head">
-                    <span class="upgrade-key">[{{ idx + 1 }}]</span>
-                    <span class="upgrade-tag">{{ option.tag }}</span>
-                    <strong class="upgrade-title">{{ option.title }}</strong>
-                    <span class="upgrade-lvl">{{ option.levelLabel }}</span>
-                  </div>
-                  @if (option.upside || option.downside) {
-                    <div class="tradeoff-rows">
-                      @if (option.upside) {
-                        <span class="tradeoff-up">
-                          <app-dawn-icon name="arrow_up" tone="cream" [size]="11" />
-                          <span>{{ option.upside }}</span>
-                        </span>
-                      }
-                      @if (option.downside) {
-                        <span class="tradeoff-down">
-                          <app-dawn-icon name="arrow_down" tone="crimson" [size]="11" />
-                          <span>{{ option.downside }}</span>
-                        </span>
-                      }
-                    </div>
-                  } @else {
-                    <p class="upgrade-desc">{{ option.description }}</p>
-                  }
-                  @if (option.synergyHint) {
-                    <span class="synergy-hint">
-                      <app-dawn-icon name="star" tone="crimson" [size]="11" />
-                      <span>DESBLOQUEA {{ option.synergyHint }}</span>
-                    </span>
-                  }
-                </div>
-              </div>
-            </button>
-          }
-        </div>
-      </div>
-    </div>
+    <app-level-up-modal />
   }
 
   <!-- Modal: TOMO DE JEFE (3 Recompensas Elegibles: Directo · Táctico · Pacto Maldito) -->
@@ -561,6 +490,60 @@
         } @else {
           <div class="modal modal--compact dawn-panel">
             <h2>PAUSA</h2>
+            <div class="pause-audio-box" aria-label="Control de volumen">
+              <label class="pause-vol-row">
+                <button
+                  type="button"
+                  class="pause-mute-btn"
+                  [attr.aria-label]="presenter.sfxMuted() ? 'Activar efectos' : 'Silenciar efectos'"
+                  (click)="presenter.toggleSfxMute()"
+                >
+                  <app-dawn-icon
+                    [name]="presenter.sfxMuted() ? 'sound_off' : 'sound_on'"
+                    [tone]="presenter.sfxMuted() ? 'crimson' : 'cream'"
+                    [size]="13"
+                  />
+                </button>
+                <span class="pause-vol-label">SFX</span>
+                <input
+                  type="range"
+                  class="pause-vol-slider"
+                  min="0"
+                  max="100"
+                  step="5"
+                  aria-label="Volumen de efectos"
+                  [value]="presenter.sfxVolumePercent()"
+                  (input)="presenter.setSfxVolumePercent(+$any($event.target).value)"
+                />
+                <strong class="pause-vol-val">{{ presenter.sfxVolumePercent() }}%</strong>
+              </label>
+              <label class="pause-vol-row">
+                <button
+                  type="button"
+                  class="pause-mute-btn"
+                  [attr.aria-label]="presenter.musicMuted() ? 'Activar música' : 'Silenciar música'"
+                  (click)="presenter.toggleMusicMute()"
+                >
+                  <app-dawn-icon
+                    [name]="presenter.musicMuted() ? 'sound_off' : 'sound_on'"
+                    [tone]="presenter.musicMuted() ? 'crimson' : 'sage'"
+                    [size]="13"
+                  />
+                </button>
+                <span class="pause-vol-label">MÚS</span>
+                <input
+                  type="range"
+                  class="pause-vol-slider"
+                  min="0"
+                  max="100"
+                  step="2"
+                  aria-label="Volumen de música"
+                  [value]="presenter.musicVolumePercent()"
+                  (input)="presenter.setMusicVolumePercent(+$any($event.target).value)"
+                />
+                <strong class="pause-vol-val">{{ presenter.musicVolumePercent() }}%</strong>
+              </label>
+            </div>
             <div class="modal-actions">
               <button type="button" class="dawn-btn dawn-btn--crimson" (click)="presenter.togglePause()">
                 <app-dawn-icon name="play" [size]="13" />

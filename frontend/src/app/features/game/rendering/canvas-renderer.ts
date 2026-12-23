@@ -1,3 +1,4 @@
+import { BALANCE_LIMITS } from '../engine/combat-balance';
 import {
   DAWN_PALETTE,
   EnemyKind,
@@ -6,6 +7,11 @@ import {
   TouchOverlayState,
   VirtualStickState
 } from '../models/game.models';
+import {
+  computeEclipseUnionLayout,
+  drawEclipseEnemyMarks,
+  drawEclipseHeroSprite
+} from './eclipse-sprites';
 import {
   drawGothicGround,
   drawGothicNightAtmosphere
@@ -667,6 +673,7 @@ function drawEnemiesCached(
         );
         drawEnemyAttackFx(ctx, e, sx, sy, pose);
         drawEnemyRootOverlay(ctx, e, sx, sy);
+        drawEclipseEnemyMarks(ctx, sx, sy, e.radius, e.angelMarkTimer, e.demonMarkTimer, state.elapsedSeconds);
 
         if (e.isBoss) {
           drawBossHpBar(ctx, e, sx, sy, drawH * frame.anchorY + 18);
@@ -681,6 +688,7 @@ function drawEnemiesCached(
       ctx.drawImage(sprite, sx - sprite.width / 2, sy + bob - sprite.height / 2);
     }
     drawEnemyRootOverlay(ctx, e, sx, sy);
+    drawEclipseEnemyMarks(ctx, sx, sy, e.radius, e.angelMarkTimer, e.demonMarkTimer, state.elapsedSeconds);
 
     if (e.isBoss) {
       drawBossHpBar(ctx, e, sx, sy, e.radius + 22);
@@ -792,6 +800,65 @@ function drawSummons(
   }
 }
 
+function drawEquippedWeapon(
+  ctx: CanvasRenderingContext2D,
+  p: Readonly<GameState['player']>,
+  weaponSprite: HTMLCanvasElement,
+  weaponSpriteId: DawnSpriteId,
+  wx: number,
+  wy: number,
+  aimAngle: number,
+  facingLeft: boolean
+): void {
+  const wFrame = DAWN_SPRITE_ATLAS[weaponSpriteId];
+  const drawW = wFrame.w * wFrame.scale;
+  const drawH = wFrame.h * wFrame.scale;
+  const gripOffsetX = -Math.round(drawW * wFrame.anchorX);
+  const gripOffsetY = -Math.round(drawH * wFrame.anchorY);
+  const reloadProgress = p.isReloading
+    ? 1 - Math.max(0, p.reloadTimer / Math.max(0.01, p.reloadDuration))
+    : 0;
+  const reloadPose = p.isReloading
+    ? computeWeaponReloadPose(p.weaponId, reloadProgress)
+    : null;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(wx), Math.round(wy));
+  ctx.rotate(aimAngle);
+  if (facingLeft) {
+    ctx.scale(1, -1);
+  }
+  if (reloadPose) {
+    ctx.translate(Math.round(reloadPose.offsetX), Math.round(reloadPose.offsetY));
+    ctx.rotate(reloadPose.angleDeltaRad);
+  }
+  const handX = 8 - p.recoil;
+  const drawOriginX = Math.round(handX + gripOffsetX);
+  ctx.drawImage(weaponSprite, drawOriginX, gripOffsetY, drawW, drawH);
+
+  if (p.isReloading) {
+    drawWeaponReloadOverlay(
+      ctx,
+      p.weaponId,
+      reloadProgress,
+      drawOriginX,
+      gripOffsetY,
+      drawW,
+      drawH
+    );
+  } else if (p.muzzleFlashTimer > 0) {
+    const mx = Math.round(drawOriginX + drawW * (wFrame.muzzleX ?? 0.96));
+    const my = Math.round(gripOffsetY + drawH * (wFrame.muzzleY ?? 0.35));
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillRect(mx - 4, my - 5, 10, 10);
+    ctx.fillRect(mx + 4, my - 2, 4, 4);
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.fillRect(mx - 2, my - 2, 5, 5);
+  }
+  ctx.restore();
+}
+
 function drawHero(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
@@ -802,8 +869,11 @@ function drawHero(
   const sx = p.x - camX;
   const sy = p.y - camY;
   const isMoving = Math.abs(p.vx) > 8 || Math.abs(p.vy) > 8;
+  const isEclipse = p.heroId === 'eclipse';
   const bob = isMoving
-    ? -Math.abs(Math.sin(p.walkPhase)) * 3.4
+    ? isEclipse
+      ? 0
+      : -Math.abs(Math.sin(p.walkPhase)) * 3.4
     : Math.sin(state.elapsedSeconds * 3.2) * 0.9;
   const heroTilt = isMoving ? (p.vx > 8 ? 0.05 : p.vx < -8 ? -0.05 : Math.sin(p.walkPhase) * 0.04) : 0;
   const blink = p.invulnerableTimer > 0 && Math.floor(p.invulnerableTimer * 16) % 2 === 0;
@@ -812,9 +882,10 @@ function drawHero(
   const walkBeat = Math.floor(Math.abs(p.walkPhase) / 1.55) % HERO_WALK_SEQUENCE.length;
   const heroSpriteId: DawnSpriteId = isMoving ? HERO_WALK_SEQUENCE[walkBeat] : 'hero_0';
   const isIshamel = p.heroId === 'ishamel';
-  const heroSprite = isIshamel
-    ? null
-    : pixelSpriteStore.getSprite(heroSpriteId, blink ? 'flash' : 'normal');
+  const heroSprite =
+    isIshamel || isEclipse
+      ? null
+      : pixelSpriteStore.getSprite(heroSpriteId, blink ? 'flash' : 'normal');
   const weaponSpriteId = WEAPON_SPRITE_MAP[p.weaponId];
   const weaponSprite = pixelSpriteStore.getSprite(weaponSpriteId, 'normal');
 
@@ -837,13 +908,15 @@ function drawHero(
     ctx.restore();
   }
 
-  ctx.fillStyle = 'rgba(37, 33, 48, 0.65)';
-  ctx.beginPath();
-  ctx.ellipse(sx, sy + (heroSprite || isIshamel ? 20 : 15), heroSprite || isIshamel ? 16 : 13, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (!(isEclipse && p.eclipseUnionTimer > 0)) {
+    ctx.fillStyle = 'rgba(37, 33, 48, 0.65)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + (heroSprite || isIshamel || isEclipse ? 20 : 15), heroSprite || isIshamel || isEclipse ? 16 : 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Polvo discreto en los talones al caminar
-  if (heroSprite && isMoving && Math.abs(Math.sin(p.walkPhase)) < 0.28) {
+  if ((heroSprite || isIshamel || isEclipse) && isMoving && Math.abs(Math.sin(p.walkPhase)) < 0.34) {
     const dustDir = p.vx > 8 ? -1 : p.vx < -8 ? 1 : facingLeft ? 1 : -1;
     ctx.fillStyle = DAWN_PALETTE.sage;
     ctx.fillRect(Math.round(sx + dustDir * 10), Math.round(sy + 18), 4, 2);
@@ -861,8 +934,27 @@ function drawHero(
     ctx.globalAlpha = 1;
   }
 
-  if (heroSprite || isIshamel) {
-    if (isIshamel) {
+  const hideWeaponForEclipseIntro =
+    isEclipse &&
+    p.eclipseIntroTimer > 0 &&
+    BALANCE_LIMITS.ECLIPSE_INTRO_SECONDS - p.eclipseIntroTimer <
+      BALANCE_LIMITS.ECLIPSE_INTRO_SHRINK_END;
+
+  if (heroSprite || isIshamel || isEclipse) {
+    if (isEclipse) {
+      drawEclipseHeroSprite(
+        ctx,
+        p,
+        sx,
+        sy + bob,
+        walkBeat,
+        isMoving,
+        facingLeft,
+        heroTilt,
+        blink,
+        state.elapsedSeconds
+      );
+    } else if (isIshamel) {
       drawIshamelHeroSprite(ctx, sx, sy + bob, walkBeat, isMoving, facingLeft, heroTilt, blink);
     } else if (heroSprite) {
       drawAnchoredPixelSprite(
@@ -876,54 +968,41 @@ function drawHero(
       );
     }
 
-    if (weaponSprite) {
-      const wFrame = DAWN_SPRITE_ATLAS[weaponSpriteId];
-      const drawW = wFrame.w * wFrame.scale;
-      const drawH = wFrame.h * wFrame.scale;
-      const gripOffsetX = -Math.round(drawW * wFrame.anchorX);
-      const gripOffsetY = -Math.round(drawH * wFrame.anchorY);
-      const reloadProgress = p.isReloading
-        ? 1 - Math.max(0, p.reloadTimer / Math.max(0.01, p.reloadDuration))
-        : 0;
-      const reloadPose = p.isReloading
-        ? computeWeaponReloadPose(p.weaponId, reloadProgress)
-        : null;
-
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.translate(Math.round(sx), Math.round(sy + bob + 4));
-      ctx.rotate(p.aimAngle);
-      if (facingLeft) {
-        ctx.scale(1, -1);
-      }
-      if (reloadPose) {
-        ctx.translate(Math.round(reloadPose.offsetX), Math.round(reloadPose.offsetY));
-        ctx.rotate(reloadPose.angleDeltaRad);
-      }
-      const handX = 8 - p.recoil;
-      const drawOriginX = Math.round(handX + gripOffsetX);
-      ctx.drawImage(weaponSprite, drawOriginX, gripOffsetY, drawW, drawH);
-
-      if (p.isReloading) {
-        drawWeaponReloadOverlay(
+    if (weaponSprite && !hideWeaponForEclipseIntro) {
+      if (isEclipse && p.eclipseUnionTimer > 0) {
+        const layout = computeEclipseUnionLayout(p.aimAngle, sx, sy + bob);
+        drawEquippedWeapon(
           ctx,
-          p.weaponId,
-          reloadProgress,
-          drawOriginX,
-          gripOffsetY,
-          drawW,
-          drawH
+          p,
+          weaponSprite,
+          weaponSpriteId,
+          layout.partnerX,
+          layout.partnerY + 4,
+          layout.partnerAimAngle,
+          layout.partnerFacingLeft
         );
-      } else if (p.muzzleFlashTimer > 0) {
-        const mx = Math.round(drawOriginX + drawW * (wFrame.muzzleX ?? 0.96));
-        const my = Math.round(gripOffsetY + drawH * (wFrame.muzzleY ?? 0.35));
-        ctx.fillStyle = DAWN_PALETTE.cream;
-        ctx.fillRect(mx - 4, my - 5, 10, 10);
-        ctx.fillRect(mx + 4, my - 2, 4, 4);
-        ctx.fillStyle = DAWN_PALETTE.crimson;
-        ctx.fillRect(mx - 2, my - 2, 5, 5);
+        drawEquippedWeapon(
+          ctx,
+          p,
+          weaponSprite,
+          weaponSpriteId,
+          layout.activeX,
+          layout.activeY + 4,
+          p.aimAngle,
+          layout.activeFacingLeft
+        );
+      } else {
+        drawEquippedWeapon(
+          ctx,
+          p,
+          weaponSprite,
+          weaponSpriteId,
+          sx,
+          sy + bob + 4,
+          p.aimAngle,
+          facingLeft
+        );
       }
-      ctx.restore();
     }
   } else {
     ctx.save();

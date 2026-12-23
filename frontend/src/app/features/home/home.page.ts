@@ -111,6 +111,7 @@ export class HomePage implements OnInit {
 
   openLoadout(): void {
     this.music.unlock();
+    this.requestMobileLandscapeFullscreen();
     this.view.set('loadout');
     this.activeModal.set('none');
   }
@@ -188,21 +189,7 @@ export class HomePage implements OnInit {
   play(): void {
     this.music.unlock();
     this.saveLastLoadout();
-    // Si está en teléfono, intenta activar fullscreen + horizontal aprovechando el gesto real del tap
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(pointer: coarse)').matches
-    ) {
-      const docEl = document.documentElement;
-      if (!document.fullscreenElement && typeof docEl.requestFullscreen === 'function') {
-        void docEl.requestFullscreen().catch(() => undefined);
-      }
-      const orient = screen.orientation as ScreenOrientation & { lock?: (m: string) => Promise<void> };
-      if (orient && typeof orient.lock === 'function') {
-        void orient.lock('landscape').catch(() => undefined);
-      }
-    }
+    this.requestMobileLandscapeFullscreen();
 
     void this.router.navigate(['/play'], {
       queryParams: {
@@ -210,6 +197,37 @@ export class HomePage implements OnInit {
         weapon: this.selectedWeapon()
       }
     });
+  }
+
+  private requestMobileLandscapeFullscreen(): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    const isCoarseOrTouch =
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 0);
+    if (!isCoarseOrTouch) {
+      return;
+    }
+
+    const docEl = document.documentElement;
+    const lockLandscape = (): void => {
+      const orient =
+        typeof screen !== 'undefined'
+          ? (screen.orientation as ScreenOrientation & { lock?: (m: string) => Promise<void> })
+          : undefined;
+      if (orient && typeof orient.lock === 'function') {
+        void orient.lock('landscape').catch(() => undefined);
+      }
+    };
+
+    // Android Chrome exige esperar a fullscreen antes de bloquear orientación horizontal
+    if (!document.fullscreenElement && typeof docEl.requestFullscreen === 'function') {
+      void docEl.requestFullscreen().then(lockLandscape, lockLandscape);
+      return;
+    }
+    lockLandscape();
   }
 
   private handleKeyDown(ev: KeyboardEvent): void {

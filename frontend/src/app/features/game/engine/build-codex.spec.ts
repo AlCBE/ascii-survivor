@@ -2,7 +2,8 @@ import {
   buildBranchTrees,
   buildOwnedBossTomesList,
   buildOwnedUpgradesList,
-  buildSynergyGuide
+  buildSynergyGuide,
+  buildUpgradeCardInsight
 } from './build-codex';
 
 describe('build-codex', () => {
@@ -82,5 +83,27 @@ describe('build-codex', () => {
     expect(tomes[0].downside).toBeUndefined();
     expect(tomes[1].category).toBe('pact');
     expect(tomes[1].downside).toContain('1 corazón');
+  });
+
+  it('buildUpgradeCardInsight_T1T2YT3_RetornaProgresoSiguienteYSinergias', () => {
+    // Arrange & Act
+    const t1 = buildUpgradeCardInsight('heavy_caliber', {});
+    const t2 = buildUpgradeCardInsight('splinter', { heavy_caliber: 1, ricochet: 1 });
+    const t3 = buildUpgradeCardInsight('reaper_rounds', { heavy_caliber: 1, splinter: 1 });
+
+    // Assert
+    expect(t1.branchProgressLabel).toBe('0/4');
+    expect(t1.tierSteps.map((s) => s.state)).toEqual(['current', 'locked', 'locked']);
+    expect(t1.nextNames.length).toBe(2);
+    expect(t1.isApex).toBe(false);
+
+    expect(t2.branchProgressLabel).toBe('1/4');
+    expect(t2.tierSteps.map((s) => s.state)).toEqual(['owned', 'current', 'locked']);
+    expect(t2.nextNames.length).toBe(1);
+    const rainCombo = t2.combos.find((c) => c.synergyName === 'Lluvia de Astillas');
+    expect(rainCombo?.completesNow).toBe(true);
+
+    expect(t3.isApex).toBe(true);
+    expect(t3.nextNames).toEqual([]);
   });
 });

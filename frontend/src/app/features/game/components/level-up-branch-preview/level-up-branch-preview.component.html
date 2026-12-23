@@ -1,0 +1,121 @@
+@if (selectedTree(); as tree) {
+  <section class="branch-preview" aria-label="Camino de rama y combinaciones">
+    <div class="bp-head">
+      <div class="bp-title-row">
+        <app-dawn-upgrade-icon [iconId]="branchIconId(tree.branch)" [scale]="1" tone="cream" />
+        <strong class="bp-branch-name">CAMINO DE {{ tree.branchLabel }}</strong>
+        <span class="dawn-badge dawn-badge--sage bp-count">{{ tree.ownedCount }}/{{ tree.totalCount }}</span>
+      </div>
+      @if (selectedNode(); as active) {
+        <span class="bp-viewing">VIENDO: {{ active.tierLabel }} · {{ active.name }}</span>
+      }
+    </div>
+
+    <div class="bp-tree">
+      <!-- T1 -->
+      <div
+        class="bp-node"
+        [class.bp-node--owned]="tree.t1.status === 'owned'"
+        [class.bp-node--current]="tree.t1.id === selectedUpgradeId()"
+        [class.bp-node--available]="tree.t1.status === 'available' && tree.t1.id !== selectedUpgradeId()"
+        [class.bp-node--locked]="tree.t1.status === 'locked' && tree.t1.id !== selectedUpgradeId()"
+      >
+        <div class="bp-node-head">
+          <span class="bp-tier">{{ tree.t1.tierLabel }}</span>
+          <span class="bp-state">{{ nodeStatusLabel(tree.t1) }}</span>
+        </div>
+        <strong class="bp-node-name">{{ tree.t1.name }}</strong>
+        <span class="bp-node-effect">{{ tree.t1.upside || tree.t1.description }}</span>
+      </div>
+
+      <div class="bp-link" aria-hidden="true"></div>
+
+      <!-- T2a / T2b -->
+      <div class="bp-t2-stack">
+        @for (node of tree.t2; track node.id) {
+          <div
+            class="bp-node"
+            [class.bp-node--owned]="node.status === 'owned'"
+            [class.bp-node--current]="node.id === selectedUpgradeId()"
+            [class.bp-node--available]="node.status === 'available' && node.id !== selectedUpgradeId()"
+            [class.bp-node--locked]="node.status === 'locked' && node.id !== selectedUpgradeId()"
+          >
+            <div class="bp-node-head">
+              <span class="bp-tier">{{ node.tierLabel }}</span>
+              <span class="bp-state">{{ nodeStatusLabel(node) }}</span>
+            </div>
+            <strong class="bp-node-name">{{ node.name }}</strong>
+            <span class="bp-node-effect">{{ node.upside || node.description }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="bp-link" aria-hidden="true"></div>
+
+      <!-- T3 -->
+      <div
+        class="bp-node"
+        [class.bp-node--owned]="tree.t3.status === 'owned'"
+        [class.bp-node--current]="tree.t3.id === selectedUpgradeId()"
+        [class.bp-node--available]="tree.t3.status === 'available' && tree.t3.id !== selectedUpgradeId()"
+        [class.bp-node--locked]="tree.t3.status === 'locked' && tree.t3.id !== selectedUpgradeId()"
+      >
+        <div class="bp-node-head">
+          <span class="bp-tier">{{ tree.t3.tierLabel }}</span>
+          <span class="bp-state">{{ nodeStatusLabel(tree.t3) }}</span>
+        </div>
+        <strong class="bp-node-name">{{ tree.t3.name }}</strong>
+        <span class="bp-node-effect">{{ tree.t3.upside || tree.t3.description }}</span>
+      </div>
+    </div>
+
+    <div class="bp-synergies">
+      <div class="bp-syn-title">
+        <app-dawn-icon name="star" tone="crimson" [size]="11" />
+        <span>COMBINACIONES CON ESTA MEJORA</span>
+      </div>
+      @if (relatedSynergies().length > 0) {
+        <div class="bp-syn-grid">
+          @for (syn of relatedSynergies(); track syn.id) {
+            <div
+              class="bp-syn-card"
+              [class.bp-syn-card--active]="syn.status === 'active'"
+              [class.bp-syn-card--ready]="syn.completesNow"
+            >
+              <div class="bp-syn-head">
+                <strong class="bp-syn-name">{{ syn.name }}</strong>
+                <span
+                  class="dawn-badge bp-syn-badge"
+                  [class.dawn-badge--crimson]="syn.completesNow"
+                  [class.dawn-badge--sage]="syn.status === 'active'"
+                  [class.dawn-badge--cream]="!syn.completesNow && syn.status !== 'active'"
+                >
+                  {{ syn.completesNow ? 'DESBLOQUEA' : syn.progressLabel }}
+                </span>
+              </div>
+              <div class="bp-syn-reqs">
+                @for (req of syn.requirements; track req.id; let last = $last) {
+                  <span
+                    class="bp-req-chip"
+                    [class.bp-req-chip--owned]="req.owned"
+                    [class.bp-req-chip--current]="req.id === selectedUpgradeId()"
+                  >
+                    {{ req.name }}
+                  </span>
+                  @if (!last) {
+                    <span class="bp-plus">+</span>
+                  }
+                }
+              </div>
+              <p class="bp-syn-desc">{{ syn.description }}</p>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="bp-syn-empty">
+          Esta mejora no forma parte de una sinergia cruzada: potencia directamente la rama de {{ tree.branchLabel }}.
+        </p>
+      }
+    </div>
+  </section>
+}

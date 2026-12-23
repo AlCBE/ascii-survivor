@@ -1,0 +1,220 @@
+<div class="overlay" role="dialog" aria-label="Subiste de nivel">
+  @if (presenter.levelUpCodexOpen()) {
+    <div class="modal modal--wide dawn-panel">
+      <span class="dawn-badge dawn-badge--cream">GUÍA DE PARTIDA · NVL {{ presenter.level() }}</span>
+      <h2>RAMAS Y COMBINACIONES</h2>
+
+      <app-build-codex-panel
+        mode="in_game"
+        initialTab="trees"
+        [weapon]="presenter.currentWeapon()"
+        [ownedUpgrades]="presenter.ownedUpgradesDetail()"
+        [ownedBossTomes]="presenter.ownedBossTomes()"
+        [branchTrees]="presenter.branchTrees()"
+        [synergyGuide]="presenter.synergyGuide()"
+      />
+
+      <div class="modal-actions modal-actions--row">
+        <button
+          type="button"
+          class="dawn-btn dawn-btn--crimson"
+          (click)="presenter.closeLevelUpCodex()"
+        >
+          VOLVER A MEJORAS
+        </button>
+      </div>
+    </div>
+  } @else if (presenter.mobilePreviewOpen()) {
+    <div class="modal modal--level-up modal--mobile-preview dawn-panel">
+      <div class="level-modal-head">
+        <div class="level-modal-title-group">
+          <span class="dawn-badge dawn-badge--cream">NVL {{ presenter.level() }}</span>
+          <h2 class="level-modal-heading">RAMA Y COMBINACIONES</h2>
+        </div>
+        <button
+          type="button"
+          class="dawn-btn hud-btn"
+          (click)="presenter.closeMobileBranchPreview()"
+        >
+          VOLVER
+        </button>
+      </div>
+
+      <app-level-up-branch-preview
+        [selectedUpgradeId]="presenter.inspectedLevelUpUpgradeId()"
+        [branchTrees]="presenter.branchTrees()"
+        [synergyGuide]="presenter.synergyGuide()"
+      />
+
+      @if (presenter.inspectedLevelUpOption(); as opt) {
+        <div class="modal-actions modal-actions--row mobile-preview-actions">
+          <button
+            type="button"
+            class="dawn-btn"
+            (click)="presenter.closeMobileBranchPreview()"
+          >
+            VOLVER A CARTAS
+          </button>
+          <button
+            type="button"
+            class="dawn-btn dawn-btn--crimson"
+            [disabled]="presenter.modalInputLocked()"
+            (click)="presenter.chooseUpgrade(opt.id)"
+          >
+            ELEGIR: {{ opt.title }}
+          </button>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="modal modal--level-up dawn-panel" [class.modal--guard]="presenter.modalInputLocked()">
+      <div class="level-modal-head">
+        <div class="level-modal-title-group">
+          <span class="dawn-badge dawn-badge--cream">NVL {{ presenter.level() }}</span>
+          <h2 class="level-modal-heading">ELEGÍ UNA MEJORA</h2>
+        </div>
+        <div class="level-modal-actions">
+          <button
+            type="button"
+            class="dawn-btn hud-btn"
+            (click)="presenter.openLevelUpCodex()"
+          >
+            <app-dawn-icon name="book" [size]="12" />
+            <span>TODAS</span>
+          </button>
+          <button
+            type="button"
+            class="dawn-btn hud-btn reroll-btn"
+            [disabled]="presenter.rerollsLeft() <= 0 || presenter.modalInputLocked()"
+            (click)="presenter.rerollUpgrades()"
+          >
+            <app-dawn-icon name="refresh" [size]="12" />
+            <span>REROLL ({{ presenter.rerollsLeft() }})</span>
+          </button>
+        </div>
+      </div>
+
+      <div
+        class="upgrade-list upgrade-list--cards"
+        [class.upgrade-list--four]="presenter.pendingUpgrades().length >= 4"
+      >
+        @for (option of presenter.pendingUpgrades(); track option.id; let idx = $index) {
+          <button
+            type="button"
+            class="upgrade-card upgrade-card--choice"
+            [class]="'upgrade-card upgrade-card--choice upgrade-card--' + option.accent"
+            [class.upgrade-card--inspected]="option.upgradeId !== undefined && option.upgradeId === presenter.inspectedLevelUpUpgradeId()"
+            [disabled]="presenter.modalInputLocked()"
+            (mouseenter)="presenter.inspectLevelUpOption(option.upgradeId)"
+            (focus)="presenter.inspectLevelUpOption(option.upgradeId)"
+            (click)="presenter.chooseUpgrade(option.id)"
+          >
+            <div class="up-meta-bar">
+              <div class="up-meta-left">
+                <span class="up-keycap">{{ idx + 1 }}</span>
+                <span class="upgrade-tag">{{ option.tag }}</span>
+              </div>
+              <span class="up-branch-chip">{{ option.levelLabel }}</span>
+            </div>
+
+            <div class="up-main-row">
+              <div class="upgrade-card-art">
+                @if (option.upgradeId; as upgId) {
+                  <app-dawn-upgrade-icon
+                    [iconId]="upgId"
+                    [scale]="presenter.pendingUpgrades().length >= 4 ? 1 : 2"
+                    [tone]="option.accent"
+                  />
+                } @else {
+                  <span class="upgrade-fallback-art">
+                    <app-dawn-icon
+                      [name]="option.kind === 'heal' ? 'heart' : 'soul'"
+                      [tone]="option.accent"
+                      [size]="22"
+                    />
+                  </span>
+                }
+              </div>
+              <div class="upgrade-card-body">
+                <strong class="upgrade-title">{{ option.title }}</strong>
+                @if (option.upside || option.downside) {
+                  <div class="tradeoff-rows">
+                    @if (option.upside) {
+                      <span class="tradeoff-up">
+                        <app-dawn-icon name="arrow_up" tone="cream" [size]="11" />
+                        <span>{{ option.upside }}</span>
+                      </span>
+                    }
+                    @if (option.downside) {
+                      <span class="tradeoff-down">
+                        <app-dawn-icon name="arrow_down" tone="crimson" [size]="11" />
+                        <span>{{ option.downside }}</span>
+                      </span>
+                    }
+                  </div>
+                } @else {
+                  <p class="upgrade-desc">{{ option.description }}</p>
+                }
+              </div>
+            </div>
+
+            @if (option.upgradeId; as upgId) {
+              @if (presenter.levelUpCardInsights()[upgId]; as insight) {
+                <div class="up-footer">
+                  <div class="branch-progress-row">
+                    <span class="branch-progress-label" title="Mejoras obtenidas de esta rama">RAMA {{ insight.branchProgressLabel }}</span>
+                    <div class="tier-steps">
+                      @for (step of insight.tierSteps; track step.tier) {
+                        <span
+                          class="tier-pill"
+                          [class.tier-pill--owned]="step.state === 'owned'"
+                          [class.tier-pill--current]="step.state === 'current'"
+                        >
+                          {{ step.label }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                  @if (option.synergyHint) {
+                    <span class="synergy-hint synergy-hint--inline">
+                      <app-dawn-icon name="star" tone="crimson" [size]="10" />
+                      <span>{{ option.synergyHint }}</span>
+                    </span>
+                  } @else if (insight.isApex) {
+                    <span class="up-step-hint">CÚSPIDE</span>
+                  } @else if (insight.nextNames.length > 0) {
+                    <span class="up-step-hint">+{{ insight.nextNames.length }} SIG.</span>
+                  }
+                  <span
+                    role="button"
+                    tabindex="0"
+                    class="dawn-badge dawn-badge--sage up-ver-btn"
+                    [class.up-ver-btn--force]="presenter.isTouchMode()"
+                    (click)="$event.stopPropagation(); presenter.openMobileBranchPreview(upgId)"
+                  >
+                    VER RAMA
+                  </span>
+                </div>
+              }
+            } @else if (option.synergyHint) {
+              <div class="up-footer">
+                <span class="synergy-hint synergy-hint--inline">
+                  <app-dawn-icon name="star" tone="crimson" [size]="10" />
+                  <span>DESBLOQUEA {{ option.synergyHint }}</span>
+                </span>
+              </div>
+            }
+          </button>
+        }
+      </div>
+
+      <div class="level-up-desktop-preview">
+        <app-level-up-branch-preview
+          [selectedUpgradeId]="presenter.inspectedLevelUpUpgradeId()"
+          [branchTrees]="presenter.branchTrees()"
+          [synergyGuide]="presenter.synergyGuide()"
+        />
+      </div>
+    </div>
+  }
+</div>

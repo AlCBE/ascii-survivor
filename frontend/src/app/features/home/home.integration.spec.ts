@@ -132,8 +132,9 @@ describe('HomePage (Integration)', () => {
     el.querySelector<HTMLButtonElement>('.title-play-btn')?.click();
     fixture.detectChanges();
 
-    // Assert: 2 héroes + 4 armas + resumen activo
-    expect(el.querySelectorAll('.hero-pick-card').length).toBe(2);
+    // Assert: 3 héroes + 4 armas + resumen activo
+    expect(el.querySelectorAll('.hero-pick-card').length).toBe(3);
+    expect(el.textContent).toContain('Aurel & Véspera');
     expect(el.querySelectorAll('.weapon-pixel-sprite').length).toBe(4);
 
     // Act 2: Elegir Ishamel y Escopeta Ceniza
@@ -197,6 +198,63 @@ describe('HomePage (Integration)', () => {
       (fixture.nativeElement as HTMLElement).querySelector('.loadout-summary')?.textContent ?? '';
     expect(summaryText).toContain('Ishamel');
     expect(summaryText).toContain('Ballesta del Vacío');
+    httpMock.verify();
+  });
+
+  it('openLoadout_EnDispositivoTactil_SolicitaFullscreenYBloqueoHorizontal', async () => {
+    // Arrange
+    const origMatchMedia = window.matchMedia;
+    const origFullscreen = document.documentElement.requestFullscreen;
+    const origOrientation = screen.orientation;
+    const reqFullSpy = vi.fn().mockResolvedValue(undefined);
+    const lockSpy = vi.fn().mockResolvedValue(undefined);
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: () => ({
+        matches: true,
+        media: '(pointer: coarse)',
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false
+      })
+    });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      value: reqFullSpy
+    });
+    Object.defineProperty(screen, 'orientation', {
+      configurable: true,
+      value: { lock: lockSpy }
+    });
+
+    TestBed.configureTestingModule({
+      imports: [HomePage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/health').flush(HomeMother.crearHealthStatus());
+
+    // Act
+    fixture.nativeElement.querySelector('.title-play-btn')?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Assert
+    expect(reqFullSpy).toHaveBeenCalledTimes(1);
+    expect(lockSpy).toHaveBeenCalledWith('landscape');
+
+    // Cleanup
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: origMatchMedia });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', {
+      configurable: true,
+      value: origFullscreen
+    });
+    Object.defineProperty(screen, 'orientation', { configurable: true, value: origOrientation });
     httpMock.verify();
   });
 });

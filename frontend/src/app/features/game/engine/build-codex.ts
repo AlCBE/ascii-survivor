@@ -63,6 +63,28 @@ export interface CodexSynergyRequirement {
   owned: boolean;
 }
 
+export interface CodexUpgradeTierStep {
+  tier: UpgradeTier;
+  label: string;
+  state: 'owned' | 'current' | 'locked';
+}
+
+export interface CodexUpgradeComboPreview {
+  synergyName: string;
+  partnerLabel: string;
+  completesNow: boolean;
+}
+
+export interface UpgradeCardInsight {
+  branchLabel: string;
+  branchProgressLabel: string;
+  tier: UpgradeTier;
+  tierSteps: readonly CodexUpgradeTierStep[];
+  nextNames: readonly string[];
+  isApex: boolean;
+  combos: readonly CodexUpgradeComboPreview[];
+}
+
 export interface CodexSynergyEntry {
   id: SynergyId;
   name: string;
@@ -223,4 +245,66 @@ export function buildSynergyGuide(
   // Ordenar mostrando primero las activas y las que están 1/2 en partida
   const order: Record<CodexSynergyStatus, number> = { active: 0, partial: 1, locked: 2 };
   return entries.sort((a, b) => order[a.status] - order[b.status]);
+}
+
+/**
+ * Resume el progreso de rama, el siguiente paso desbloqueable y las combinaciones
+ * de sinergia de una carta de Subida de Nivel sin mutar estado del motor.
+ */
+export function buildUpgradeCardInsight(
+  upgradeId: UpgradeId,
+  upgrades: Partial<Record<UpgradeId, number>> = {}
+): UpgradeCardInsight {
+  const def = UPGRADE_CATALOG[upgradeId];
+  const branchIds = ALL_UPGRADE_IDS.filter((id) => UPGRADE_CATALOG[id].branch === def.branch);
+  const ownedCount = branchIds.filter((id) => (upgrades[id] ?? 0) > 0).length;
+
+  const tierSteps: CodexUpgradeTierStep[] = ([1, 2, 3] as const).map((tier) => {
+    const ownedInTier = branchIds.some(
+      (id) => UPGRADE_CATALOG[id].tier === tier && (upgrades[id] ?? 0) > 0
+    );
+    const state: CodexUpgradeTierStep['state'] =
+      tier === def.tier ? 'current' : ownedInTier ? 'owned' : 'locked';
+    return { tier, label: `T${tier}`, state };
+  });
+
+  const nextNames =
+    def.tier === 3
+      ? []
+      : branchIds
+          .map((id) => UPGRADE_CATALOG[id])
+          .filter(
+            (candidate) =>
+              candidate.tier === def.tier + 1 &&
+              (!candidate.requiresAny || candidate.requiresAny.includes(upgradeId))
+          )
+          .map((candidate) => candidate.name);
+
+  const combos: CodexUpgradeComboPreview[] = [];
+  for (const syn of SYNERGY_CATALOG) {
+    if (!syn.requires.includes(upgradeId)) {
+      continue;
+    }
+    const others = syn.requires.filter((req) => req !== upgradeId);
+    const allOthersOwned = others.every((req) => (upgrades[req] ?? 0) > 0);
+    const alreadyOwned = (upgrades[upgradeId] ?? 0) > 0;
+    if (alreadyOwned && allOthersOwned) {
+      continue;
+    }
+    combos.push({
+      synergyName: syn.name,
+      partnerLabel: others.map((req) => UPGRADE_CATALOG[req].name).join(' + '),
+      completesNow: allOthersOwned
+    });
+  }
+
+  return {
+    branchLabel: def.branchLabel,
+    branchProgressLabel: `${ownedCount}/${branchIds.length}`,
+    tier: def.tier,
+    tierSteps,
+    nextNames,
+    isApex: def.tier === 3,
+    combos
+  };
 }

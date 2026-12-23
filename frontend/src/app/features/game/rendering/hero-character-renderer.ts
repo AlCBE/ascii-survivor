@@ -8,6 +8,9 @@ import {
   MageElement
 } from '../models/game.models';
 import {
+  ECLIPSE_PORTRAIT_GRID
+} from './eclipse-sprites';
+import {
   DRAGON_BULLET_FRAMES,
   GROUND_BURN_EXTINCTION_SPRITES,
   GROUND_BURN_FRAMES,
@@ -232,8 +235,13 @@ class HeroCharacterSpriteCache {
     if (this.portraitUrlCache.has(heroId)) {
       return this.portraitUrlCache.get(heroId) ?? null;
     }
-    // Provisional: usa el sprite in-game de Ishamel hasta generar el busto plano 20MTD
-    const grid = heroId === 'ishamel' ? ISHAMEL_SPRITE_FRAMES[0] : MAGE_PORTRAIT_GRID;
+    // Provisional: usa sprite in-game de Ishamel y dúo pixel-art para Voto del Eclipse
+    const grid =
+      heroId === 'ishamel'
+        ? ISHAMEL_SPRITE_FRAMES[0]
+        : heroId === 'eclipse'
+          ? ECLIPSE_PORTRAIT_GRID
+          : MAGE_PORTRAIT_GRID;
     const canvas = bakeGrid(grid, false);
     const url = canvas ? safeToDataUrl(canvas) : null;
     this.portraitUrlCache.set(heroId, url);

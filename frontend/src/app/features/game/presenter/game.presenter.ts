@@ -9,10 +9,12 @@ import {
   CodexBranchTree,
   CodexSynergyEntry,
   CodexUpgradeNode,
+  UpgradeCardInsight,
   buildBranchTrees,
   buildOwnedBossTomesList,
   buildOwnedUpgradesList,
-  buildSynergyGuide
+  buildSynergyGuide,
+  buildUpgradeCardInsight
 } from '../engine/build-codex';
 import { HERO_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
 import { BALANCE_LIMITS, calculateXpToNextLevel } from '../engine/combat-balance';
@@ -162,6 +164,9 @@ export class GamePresenter {
   readonly dashCharges = signal(1);
   readonly dashMaxCharges = signal(1);
   readonly dashCooldownSec = signal(0);
+  readonly isEclipseHero = signal(false);
+  readonly eclipseLabel = signal('');
+  readonly eclipseHighlight = signal(false);
   readonly activeBossName = signal<string | null>(null);
   readonly activeBossHpPct = signal(0);
   readonly activeBossPhase = signal<1 | 2>(1);
@@ -196,6 +201,10 @@ export class GamePresenter {
   readonly orientationMode = signal<ScreenOrientationMode>('landscape');
   readonly fps = signal(60);
   readonly showFps = signal(false);
+  readonly sfxVolumePercent = computed(() => Math.round(this.sound.volume() * 100));
+  readonly musicVolumePercent = computed(() => Math.round(this.music.volume() * 100));
+  readonly sfxMuted = this.sound.muted;
+  readonly musicMuted = this.music.muted;
   readonly activeUpgrades = signal<ActiveUpgradeChip[]>([]);
   readonly hudMaxVisibleUpgrades = computed(() => (this.isTouchMode() ? 3 : 8));
   readonly visibleHudUpgrades = computed<readonly ActiveUpgradeChip[]>(() => {
@@ -210,6 +219,33 @@ export class GamePresenter {
     Math.max(0, this.activeUpgrades().length - this.visibleHudUpgrades().length)
   );
   readonly pendingUpgrades = signal<UpgradeOption[]>([]);
+  readonly levelUpCodexOpen = signal(false);
+  readonly mobilePreviewOpen = signal(false);
+  private readonly _inspectedLevelUpId = signal<UpgradeId | null>(null);
+  readonly inspectedLevelUpUpgradeId = computed<UpgradeId | null>(() => {
+    const options = this.pendingUpgrades();
+    const manual = this._inspectedLevelUpId();
+    if (manual && options.some((o) => o.upgradeId === manual)) {
+      return manual;
+    }
+    return options.find((o) => o.upgradeId)?.upgradeId ?? null;
+  });
+  readonly inspectedLevelUpOption = computed<UpgradeOption | null>(() => {
+    const id = this.inspectedLevelUpUpgradeId();
+    if (!id) return null;
+    return this.pendingUpgrades().find((o) => o.upgradeId === id) ?? null;
+  });
+  readonly levelUpCardInsights = computed<Partial<Record<UpgradeId, UpgradeCardInsight>>>(() => {
+    this.buildVersion();
+    const upgrades = this.engine.getState().player.upgrades;
+    const map: Partial<Record<UpgradeId, UpgradeCardInsight>> = {};
+    for (const option of this.pendingUpgrades()) {
+      if (option.upgradeId) {
+        map[option.upgradeId] = buildUpgradeCardInsight(option.upgradeId, upgrades);
+      }
+    }
+    return map;
+  });
   readonly pendingChestOptions = signal<BossChestOption[]>([]);
   readonly lastChestReward = signal<ChestReward | null>(null);
   readonly synergyBanner = signal<string | null>(null);
@@ -327,6 +363,24 @@ export class GamePresenter {
     this.renderedFrozenFrame = false;
   }
 
+  setSfxVolumePercent(value: number): void {
+    this.sound.setVolume(value / 100);
+  }
+
+  setMusicVolumePercent(value: number): void {
+    this.music.unlock();
+    this.music.setVolume(value / 100);
+  }
+
+  toggleSfxMute(): void {
+    this.sound.toggleMute();
+  }
+
+  toggleMusicMute(): void {
+    this.music.unlock();
+    this.music.toggleMute();
+  }
+
   openPauseSubView(view: PauseSubView): void {
     this.pauseSubView.set(view);
   }
@@ -339,6 +393,30 @@ export class GamePresenter {
       this.syncSignalsIfChanged(true);
     }
     this.pauseSubView.set('codex');
+  }
+
+  openLevelUpCodex(): void {
+    this.levelUpCodexOpen.set(true);
+  }
+
+  closeLevelUpCodex(): void {
+    this.levelUpCodexOpen.set(false);
+  }
+
+  inspectLevelUpOption(upgradeId: UpgradeId | undefined): void {
+    if (upgradeId) {
+      this._inspectedLevelUpId.set(upgradeId);
+    }
+  }
+
+  openMobileBranchPreview(upgradeId: UpgradeId | undefined): void {
+    if (!upgradeId) return;
+    this._inspectedLevelUpId.set(upgradeId);
+    this.mobilePreviewOpen.set(true);
+  }
+
+  closeMobileBranchPreview(): void {
+    this.mobilePreviewOpen.set(false);
   }
 
   moveCustomControlFromClientPoint(
@@ -472,6 +550,9 @@ export class GamePresenter {
       return;
     }
     if (this.engine.chooseUpgrade(optionId)) {
+      this.levelUpCodexOpen.set(false);
+      this.mobilePreviewOpen.set(false);
+      this._inspectedLevelUpId.set(null);
       this.clearTransientPointerInput();
       this.syncDirectionalKeysFromHeld();
       this.blurActiveElement();
@@ -639,6 +720,20 @@ export class GamePresenter {
     }
 
     if (currentPhase === 'level_up') {
+      if (this.levelUpCodexOpen() || this.mobilePreviewOpen()) {
+        if (k === 'escape') {
+          const close = () => {
+            this.levelUpCodexOpen.set(false);
+            this.mobilePreviewOpen.set(false);
+          };
+          if (NgZone.isInAngularZone()) {
+            close();
+          } else {
+            this.ngZone.run(close);
+          }
+        }
+        return;
+      }
       if (this.isModalInputBlocked()) {
         return;
       }
@@ -973,6 +1068,7 @@ export class GamePresenter {
     this.input.analogY = move.y;
 
     if (this.isTouchMode()) {
+      this.input.disableCameraLookAhead = true;
       const manualAim = this.touchController.getManualAimAngle();
       if (manualAim !== null) {
         this.input.autoAim = false;
@@ -982,6 +1078,7 @@ export class GamePresenter {
       }
       this.input.firing = this.autoFire() || this.touchController.isManualAimFiring();
     } else {
+      this.input.disableCameraLookAhead = false;
       this.input.autoAim = false;
       this.recomputeAimAngle();
       this.input.firing = this.mousePressed || this.autoFire();
@@ -1049,6 +1146,11 @@ export class GamePresenter {
       p.dashCharges,
       p.dashMaxCharges,
       Math.ceil(p.dashCooldown),
+      p.heroId,
+      p.eclipseForm,
+      Math.floor(p.eclipseVow / 5),
+      p.eclipseVowArmed ? 1 : 0,
+      p.eclipseUnionTimer > 0 ? Math.ceil(p.eclipseUnionTimer) : 0,
       state.enemies.some((e) => e.isBoss && e.hp > 0) ? 1 : 0,
       p.empoweredMagShots > 0 ? 1 : 0,
       state.lastSynergyBanner ?? '',
@@ -1118,6 +1220,11 @@ export class GamePresenter {
 
     const apply = (): void => {
       this.phase.set(state.phase);
+      if (state.phase !== 'level_up' && (this.levelUpCodexOpen() || this.mobilePreviewOpen())) {
+        this.levelUpCodexOpen.set(false);
+        this.mobilePreviewOpen.set(false);
+        this._inspectedLevelUpId.set(null);
+      }
       this.modalInputLocked.set(guardActive);
       this.remainingSeconds.set(state.remainingSeconds);
       this.hearts.set(p.hearts);
@@ -1132,6 +1239,21 @@ export class GamePresenter {
       this.dashCharges.set(p.dashCharges);
       this.dashMaxCharges.set(p.dashMaxCharges);
       this.dashCooldownSec.set(Math.ceil(p.dashCooldown));
+      const isEclipse = p.heroId === 'eclipse';
+      this.isEclipseHero.set(isEclipse);
+      if (isEclipse) {
+        if (p.eclipseUnionTimer > 0) {
+          this.eclipseLabel.set(`UNIÓN ${p.eclipseUnionTimer.toFixed(1)}s`);
+          this.eclipseHighlight.set(true);
+        } else if (p.eclipseVowArmed) {
+          this.eclipseLabel.set('VOTO 100 · DASH');
+          this.eclipseHighlight.set(true);
+        } else {
+          const who = p.eclipseForm === 'angel' ? 'AUREL' : 'VÉSPERA';
+          this.eclipseLabel.set(`${who} · ${Math.round(p.eclipseVow)}%`);
+          this.eclipseHighlight.set(false);
+        }
+      }
       const liveBoss = state.enemies.find((e) => e.isBoss && e.hp > 0);
       if (liveBoss) {
         const def = BOSS_DEFINITIONS_BY_ID[liveBoss.bossArchetype ?? 'abyssal_watcher'];

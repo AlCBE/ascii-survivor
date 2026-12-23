@@ -211,4 +211,125 @@ describe('GamePage (Integration)', () => {
 
     fixture.destroy();
   });
+
+  it('subirDeNivel_VerRamasYSinergias_MuestraProgresoInlineYPermiteVolverALasMismasCartas', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    const presenter = fixture.componentInstance.presenter;
+    const engine = (presenter as unknown as {
+      engine: {
+        getState: () => {
+          phase: string;
+          pendingUpgrades: unknown[];
+          player: { upgrades: Record<string, number> };
+        };
+      };
+    }).engine;
+    const state = engine.getState();
+    state.player.upgrades = { heavy_caliber: 1 };
+    state.phase = 'level_up';
+    state.pendingUpgrades = [
+      {
+        id: 'upgrade:splinter',
+        kind: 'upgrade',
+        upgradeId: 'splinter',
+        title: 'Bala Fragmentada',
+        tag: 'FRAG',
+        levelLabel: 'T2 · Balística',
+        description: 'Las balas se dividen en esquirlas.',
+        accent: 'cream'
+      },
+      {
+        id: 'upgrade:chain_lightning',
+        kind: 'upgrade',
+        upgradeId: 'chain_lightning',
+        title: 'Descarga en Cadena',
+        tag: 'RAYO',
+        levelLabel: 'T1 · Tormenta',
+        description: 'Disparos encadenan rayos.',
+        accent: 'sage'
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const findBtn = (text: string) =>
+      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
+
+    // Assert 1: el panel visual tipo 20 Minutes Till Dawn ya se muestra debajo SIN cambiar pestañas
+    expect(el.querySelector('app-level-up-branch-preview')).not.toBeNull();
+    expect(el.textContent).toContain('CAMINO DE BALÍSTICA');
+    expect(el.textContent).toContain('1/4');
+    expect(el.textContent).toContain('ESTA CARTA');
+    expect(el.textContent).toContain('Lluvia de Astillas');
+
+    // Act 1: pasar el cursor por la segunda carta actualiza la vista previa en vivo
+    findBtn('Descarga en Cadena')?.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('CAMINO DE RAYO');
+
+    // Act 2: abrir guía completa (13 ramas) desde TODAS
+    findBtn('TODAS')?.click();
+    fixture.detectChanges();
+
+    // Assert 2: muestra BuildCodexPanel en la pestaña RAMAS con botones de regreso
+    expect(el.querySelector('app-build-codex-panel')).not.toBeNull();
+    expect(el.textContent).toContain('RAMAS Y COMBINACIONES');
+    expect(el.textContent).toContain('BALÍSTICA');
+
+    // Act 3: volver a las mejoras conserva exactamente las mismas cartas pendientes
+    findBtn('VOLVER A MEJORAS')?.click();
+    fixture.detectChanges();
+
+    // Assert 3: vuelve al selector sin perder las cartas
+    expect(el.querySelector('app-build-codex-panel')).toBeNull();
+    expect(el.querySelector('app-level-up-branch-preview')).not.toBeNull();
+    expect(el.textContent).toContain('Bala Fragmentada');
+    expect(presenter.phase()).toBe('level_up');
+
+    // Act 4: vista móvil (VER RAMA) abre hoja dedicada con botón ELEGIR
+    const verBtn = el.querySelector('.up-ver-btn') as HTMLElement | null;
+    verBtn?.click();
+    fixture.detectChanges();
+    expect(presenter.mobilePreviewOpen()).toBe(true);
+    expect(el.textContent).toContain('ELEGIR: Bala Fragmentada');
+
+    // Act 5: Escape cierra la hoja móvil sin abandonar level_up
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(presenter.mobilePreviewOpen()).toBe(false);
+    expect(presenter.phase()).toBe('level_up');
+
+    fixture.destroy();
+  });
+
+  it('pausa_AjustarVolumenSfxYMusica_ActualizaControlesYPorcentajesEnDom', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Act: abrir pausa y bajar volumen de SFX y Música
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    const sfxSlider = el.querySelector<HTMLInputElement>('input[aria-label="Volumen de efectos"]');
+    const musicSlider = el.querySelector<HTMLInputElement>('input[aria-label="Volumen de música"]');
+    expect(sfxSlider).not.toBeNull();
+    expect(musicSlider).not.toBeNull();
+
+    sfxSlider!.value = '25';
+    sfxSlider!.dispatchEvent(new Event('input'));
+    musicSlider!.value = '40';
+    musicSlider!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // Assert
+    expect(fixture.componentInstance.presenter.sfxVolumePercent()).toBe(25);
+    expect(fixture.componentInstance.presenter.musicVolumePercent()).toBe(40);
+    expect(el.textContent).toContain('25%');
+    expect(el.textContent).toContain('40%');
+
+    fixture.destroy();
+  });
 });

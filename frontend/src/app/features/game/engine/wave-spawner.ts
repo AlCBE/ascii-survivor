@@ -155,6 +155,8 @@ export function createEnemyForWave(
     venomTimer: 0,
     venomStacks: 0,
     venomTickTimer: 0,
+    angelMarkTimer: 0,
+    demonMarkTimer: 0,
     animPhase: rng.next() * Math.PI * 2,
     attackAnimTimer: 0,
     meleeAnimCooldown: 0,

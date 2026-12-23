@@ -2,6 +2,7 @@ import {
   BulletState,
   DAWN_PALETTE,
   DEFAULT_GAME_CONFIG,
+  EclipseForm,
   EffectiveCombatStats,
   EnemyState,
   GameConfig,
@@ -176,6 +177,11 @@ export class GameEngine {
     }
 
     let safeDt = Math.min(0.05, Math.max(0, dt));
+    // Congela el combate durante la moneda inicial 50/50 de Voto del Eclipse (cero daño y reloj quieto)
+    if (this.state.player.heroId === 'eclipse' && this.state.player.eclipseIntroTimer > 0) {
+      this.state.player.eclipseIntroTimer = Math.max(0, this.state.player.eclipseIntroTimer - safeDt);
+      return [];
+    }
     if (this.state.bossHitStopTimer > 0) {
       this.state.bossHitStopTimer = Math.max(0, this.state.bossHitStopTimer - safeDt);
       safeDt *= 0.25;
@@ -216,7 +222,7 @@ export class GameEngine {
     this.updateEnemyBullets(safeDt, sounds);
     this.updateGems(safeDt, stats, sounds);
     this.updateChests(sounds);
-    this.updateCameraAndEffects(safeDt);
+    this.updateCameraAndEffects(safeDt, Boolean(input.disableCameraLookAhead));
 
     return sounds;
   }
@@ -227,6 +233,8 @@ export class GameEngine {
 
   private createInitialState(weaponId: PrimaryWeaponId, heroId: HeroId): GameState {
     const weapon = WEAPON_CATALOG[weaponId];
+    const starter: EclipseForm =
+      heroId === 'eclipse' && this.rng.next() < 0.5 ? 'angel' : 'demon';
     return {
       phase: 'playing',
       elapsedSeconds: 0,
@@ -259,6 +267,19 @@ export class GameEngine {
         mageElementTimer: BALANCE_LIMITS.MAGE_ELEMENT_INTERVAL,
         lastMageElement: null,
         pendingMageElement: null,
+        eclipseForm: starter,
+        eclipseCoinStarter: starter,
+        eclipseIntroTimer: heroId === 'eclipse' ? BALANCE_LIMITS.ECLIPSE_INTRO_SECONDS : 0,
+        eclipseStanceTime: 0,
+        eclipseSwapWindowTimer: 0,
+        eclipseSwapRewardClaimed: false,
+        eclipseVow: 0,
+        eclipseVowArmed: false,
+        eclipseUnionTimer: 0,
+        eclipseUnionCooldown: 0,
+        eclipseAngelTime: 0,
+        eclipseDemonTime: 0,
+        eclipseCrossProcCooldown: 0,
         ammo: weapon.magazineSize,
         maxAmmo: weapon.magazineSize,
         isReloading: false,
@@ -374,6 +395,7 @@ export class GameEngine {
     if (p.spectralHarvestCooldown > 0) {
       p.spectralHarvestCooldown = Math.max(0, p.spectralHarvestCooldown - dt);
     }
+    this.tickEclipseTimers(dt);
     if (this.state.enemyFireDirectorCooldown > 0) {
       this.state.enemyFireDirectorCooldown = Math.max(0, this.state.enemyFireDirectorCooldown - dt);
     }
@@ -466,6 +488,165 @@ export class GameEngine {
       const boltDmg = this.computeLightningDamage(stats, 0.75);
       this.triggerLightningBurst(p.x, p.y, 1, boltDmg, stats, []);
     }
+
+    if (p.heroId === 'eclipse') {
+      this.handleEclipseDash();
+    }
+  }
+
+  private tickEclipseTimers(dt: number): void {
+    const p = this.state.player;
+    if (p.heroId !== 'eclipse') return;
+
+    if (p.eclipseIntroTimer > 0) {
+      p.eclipseIntroTimer = Math.max(0, p.eclipseIntroTimer - dt);
+    }
+    if (p.eclipseSwapWindowTimer > 0) {
+      p.eclipseSwapWindowTimer = Math.max(0, p.eclipseSwapWindowTimer - dt);
+    }
+    if (p.eclipseCrossProcCooldown > 0) {
+      p.eclipseCrossProcCooldown = Math.max(0, p.eclipseCrossProcCooldown - dt);
+    }
+    if (p.eclipseUnionCooldown > 0) {
+      p.eclipseUnionCooldown = Math.max(0, p.eclipseUnionCooldown - dt);
+    }
+
+    if (p.eclipseUnionTimer > 0) {
+      p.eclipseUnionTimer = Math.max(0, p.eclipseUnionTimer - dt);
+      if (p.eclipseUnionTimer === 0) {
+        p.eclipseUnionCooldown = BALANCE_LIMITS.ECLIPSE_UNION_COOLDOWN;
+        // Queda al frente quien descansó más tiempo para sostener el ritmo de relevo
+        p.eclipseForm = p.eclipseAngelTime > p.eclipseDemonTime ? 'demon' : 'angel';
+        p.eclipseStanceTime = 0;
+        p.eclipseSwapWindowTimer = BALANCE_LIMITS.ECLIPSE_SWAP_WINDOW_SECONDS;
+        p.eclipseSwapRewardClaimed = true;
+        this.state.shockwaves.push({
+          x: p.x,
+          y: p.y,
+          radius: 10,
+          maxRadius: 48,
+          color: DAWN_PALETTE.cream,
+          life: 0.24,
+          maxLife: 0.24
+        });
+      }
+      return;
+    }
+
+    p.eclipseStanceTime += dt;
+    if (p.eclipseForm === 'angel') {
+      p.eclipseAngelTime += dt;
+    } else {
+      p.eclipseDemonTime += dt;
+    }
+  }
+
+  private handleEclipseDash(): void {
+    const p = this.state.player;
+    if (p.eclipseUnionTimer > 0) {
+      return;
+    }
+
+    if (p.eclipseVowArmed) {
+      p.eclipseVowArmed = false;
+      p.eclipseVow = 0;
+      p.eclipseUnionTimer = BALANCE_LIMITS.ECLIPSE_UNION_DURATION;
+      p.eclipseStanceTime = 0;
+      this.clearEnemyBulletsInRadius(p.x, p.y, BALANCE_LIMITS.ECLIPSE_UNION_CLEAR_RADIUS);
+      this.state.shockwaves.push(
+        {
+          x: p.x,
+          y: p.y,
+          radius: 10,
+          maxRadius: BALANCE_LIMITS.ECLIPSE_UNION_CLEAR_RADIUS,
+          color: DAWN_PALETTE.cream,
+          life: 0.34,
+          maxLife: 0.34
+        },
+        {
+          x: p.x,
+          y: p.y,
+          radius: 10,
+          maxRadius: 68,
+          color: DAWN_PALETTE.crimson,
+          life: 0.28,
+          maxLife: 0.28
+        }
+      );
+      this.state.lastSynergyBanner = 'VOTO: ESPALDA CON ESPALDA';
+      this.state.synergyBannerTimer = 2.4;
+      this.spawnFloatingText(p.x, p.y - 30, 'UNIÓN', DAWN_PALETTE.cream);
+      return;
+    }
+
+    p.eclipseForm = p.eclipseForm === 'angel' ? 'demon' : 'angel';
+    p.eclipseStanceTime = 0;
+    p.eclipseSwapWindowTimer = BALANCE_LIMITS.ECLIPSE_SWAP_WINDOW_SECONDS;
+    p.eclipseSwapRewardClaimed = false;
+    this.spawnFloatingText(
+      p.x,
+      p.y - 28,
+      p.eclipseForm === 'angel' ? 'AUREL' : 'VÉSPERA',
+      p.eclipseForm === 'angel' ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream
+    );
+  }
+
+  private addEclipseVow(amount: number): void {
+    const p = this.state.player;
+    if (
+      p.heroId !== 'eclipse' ||
+      p.eclipseUnionTimer > 0 ||
+      p.eclipseUnionCooldown > 0 ||
+      p.eclipseVowArmed
+    ) {
+      return;
+    }
+    p.eclipseVow = Math.min(100, p.eclipseVow + amount);
+    if (p.eclipseVow >= 100) {
+      p.eclipseVowArmed = true;
+      this.spawnFloatingText(p.x, p.y - 36, 'VOTO LISTO', DAWN_PALETTE.crimson);
+    }
+  }
+
+  private resolveEclipseStaminaFactor(): number {
+    const p = this.state.player;
+    if (p.heroId !== 'eclipse' || p.eclipseUnionTimer > 0) {
+      return 1;
+    }
+    const over = p.eclipseStanceTime - BALANCE_LIMITS.ECLIPSE_FATIGUE_START_SECONDS;
+    if (over <= 0) {
+      return 1;
+    }
+    const drop = Math.min(1 - BALANCE_LIMITS.ECLIPSE_FATIGUE_MIN_FACTOR, over * 0.0875);
+    return Math.max(BALANCE_LIMITS.ECLIPSE_FATIGUE_MIN_FACTOR, 1 - drop);
+  }
+
+  private clearEnemyBulletsInRadius(x: number, y: number, radius: number): void {
+    const rSq = radius * radius;
+    const bullets = this.state.enemyBullets;
+    let writeIdx = 0;
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      const dx = b.x - x;
+      const dy = b.y - y;
+      if (dx * dx + dy * dy > rSq) {
+        bullets[writeIdx++] = b;
+      }
+    }
+    bullets.length = writeIdx;
+  }
+
+  private registerPerfectDashDodge(): void {
+    const p = this.state.player;
+    if (p.bossTomes.includes('swift_shadow_pact')) {
+      p.dashPerfectBuffTimer = BALANCE_LIMITS.DASH_PERFECT_BUFF_SECONDS;
+    }
+    if (p.heroId === 'eclipse') {
+      this.addEclipseVow(BALANCE_LIMITS.ECLIPSE_VOW_PERFECT_DODGE);
+      this.spawnFloatingText(p.x, p.y - 26, '¡TE CUBRO!', DAWN_PALETTE.cream);
+      return;
+    }
+    this.spawnFloatingText(p.x, p.y - 26, 'ESQUIVA', DAWN_PALETTE.cream);
   }
 
   private updatePlayerMovementAndAim(
@@ -789,6 +970,10 @@ export class GameEngine {
     const shotDamage = hasLastStandBonus ? Math.round(stats.damage * 1.65) : stats.damage;
     const isEmpoweredShot = p.weaponId === 'revolver' && p.empoweredMagShots > 0;
     const isDragonShot = p.heroId === 'ishamel';
+    const isEclipse = p.heroId === 'eclipse';
+    const activeForm: EclipseForm | undefined = isEclipse ? p.eclipseForm : undefined;
+    const activePierce = activeForm === 'angel' ? stats.pierce + 1 : stats.pierce;
+    const activeKnockback = activeForm === 'demon' ? stats.knockback + 4 : stats.knockback;
 
     const muzzleDist = 20;
     const startX = p.x + Math.cos(p.aimAngle) * muzzleDist;
@@ -811,9 +996,9 @@ export class GameEngine {
           radius: stats.bulletRadius,
           damage: shotDamage,
           life: 1.15,
-          pierce: stats.pierce,
+          pierce: activePierce,
           bouncesLeft: stats.bounces,
-          knockback: stats.knockback,
+          knockback: activeKnockback,
           fromGhost: false,
           amplifiedByLens: false,
           isFireball: false,
@@ -821,10 +1006,15 @@ export class GameEngine {
           isSplinter: false,
           isEmpowered: isEmpoweredShot,
           isDragon: isDragonShot,
+          eclipseTag: activeForm,
           hitEnemyIds: []
         },
         true
       );
+    }
+
+    if (isEclipse && p.eclipseUnionTimer > 0) {
+      this.fireEclipseMirrorVolley(stats, count, spread, shotDamage, isEmpoweredShot, sounds);
     }
 
     if (hasLastStandBonus && p.lastStandCooldown <= 0) {
@@ -863,6 +1053,138 @@ export class GameEngine {
     p.muzzleFlashTimer = 0.055;
     this.addShake(def.shakeAmount);
     sounds.push('shoot');
+  }
+
+  private fireEclipseMirrorVolley(
+    stats: EffectiveCombatStats,
+    count: number,
+    spread: number,
+    shotDamage: number,
+    isEmpoweredShot: boolean,
+    sounds: GameSoundEvent[]
+  ): void {
+    const p = this.state.player;
+    const partnerForm: EclipseForm = p.eclipseForm === 'angel' ? 'demon' : 'angel';
+    const backAngle = p.aimAngle + Math.PI;
+    const startX = p.x + Math.cos(backAngle) * 24;
+    const startY = p.y + Math.sin(backAngle) * 24;
+    const pierce = partnerForm === 'angel' ? stats.pierce + 1 : stats.pierce;
+    const knockback = partnerForm === 'demon' ? stats.knockback + 4 : stats.knockback;
+
+    const bulletMargin = BALANCE_LIMITS.MAX_PLAYER_BULLETS - this.state.bullets.length;
+    if (bulletMargin <= 0) {
+      // Guardia de 60-120 FPS: aplica impacto elemental/directo en el cono opuesto si no hay margen
+      const coneCos = Math.cos(Math.max(0.32, spread * 0.5));
+      const bx = Math.cos(backAngle);
+      const by = Math.sin(backAngle);
+      for (const e of this.state.enemies) {
+        if (e.hp <= 0) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 260 || d <= 0.01) continue;
+        if ((dx * bx + dy * by) / d >= coneCos) {
+          const fakeDmg = Math.max(1, Math.round(shotDamage * 0.85));
+          e.hp -= fakeDmg;
+          e.hitFlashTimer = 0.08;
+          this.applyEclipseBulletEffects(e, partnerForm, fakeDmg, stats, sounds);
+        }
+      }
+      return;
+    }
+
+    const spawnCount = Math.min(count, bulletMargin);
+    for (let i = 0; i < spawnCount; i++) {
+      const fan = spawnCount === 1 ? 0 : (i / (spawnCount - 1) - 0.5) * spread;
+      const jitter = (this.rng.next() - 0.5) * (spread * 0.22);
+      const angle = backAngle + fan + jitter;
+
+      this.pushPlayerBullet(
+        {
+          id: this.state.nextEntityId++,
+          x: startX,
+          y: startY,
+          prevX: p.x,
+          prevY: p.y,
+          vx: Math.cos(angle) * stats.bulletSpeed,
+          vy: Math.sin(angle) * stats.bulletSpeed,
+          radius: stats.bulletRadius,
+          damage: shotDamage,
+          life: 1.15,
+          pierce,
+          bouncesLeft: stats.bounces,
+          knockback,
+          fromGhost: false,
+          amplifiedByLens: false,
+          isFireball: false,
+          isFrostShard: false,
+          isSplinter: false,
+          isEmpowered: isEmpoweredShot,
+          eclipseTag: partnerForm,
+          fromEclipseTwin: true,
+          hitEnemyIds: []
+        },
+        false
+      );
+    }
+  }
+
+  private applyEclipseBulletEffects(
+    enemy: EnemyState,
+    tag: EclipseForm,
+    appliedDamage: number,
+    stats: EffectiveCombatStats,
+    sounds: GameSoundEvent[]
+  ): void {
+    const p = this.state.player;
+    const stamina = this.resolveEclipseStaminaFactor();
+
+    if (p.eclipseSwapWindowTimer > 0 && !p.eclipseSwapRewardClaimed) {
+      p.eclipseSwapRewardClaimed = true;
+      this.addEclipseVow(BALANCE_LIMITS.ECLIPSE_VOW_SWAP_HIT);
+    }
+
+    if (tag === 'angel') {
+      enemy.angelMarkTimer = BALANCE_LIMITS.ECLIPSE_ANGEL_MARK_DURATION;
+      if (enemy.demonMarkTimer > 0 && p.eclipseCrossProcCooldown <= 0) {
+        p.eclipseCrossProcCooldown = BALANCE_LIMITS.ECLIPSE_CROSS_PROC_COOLDOWN;
+        enemy.demonMarkTimer = 0;
+        const burst = Math.round(22 * stats.elementalDamageMultiplier * stamina);
+        enemy.hp -= burst;
+        this.addEclipseVow(BALANCE_LIMITS.ECLIPSE_VOW_CROSS_MARK);
+        this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 10, `+${burst}`, DAWN_PALETTE.cream);
+        this.triggerDeathExplosion(enemy, 56, Math.round(burst * 0.75), DAWN_PALETTE.cream, false, stats, sounds);
+      }
+      return;
+    }
+
+    // Demonio sereno (Véspera): micro-estallido cercano + marca Ceniza + burn suave
+    enemy.demonMarkTimer = BALANCE_LIMITS.ECLIPSE_DEMON_MARK_DURATION;
+    enemy.burnTimer = Math.max(enemy.burnTimer, 1.8);
+    enemy.burnStacks = Math.max(1, enemy.burnStacks);
+
+    const splashDmg = Math.max(2, Math.round(appliedDamage * BALANCE_LIMITS.ECLIPSE_DEMON_SPLASH_FACTOR * stamina));
+    const splashRSq = BALANCE_LIMITS.ECLIPSE_DEMON_SPLASH_RADIUS * BALANCE_LIMITS.ECLIPSE_DEMON_SPLASH_RADIUS;
+    for (let k = 0; k < this.state.enemies.length; k++) {
+      const other = this.state.enemies[k];
+      if (other.id === enemy.id || other.hp <= 0) continue;
+      const dx = other.x - enemy.x;
+      const dy = other.y - enemy.y;
+      if (dx * dx + dy * dy <= splashRSq) {
+        other.hp -= splashDmg;
+        other.hitFlashTimer = 0.06;
+      }
+    }
+
+    if (enemy.angelMarkTimer > 0 && p.eclipseCrossProcCooldown <= 0) {
+      p.eclipseCrossProcCooldown = BALANCE_LIMITS.ECLIPSE_CROSS_PROC_COOLDOWN;
+      enemy.angelMarkTimer = 0;
+      const burst = Math.round(24 * stats.elementalDamageMultiplier * stamina);
+      enemy.hp -= burst;
+      this.addEclipseVow(BALANCE_LIMITS.ECLIPSE_VOW_CROSS_MARK);
+      this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 10, `*${burst}`, DAWN_PALETTE.crimson);
+      this.triggerDeathExplosion(enemy, 62, Math.round(burst * 0.75), DAWN_PALETTE.crimson, false, stats, sounds);
+    }
   }
 
   private fireFireball(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
@@ -1933,9 +2255,18 @@ export class GameEngine {
         ? 1 + Math.min(0.8, bullet.hitEnemyIds.length * stats.pierceBonusPerHit)
         : 1;
     const predatorMult = bullet.fromGhost ? this.resolvePredatorEchoMultiplier(enemy) : 1;
-    const appliedDamage = Math.max(1, Math.round(bullet.damage * pierceBonusMult * predatorMult));
+    const angelVulnMult =
+      enemy.angelMarkTimer > 0 ? 1 + BALANCE_LIMITS.ECLIPSE_ANGEL_VULN_BONUS : 1;
+    const appliedDamage = Math.max(
+      1,
+      Math.round(bullet.damage * pierceBonusMult * predatorMult * angelVulnMult)
+    );
     enemy.hp -= appliedDamage;
     enemy.hitFlashTimer = 0.085;
+
+    if (bullet.eclipseTag) {
+      this.applyEclipseBulletEffects(enemy, bullet.eclipseTag, appliedDamage, stats, sounds);
+    }
 
     if (bullet.fromGhost && this.hasUpgrade('scorching_breath')) {
       this.applyBurn(enemy);
@@ -2195,6 +2526,16 @@ export class GameEngine {
       }
 
       const chillFactor = resolveChillSpeedFactor(enemy.chillTimer, enemy.isBoss, hasGlacialShatter);
+      const demonSlow =
+        enemy.demonMarkTimer > 0
+          ? enemy.isBoss
+            ? BALANCE_LIMITS.ECLIPSE_DEMON_BOSS_SLOW_FACTOR
+            : BALANCE_LIMITS.ECLIPSE_DEMON_SLOW_FACTOR
+          : 0;
+      const minSpeedFactor = enemy.isBoss
+        ? 1 - BALANCE_LIMITS.MAX_BOSS_CHILL_SLOW
+        : 1 - BALANCE_LIMITS.MAX_COMMON_CHILL_SLOW;
+      const moveChillFactor = Math.max(minSpeedFactor, chillFactor * (1 - demonSlow));
       const animSpeed =
         enemy.kind === 'shadow'
           ? 9.2
@@ -2220,7 +2561,7 @@ export class GameEngine {
       if (enemy.isBoss) {
         this.updateBossBehavior(enemy, dt, toPx / dist, toPy / dist, chillFactor);
       } else {
-        const moveFactor = enemy.rootTimer > 0 ? 0 : chillFactor;
+        const moveFactor = enemy.rootTimer > 0 ? 0 : moveChillFactor;
         enemy.x += (toPx / dist) * enemy.speed * moveFactor * dt;
         enemy.y += (toPy / dist) * enemy.speed * moveFactor * dt;
 
@@ -2290,6 +2631,12 @@ export class GameEngine {
     }
     if (enemy.rootTickCooldown > 0) {
       enemy.rootTickCooldown = Math.max(0, enemy.rootTickCooldown - dt);
+    }
+    if (enemy.angelMarkTimer > 0) {
+      enemy.angelMarkTimer = Math.max(0, enemy.angelMarkTimer - dt);
+    }
+    if (enemy.demonMarkTimer > 0) {
+      enemy.demonMarkTimer = Math.max(0, enemy.demonMarkTimer - dt);
     }
     if (enemy.vortexResistTimer > 0) {
       enemy.vortexResistTimer = Math.max(0, enemy.vortexResistTimer - dt);
@@ -2515,10 +2862,7 @@ export class GameEngine {
       const dy = p.y - z.y;
       if (dx * dx + dy * dy <= z.radius * z.radius) {
         if (p.dashIframesTimer > 0) {
-          if (p.bossTomes.includes('swift_shadow_pact')) {
-            p.dashPerfectBuffTimer = BALANCE_LIMITS.DASH_PERFECT_BUFF_SECONDS;
-          }
-          this.spawnFloatingText(p.x, p.y - 26, 'ESQUIVA', DAWN_PALETTE.cream);
+          this.registerPerfectDashDodge();
         } else {
           this.damagePlayer(sounds);
         }
@@ -2560,10 +2904,7 @@ export class GameEngine {
       const hitDist = BALANCE_LIMITS.PLAYER_HURT_HITBOX_RADIUS + b.radius * 0.75;
       if (dx * dx + dy * dy <= hitDist * hitDist) {
         if (p.dashIframesTimer > 0) {
-          if (p.bossTomes.includes('swift_shadow_pact')) {
-            p.dashPerfectBuffTimer = BALANCE_LIMITS.DASH_PERFECT_BUFF_SECONDS;
-          }
-          this.spawnFloatingText(p.x, p.y - 26, 'ESQUIVA', DAWN_PALETTE.cream);
+          this.registerPerfectDashDodge();
           continue;
         }
         hitPlayer = true;
@@ -3133,10 +3474,11 @@ export class GameEngine {
     chests.length = writeIdx;
   }
 
-  private updateCameraAndEffects(dt: number): void {
+  private updateCameraAndEffects(dt: number, disableLookAhead = false): void {
     const p = this.state.player;
-    const targetCamX = p.x + Math.cos(p.aimAngle) * 34;
-    const targetCamY = p.y + Math.sin(p.aimAngle) * 34;
+    const lookAhead = disableLookAhead ? 0 : 34;
+    const targetCamX = p.x + Math.cos(p.aimAngle) * lookAhead;
+    const targetCamY = p.y + Math.sin(p.aimAngle) * lookAhead;
     const camBlend = Math.min(1, dt * 8.5);
     this.state.cameraX += (targetCamX - this.state.cameraX) * camBlend;
     this.state.cameraY += (targetCamY - this.state.cameraY) * camBlend;

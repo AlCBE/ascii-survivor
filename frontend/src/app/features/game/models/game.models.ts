@@ -6,7 +6,9 @@ export const DAWN_PALETTE = {
   crimson: '#F2506E'
 } as const;
 
-export type HeroId = 'mage' | 'ishamel';
+export type HeroId = 'mage' | 'ishamel' | 'eclipse';
+
+export type EclipseForm = 'angel' | 'demon';
 
 export type MageElement = 'fire' | 'frost' | 'lightning' | 'nature';
 
@@ -187,6 +189,7 @@ export interface InputState {
   analogX?: number;
   analogY?: number;
   autoAim?: boolean;
+  disableCameraLookAhead?: boolean;
 }
 
 export interface VirtualStickState {
@@ -361,6 +364,19 @@ export interface PlayerState {
   mageElementTimer: number;
   lastMageElement: MageElement | null;
   pendingMageElement: MageElement | null;
+  eclipseForm: EclipseForm;
+  eclipseCoinStarter: EclipseForm;
+  eclipseIntroTimer: number;
+  eclipseStanceTime: number;
+  eclipseSwapWindowTimer: number;
+  eclipseSwapRewardClaimed: boolean;
+  eclipseVow: number;
+  eclipseVowArmed: boolean;
+  eclipseUnionTimer: number;
+  eclipseUnionCooldown: number;
+  eclipseAngelTime: number;
+  eclipseDemonTime: number;
+  eclipseCrossProcCooldown: number;
   ammo: number;
   maxAmmo: number;
   isReloading: boolean;
@@ -439,6 +455,8 @@ export interface EnemyState {
   venomTimer: number;
   venomStacks: number;
   venomTickTimer: number;
+  angelMarkTimer: number;
+  demonMarkTimer: number;
   animPhase: number;
   attackAnimTimer: number;
   meleeAnimCooldown: number;
@@ -484,6 +502,8 @@ export interface BulletState {
   isEmpowered?: boolean;
   isDragon?: boolean;
   isDagger?: boolean;
+  eclipseTag?: EclipseForm;
+  fromEclipseTwin?: boolean;
   trailSegmentId?: number;
   hitEnemyIds: number[];
 }

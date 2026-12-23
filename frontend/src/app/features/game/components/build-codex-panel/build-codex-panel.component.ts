@@ -24,6 +24,7 @@ export type CodexTab = 'build' | 'trees' | 'synergies';
 })
 export class BuildCodexPanelComponent {
   readonly mode = input<'in_game' | 'catalog'>('in_game');
+  readonly initialTab = input<CodexTab | null>(null);
   readonly weapon = input<PrimaryWeaponDefinition | null>(null);
   readonly ownedUpgrades = input<readonly CodexUpgradeNode[]>([]);
   readonly ownedBossTomes = input<readonly CodexBossTomeEntry[]>([]);
@@ -39,6 +40,13 @@ export class BuildCodexPanelComponent {
         return 'trees';
       }
       return manual;
+    }
+    const preferred = this.initialTab();
+    if (preferred) {
+      if (this.mode() === 'catalog' && preferred === 'build') {
+        return 'trees';
+      }
+      return preferred;
     }
     return this.mode() === 'in_game' ? 'build' : 'trees';
   });

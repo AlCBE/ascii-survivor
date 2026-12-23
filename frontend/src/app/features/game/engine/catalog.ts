@@ -31,10 +31,22 @@ export const HERO_CATALOG: Record<HeroId, HeroDefinition> = {
     passiveDescription:
       'Sus balas-dragón infligen 100% daño de bala (incluyendo rebotes). Toda la línea de fuego dejada al volar y rebotar quema con 100% Daño de Invocación.',
     accent: 'crimson'
+  },
+  eclipse: {
+    id: 'eclipse',
+    name: 'Aurel & Véspera',
+    tag: 'VOT',
+    title: 'Voto del Eclipse',
+    description:
+      'Dos guardianas que relevan para descansar: Aurel (Ángel) y Véspera (Demonio). Aunque si es necesario lucharan juntos a la par.',
+    passiveName: 'Relevo y Espalda con Espalda',
+    passiveDescription:
+      'Dash releva al compañero (Ángel: +1 perf. y marca Juicio +15% daño; Demonio: empuje, micro-área y marca Ceniza/lento). Llenar el Voto (100) arma 10s disparando juntos en 180° con tus efectos de bala (sin clonar invocaciones).',
+    accent: 'crimson'
   }
 };
 
-export const ALL_HERO_IDS: readonly HeroId[] = ['mage', 'ishamel'];
+export const ALL_HERO_IDS: readonly HeroId[] = ['mage', 'ishamel', 'eclipse'];
 
 export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = {
   revolver: {

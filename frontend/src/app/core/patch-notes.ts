@@ -20,8 +20,42 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-23',
-    title: 'Rebalanceo de Dificultad, Hordas más Densas y Bruto más Rápido',
+    title: 'Aurel & Véspera, Guía Visual de Ramas en Level-Up y Pulido Móvil',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Nuevo héroe dual — Aurel & Véspera (`Voto del Eclipse`):** dos guardianas que se relevan con **Dash** (Aurel: +1 perforación y marca **Juicio** `+15%` daño; Véspera: empuje, micro-área y marca **Ceniza** con ralentización). Al llenar el **Voto (`100`)**, el próximo Dash desata **`10.0s` de Unión 180°** disparando espalda con espalda con **doble arma real** y todos tus efectos de bala (sin clonar invocaciones).',
+          '**Intro cinematográfica de moneda `50/50` (`3.35s`, tiempo congelado):** giro gigante tapando pantalla, pausa estática clara de **`1.0s`** en la cara ganadora y encogimiento fluido hacia la guardiana ya parada en el campo (con el arma oculta durante la moneda para cero solapamiento).',
+          '**Sprites pixel-art propios (`5 colores estrictos`):** 6 frames de caminata/relevo cansado para **Véspera** y **Aurel**, retrato dúo del menú, **Moneda `50/50` de 4 frames**, marcas **Juicio** y **Ceniza** (`1.4x` con aura en suelo), **Sello del Voto A/B**, moneda de relevo flotando sobre la cabeza y avisos épicos de relevo/Unión.',
+          '**Guía visual de Ramas y Combinaciones en Level-Up (estilo *20 Minutes Till Dawn*):** las 3 cartas lado a lado muestran **`RAMA X/4`** (`T1 · T2 · T3`) y, justo debajo sin cambiar pestañas, el árbol horizontal **`T1 ─ T2a/T2b ─ T3`** con estados, efectos y sinergias vinculadas (tamaño fijo sin saltos en PC, hoja dedicada **`VER RAMA`** en móvil vertical/horizontal y botón **`TODAS`** para ver las 13 ramas).'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Pantalla completa horizontal desde el menú:** al tocar **`JUGAR`** en celular se solicita pantalla completa y se encadena el bloqueo horizontal (`landscape`) en Android Chrome (manteniendo rotación virtual en iOS).',
+          '**Cámara estable en celular:** se desactiva el desplazamiento por apuntado (`lookAhead = 0`) en modo táctil para evitar mareos cuando el auto-aim cambia de blanco.',
+          '**Volumen dentro de Pausa:** sliders y botones mute independientes para **`SFX`** y **`MÚS`** directamente en el menú de Pausa.'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          'Limpiados detalles de color en Véspera (píxeles rojos residuales en el rostro, puntos verdes en manga izquierda y huecos del chaleco salvia) tanto en sprites como en el retrato del menú.',
+          'Corregido el solapamiento de cuerpos en la **Unión 180°** con separación de `44 px` / `34 px`, orden 2.5D por profundidad `Y` y doble sombra en el suelo.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.13.4',
+    date: '2026-12-23',
+    title: 'Rebalanceo de Dificultad, Hordas más Densas y Bruto más Rápido',
     sections: [
       {
         kind: 'improved',
