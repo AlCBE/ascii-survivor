@@ -312,6 +312,117 @@ export const GROUND_BURN_2: readonly string[] = [
   '......................................'
 ];
 
+export const GROUND_BURN_MED: readonly string[] = [
+  '...................RR.........................',
+  '..................RRR.........................',
+  '.................RRRR.........................',
+  '........R........RRRR.........................',
+  '.......R........RRRRR..................R......',
+  '.......R.........RRRRR.................R......',
+  '.......R..........RRRRR.......................',
+  '..................RRRRRR...RR....R............',
+  '............R.....RRRRRRR..RR.....R...........',
+  '............RR.....RRRRRRRRRR....RRRR.........',
+  '...........RRR....RRRCRRRRRRR....RRRR.........',
+  '..........RRRRRRRRRRRCRRRRRRR....RRRRR........',
+  '.........RRRRRRRRRRRRCRRRRRRR....RRRRR........',
+  '.........RRRRRRRRRRRRCCRRRRRR....RRRRR...R....',
+  '....RR..RRRCRRRRRRRCCCCRRCRRRR..RRRRRR...RR...',
+  '....RRRRRRRCCRRRRRCCCCRCCCRRRRRRRRCCRR..RRR...',
+  '...RRRRRRRCCCRRRRRCCCCRRCCRRRRRRRCCRRRRRRRR...',
+  '...RRRRRRCCCSSRRRCCCCRSRRSRRRRRRCCCCRRRRRRR...',
+  '...RRCCCRRCSSSRRRRCCCRSSSSSSRRCCCCCRRRRRRC....',
+  '..RRRRCCRRVVVRRRSSSCCRSVSSSSRRCCCCRRRRRRCRR...',
+  '..VSRRRCRSSVRRRRRSSSRRVSSSSSSSSCCRRVVSRRRRR.S.',
+  'VSSSSSRRRRSSVVSVRRSVVVVVVRRRRSSRRRRVVVVSRRRSSV',
+  '.SSSSSVVSSSSSRRVVSSVVVVVRVRRRSSRRSSSVSSSSSSSS.',
+  '....SSSSSSSSSVVVSSSVVSRRSVVSVSSSVSSSSSSSSSS...',
+  '........SVVVSVVVSSSSSVSVVVVSVVVVVVVSSS........',
+  '......SSSSSSVV...SSSSSSSSSSSSS.....SSSS.......'
+];
+
+export const GROUND_BURN_SMALL: readonly string[] = [
+  '....................R.....................',
+  '....................RR....................',
+  '....................RR....................',
+  '...................RRR....................',
+  '..................RRRR....................',
+  '.................RRRR.....................',
+  '................RRRRR.....................',
+  '.........R......RRCR......................',
+  '........RR.....RRCCR......................',
+  '.......RR......RRCCRR............R........',
+  '......RRR.....SRRRCCRR....SS....RRR.......',
+  '......RRR...SSSVRCCCCRRSSS.SS...RRR.......',
+  '......RCCRSSVVVSSSCCCRSSSSSSSS.RRCR.......',
+  '......RRCCRSSSVSSSSSSSSSRVVVSSRRCC........',
+  '....VSVRCCCSSSSSSSSSSSSRRVVVVSRCCRRVVS....',
+  '..SSSVVRRCCRSSSSSVVSRRRSSVSVVSRCRRVSVSSS..',
+  'S.SSSSVVVRRSVVRRVVVVSVVVVVVSVSRSSVSVSSSS.V',
+  '.SSSVSSSSSSVSSSRVVSSVVVVVVVVVVVVVSSSSSS...',
+  '.....SSSSSSVVVVVSSSSVVVSSVVVVVSVVVVS......',
+  '.....SS...VVVSSSSSVVVSVVSSSVVVS.VSS.......'
+];
+
+export const GROUND_BURN_CHAR: readonly string[] = [
+  '.......................VVVVVV...................',
+  '.............VVVVV...VVSSSSSSV.VVVV.............',
+  '...........VVSSSSSVVVVSSSSSSSVVSSSSVVV...VV.....',
+  '.........VVSSSSSSSSSSSVVVVSSSVVVVSSSSVVV..VV....',
+  '...VVVV..VVVVSSVVVSSSVRVSSSVVSSSSSSSSSSSV.......',
+  '..VVVV.....VVVSSSSVVVRVSSSSSSSSVSSSVVVVVV.......',
+  '........VVVRVVVVVVVRRVVSSSSSSVVVVVVRRRVVVVV.....',
+  '.....VVVSSSVRRRRRRRVVSSSSSSSSSSSVVRVVVSSSSVVV...',
+  '..VVVVSSSVVSVVVVVVRRVVVVVVSSSSSSVRVVSSSVSSSSSV..',
+  '.VSSSSSSSSVVSSSSSSVVSVVVVVVVVVVRRVVVVSSSVVSSSSV.',
+  'VSSSSSSVVVSSSSSSVVVVVVRRRRSSRRRVVVRRRVVVSSSSSSVV',
+  'VVVSSSSSSSVVVVSSSSSVVRVVVVVSVVVSSSSVVRRRVSSSVVVV',
+  '.VVVVVVVVVSSSSVSSSVVRVVVVVVVSVSSSSSSSVVSSVVVVV..',
+  '..VVVVVSSSSSSSVVVVRRVSSSVVSSVSVSSSSSSSSSVSVVV...',
+  '......VSSSSSSVSRRRRSVSSSSVSSVSRVVVVSSSSSVVV.....',
+  '.....VSSSSSSVSVVVSVRSVVVSSSSSVVSRRVSSSSSVVV..VV.',
+  '.....VVVVVVVVSVSSSSSVRRVSSSSSSSSVVVVVVVVVV......',
+  '..VVV..VVVVVSVSSSSSSSVSRVSSSSSVVV..VVVVV........',
+  '...VVV......VVSSSSSSSSSVVVVVVVVVVV..............',
+  '............VVVVSSSSSSSVVVVVVVVV.....VVVV.......',
+  '..............VVVVVVVVVV...........VVVVVVV......',
+  '................VVVVVVV.............VVVV........'
+];
+
+export const GROUND_BURN_ASH: readonly string[] = [
+  '..................................S.......',
+  '...............................SS.........',
+  '.............................SSS..........',
+  '..............................SSS.........',
+  '................................SS........',
+  '................................SSS.......',
+  '..............................SSSSS.......',
+  '...........................SSSSSSS........',
+  '.........................SSSSSSSS.........',
+  '.........................SSS..............',
+  '.........................SS...............',
+  '.........................SS...............',
+  '..........................S...............',
+  '................SSSSSS....................',
+  '..............SSSSSSSSSS..................',
+  '.....V...VSSSSSSSSSSVSSSSSSSSSSS..........',
+  '........SSSSSSRVVVVVSSSSSVSSSSSSV.........',
+  '....SSSSSSSSVVRRVVVSSSVVSSSSSSSSSSS.......',
+  '..SSSSSSSSVVVVSVVSSSVVSSVVSSSSVVSSSSSSS...',
+  '.SSSSSSSVVVVSVVVVVVSSSSVVVVRVVVSSVVSSSSSS.',
+  'SSSSSSSSSSSSSSSSSSVVSVVVVVRVVVVVSSSSSSSSSS',
+  '.SSSSSSSSSSSSVVSSSSSVVVVVVVVSVVVVSSSSSS...',
+  '....SSSSSSVVSSSSSSVVSSVSVVVVVVVSSSSSS.....',
+  '........SSSSSSSSSVSSSSSSSSSSSSSSSSS...SS..',
+  '......S..SSSSSSSSSSSSSSSSSSSSSSS..........'
+];
+
 export const ISHAMEL_SPRITE_FRAMES = [ISHAMEL_SPRITE_0, ISHAMEL_SPRITE_1, ISHAMEL_SPRITE_2] as const;
 export const DRAGON_BULLET_FRAMES = [DRAGON_BULLET_0, DRAGON_BULLET_1, DRAGON_BULLET_2] as const;
 export const GROUND_BURN_FRAMES = [GROUND_BURN_0, GROUND_BURN_1, GROUND_BURN_2] as const;
+export const GROUND_BURN_EXTINCTION_SPRITES = {
+  med: GROUND_BURN_MED,
+  small: GROUND_BURN_SMALL,
+  char: GROUND_BURN_CHAR,
+  ash: GROUND_BURN_ASH
+} as const;

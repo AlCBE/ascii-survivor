@@ -9,6 +9,7 @@ import {
 } from '../models/game.models';
 import {
   DRAGON_BULLET_FRAMES,
+  GROUND_BURN_EXTINCTION_SPRITES,
   GROUND_BURN_FRAMES,
   ISHAMEL_SPRITE_FRAMES
 } from './ishamel-sprites';
@@ -23,7 +24,8 @@ import {
   GRIMOIRE_CLOSED,
   GRIMOIRE_FLIP_FRAMES,
   GRIMOIRE_OPEN,
-  MAGE_HOLO_GRIDS
+  MAGE_HOLO_GRIDS,
+  ROOT_ZONE_SPRITES
 } from './mage-sprites';
 
 /**
@@ -51,7 +53,7 @@ const TRAIL_NODE_SPACING_PX = 16;
 const MAX_TRAIL_NODES_PER_SEGMENT = 36;
 const ESTIMATED_DRAGON_SPEED_PX_S = 620;
 const FIRE_NODE_BURN_RATIO = 0.56; // ~1.23s de llama activa por punto (de viva → media → fueguito)
-const FIRE_NODE_CHAR_SECONDS = 0.34; // rescoldo/suelo carbonizado caliente antes de volver a piso normal
+const FIRE_NODE_CHAR_SECONDS = 0.54; // ~0.27s de placas agrietadas calientes + ~0.27s de ceniza y humo disipándose
 
 interface TrailNodeState {
   readonly fireLife: number; // 1 → 0 (llama viva → pequeña)
@@ -176,6 +178,14 @@ class HeroCharacterSpriteCache {
 
   getBurnSprite(frameIndex: number): HTMLCanvasElement | null {
     return this.getFrame('burn', GROUND_BURN_FRAMES, frameIndex, false);
+  }
+
+  getBurnExtinctionSprite(stage: 'med' | 'small' | 'char' | 'ash'): HTMLCanvasElement | null {
+    return this.getSingleSprite(`burn_ext:${stage}`, GROUND_BURN_EXTINCTION_SPRITES[stage]);
+  }
+
+  getRootSprite(stage: 'sprout' | 'full' | 'wilt' | 'snare'): HTMLCanvasElement | null {
+    return this.getSingleSprite(`root:${stage}`, ROOT_ZONE_SPRITES[stage]);
   }
 
   getFireballSprite(frameIndex: number): HTMLCanvasElement | null {
@@ -373,6 +383,28 @@ export function drawDragonBullet(
   ctx.restore();
 }
 
+function drawPixelSpriteFlipped(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLCanvasElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  cx: number,
+  cy: number,
+  flipX: boolean
+): void {
+  if (!flipX) {
+    ctx.drawImage(sprite, cx + dx, cy + dy, dw, dh);
+    return;
+  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(-1, 1);
+  ctx.drawImage(sprite, dx, dy, dw, dh);
+  ctx.restore();
+}
+
 /** Suelo carbonizado y rescoldos punto por punto (debajo de entidades, del inicio al final). */
 export function drawFireTrails(
   ctx: CanvasRenderingContext2D,
@@ -386,6 +418,7 @@ export function drawFireTrails(
   if (trails.length === 0) return;
 
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < trails.length; i++) {
     const seg = trails[i];
     const x1 = seg.x1 - camX;
@@ -405,6 +438,7 @@ export function drawFireTrails(
     const stepLen = stepCount > 1 ? fullLen / (stepCount - 1) : 0;
     const segAge = Math.max(0, seg.maxLife - seg.life);
     const baseW = Math.max(12, Math.round(seg.halfWidth * 1.9));
+    const charSprite = heroCache.getBurnExtinctionSprite('char');
 
     for (let n = 0; n < stepCount; n++) {
       const dist = n * stepLen;
@@ -415,22 +449,35 @@ export function drawFireTrails(
       const nx = Math.round(x1 + dx * u);
       const ny = Math.round(y1 + dy * u);
 
-      // Marca carbonizada persistente solo mientras ese punto siga caliente o en llamas
-      ctx.globalAlpha = 0.56 * node.charLife;
+      if (node.fireLife <= 0) {
+        const floorSprite =
+          node.charLife > 0.48 ? charSprite : heroCache.getBurnExtinctionSprite('ash');
+        if (floorSprite) {
+          ctx.globalAlpha = 0.52 * node.charLife;
+          drawPixelSpriteFlipped(
+            ctx,
+            floorSprite,
+            -Math.round(floorSprite.width * 0.5),
+            -Math.round(floorSprite.height * 0.5),
+            floorSprite.width,
+            floorSprite.height,
+            nx,
+            ny,
+            (n & 1) === 1
+          );
+          continue;
+        }
+      }
+
+      // Marca carbonizada discreta bajo las llamas vivas
+      ctx.globalAlpha = 0.48 * node.charLife;
       ctx.fillStyle = DAWN_PALETTE.void;
-      ctx.fillRect(nx - (baseW >> 1), ny - (baseW >> 1), baseW, baseW);
+      ctx.fillRect(nx - (baseW >> 1), ny - (baseW >> 1) + 2, baseW, Math.max(8, baseW - 6));
 
-      // Borde de ceniza tibia
-      ctx.globalAlpha = 0.28 * node.charLife;
+      ctx.globalAlpha = 0.24 * node.charLife;
       ctx.fillStyle = DAWN_PALETTE.slate;
-      const ashW = Math.max(8, baseW - 6);
-      ctx.fillRect(nx - (ashW >> 1), ny - (ashW >> 1), ashW, ashW);
-
-      // Rescoldo carmesí bajo la llama o enfriándose tras apagarse
-      ctx.globalAlpha = (node.fireLife > 0 ? 0.45 : 0.22) * node.charLife;
-      ctx.fillStyle = DAWN_PALETTE.crimson;
-      const hotW = node.fireLife > 0 ? Math.max(8, baseW - 8) : Math.max(4, Math.round((baseW - 10) * node.charLife));
-      ctx.fillRect(nx - (hotW >> 1), ny - (hotW >> 1), hotW, hotW);
+      const ashW = Math.max(8, baseW - 8);
+      ctx.fillRect(nx - (ashW >> 1), ny - (ashW >> 1) + 2, ashW, Math.max(6, ashW - 6));
     }
   }
   ctx.restore();
@@ -518,45 +565,103 @@ export function drawFireTrailsEmissive(
       const nx = Math.round(x1 + dx * u);
       const ny = Math.round(y1 + dy * u);
 
-      // Etapa A: suelo carbonizado caliente (tras apagarse el fueguito)
+      // Etapa A: apagado final pixel-art (placas agrietadas calientes -> ceniza y humo enfriándose)
       if (node.fireLife <= 0) {
-        ctx.globalAlpha = 0.38 * node.charLife;
-        ctx.fillStyle = DAWN_PALETTE.void;
-        ctx.fillRect(nx - 6, ny - 4, 12, 8);
-        const pulse = 0.4 + 0.6 * Math.abs(Math.sin(t * 9 + seg.id + n * 1.7));
-        ctx.globalAlpha = 0.5 * node.charLife * pulse;
-        ctx.fillStyle = DAWN_PALETTE.crimson;
-        ctx.fillRect(nx - 2, ny - 1, 4, 3);
+        if (node.charLife > 0.48) {
+          const charSprite = heroCache.getBurnExtinctionSprite('char');
+          const pulse = 0.72 + 0.28 * Math.abs(Math.sin(t * 9 + seg.id + n * 1.7));
+          ctx.globalAlpha = 0.85 * Math.min(1, (node.charLife - 0.3) / 0.7) * pulse;
+          if (charSprite) {
+            drawPixelSpriteFlipped(
+              ctx,
+              charSprite,
+              -Math.round(charSprite.width * 0.5),
+              -Math.round(charSprite.height * 0.5),
+              charSprite.width,
+              charSprite.height,
+              nx,
+              ny,
+              (n & 1) === 1
+            );
+          } else {
+            ctx.fillStyle = DAWN_PALETTE.void;
+            ctx.fillRect(nx - 6, ny - 4, 12, 8);
+            ctx.fillStyle = DAWN_PALETTE.crimson;
+            ctx.fillRect(nx - 2, ny - 1, 4, 3);
+          }
+        } else {
+          const ashSprite = heroCache.getBurnExtinctionSprite('ash');
+          const ashRatio = Math.max(0, node.charLife / 0.48);
+          const driftY = Math.round((1 - ashRatio) * 3);
+          ctx.globalAlpha = 0.82 * ashRatio;
+          if (ashSprite) {
+            drawPixelSpriteFlipped(
+              ctx,
+              ashSprite,
+              -Math.round(ashSprite.width * 0.5),
+              -ashSprite.height + 8 - driftY,
+              ashSprite.width,
+              ashSprite.height,
+              nx,
+              ny,
+              (n & 1) === 0
+            );
+          } else {
+            ctx.fillStyle = DAWN_PALETTE.slate;
+            ctx.fillRect(nx - 5, ny - 2 - driftY, 10, 4);
+          }
+        }
         continue;
       }
 
-      // Etapa B: pequeños fueguitos apagándose lentamente (0 < fireLife <= 0.34)
+      // Etapa B: pequeños fueguitos pixel-art apagándose lentamente (0 < fireLife <= 0.34)
       if (node.fireLife <= 0.34) {
-        const flicker = Math.round(Math.abs(Math.sin(t * 14 + seg.id + n * 2.3)) * 3);
-        const fAlpha = Math.max(0.28, node.fireLife / 0.34);
-        ctx.globalAlpha = 0.42 * fAlpha;
-        ctx.fillStyle = DAWN_PALETTE.void;
-        ctx.fillRect(nx - 5, ny - 1, 10, 5);
-        ctx.globalAlpha = 0.78 * fAlpha;
-        ctx.fillStyle = DAWN_PALETTE.crimson;
-        ctx.fillRect(nx - 3, ny - 4 - flicker, 6, 6 + flicker);
-        ctx.fillStyle = DAWN_PALETTE.cream;
-        ctx.fillRect(nx - 1, ny - 2 - Math.max(0, flicker - 1), 2, 3);
+        const smallSprite = heroCache.getBurnExtinctionSprite('small');
+        const fAlpha = Math.max(0.32, node.fireLife / 0.34);
+        ctx.globalAlpha = 0.88 * fAlpha;
+        if (smallSprite) {
+          drawPixelSpriteFlipped(
+            ctx,
+            smallSprite,
+            -Math.round(smallSprite.width * 0.5),
+            -smallSprite.height + 6,
+            smallSprite.width,
+            smallSprite.height,
+            nx,
+            ny,
+            ((n + Math.floor(t * 4)) & 1) === 0
+          );
+        } else {
+          ctx.fillStyle = DAWN_PALETTE.crimson;
+          ctx.fillRect(nx - 3, ny - 5, 6, 7);
+          ctx.fillStyle = DAWN_PALETTE.cream;
+          ctx.fillRect(nx - 1, ny - 3, 2, 3);
+        }
         continue;
       }
 
-      // Etapa C: llama media bajando (0.34 < fireLife <= 0.66)
+      // Etapa C: llama media pixel-art bajando (0.34 < fireLife <= 0.66)
       if (node.fireLife <= 0.66) {
-        const sway = Math.round(Math.sin(t * 12 + seg.id + n * 1.9) * 2);
-        const flicker = Math.round(Math.abs(Math.sin(t * 15 + n * 2.1)) * 4);
-        ctx.globalAlpha = 0.44;
-        ctx.fillStyle = DAWN_PALETTE.void;
-        ctx.fillRect(nx - 7, ny - 1, 14, 6);
-        ctx.globalAlpha = 0.74;
-        ctx.fillStyle = DAWN_PALETTE.crimson;
-        ctx.fillRect(nx - 5 + sway, ny - 8 - flicker, 10, 10 + flicker);
-        ctx.fillStyle = DAWN_PALETTE.cream;
-        ctx.fillRect(nx - 2 + sway, ny - 4 - (flicker >> 1), 4, 5);
+        const medSprite = heroCache.getBurnExtinctionSprite('med');
+        ctx.globalAlpha = 0.82;
+        if (medSprite) {
+          drawPixelSpriteFlipped(
+            ctx,
+            medSprite,
+            -Math.round(medSprite.width * 0.5),
+            -medSprite.height + 6,
+            medSprite.width,
+            medSprite.height,
+            nx,
+            ny,
+            ((n + Math.floor(t * 6)) & 1) === 1
+          );
+        } else {
+          ctx.fillStyle = DAWN_PALETTE.crimson;
+          ctx.fillRect(nx - 5, ny - 8, 10, 10);
+          ctx.fillStyle = DAWN_PALETTE.cream;
+          ctx.fillRect(nx - 2, ny - 4, 4, 5);
+        }
         continue;
       }
 
@@ -564,27 +669,17 @@ export function drawFireTrailsEmissive(
       const burnFrame = heroCache.getBurnSprite((burnBaseIdx + n) % GROUND_BURN_FRAMES.length);
       if (burnFrame) {
         ctx.globalAlpha = 0.72;
-        if ((n & 1) === 1) {
-          ctx.save();
-          ctx.translate(nx, ny);
-          ctx.scale(-1, 1);
-          ctx.drawImage(
-            burnFrame,
-            -Math.round(burnFrame.width * 0.5),
-            -burnFrame.height + 6,
-            burnFrame.width,
-            burnFrame.height
-          );
-          ctx.restore();
-        } else {
-          ctx.drawImage(
-            burnFrame,
-            nx - Math.round(burnFrame.width * 0.5),
-            ny - burnFrame.height + 6,
-            burnFrame.width,
-            burnFrame.height
-          );
-        }
+        drawPixelSpriteFlipped(
+          ctx,
+          burnFrame,
+          -Math.round(burnFrame.width * 0.5),
+          -burnFrame.height + 6,
+          burnFrame.width,
+          burnFrame.height,
+          nx,
+          ny,
+          (n & 1) === 1
+        );
       } else {
         ctx.globalAlpha = 0.72;
         ctx.fillStyle = DAWN_PALETTE.crimson;
@@ -686,7 +781,7 @@ export function getBoltImpactSprite(kind: 'diag' | 'star' | 'pillar'): HTMLCanva
   return heroCache.getBoltSprite(kind);
 }
 
-/** Zonas de Raíces del Pantano (Naturaleza — Mago Errante) con brote radial progresivo en 0.25s. */
+/** Zonas de Raíces del Pantano (Naturaleza — Mago Errante) con 3 sprites pixel-art Nano Banana (brote → plena → marchita). */
 export function drawRootZones(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
@@ -699,50 +794,70 @@ export function drawRootZones(
   if (roots.length === 0) return;
 
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < roots.length; i++) {
     const z = roots[i];
-    const sx = z.x - camX;
-    const sy = z.y - camY;
-    if (sx < -z.radius - 20 || sx > width + z.radius + 20 || sy < -z.radius - 20 || sy > height + z.radius + 20) {
+    const sx = Math.round(z.x - camX);
+    const sy = Math.round(z.y - camY);
+    if (sx < -z.radius - 24 || sx > width + z.radius + 24 || sy < -z.radius - 24 || sy > height + z.radius + 24) {
       continue;
     }
 
     const age = Math.max(0, z.maxLife - z.life);
-    const grow = Math.min(1, 0.2 + (age / 0.25) * 0.8);
-    const radius = z.radius * grow;
-    const lifeRatio = Math.max(0.1, z.life / Math.max(0.01, z.maxLife));
-    ctx.globalAlpha = 0.24 * lifeRatio;
+    const stage: 'sprout' | 'full' | 'wilt' =
+      age < 0.32 ? 'sprout' : z.life <= 0.55 ? 'wilt' : 'full';
+    const sprite = heroCache.getRootSprite(stage);
+    const lifeAlpha =
+      stage === 'sprout'
+        ? Math.min(1, 0.45 + (age / 0.32) * 0.55)
+        : stage === 'wilt'
+          ? Math.max(0.15, z.life / 0.55)
+          : 0.94;
+
+    // Halo salvia sutil que marca con precisión el radio de la hitbox
+    ctx.globalAlpha = 0.14 * lifeAlpha;
     ctx.fillStyle = DAWN_PALETTE.sage;
     ctx.beginPath();
-    ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+    ctx.arc(sx, sy, z.radius * (stage === 'sprout' ? 0.55 + (age / 0.32) * 0.45 : 1), 0, Math.PI * 2);
     ctx.fill();
 
-    // Zarzas radiales pixeladas en #57705D + espinas #252130
-    ctx.globalAlpha = 0.78 * lifeRatio;
-    for (let b = 0; b < 8; b++) {
-      const a = (b / 8) * Math.PI * 2 + (i * 0.45);
-      for (let step = 1; step <= 6; step++) {
-        const dist = (radius * step) / 6;
-        const wiggle = Math.sin(step * 1.6 + b) * 4;
-        const rx = Math.round(sx + Math.cos(a) * dist - Math.sin(a) * wiggle);
-        const ry = Math.round(sy + Math.sin(a) * dist + Math.cos(a) * wiggle);
-        ctx.fillStyle = step % 2 === 0 ? DAWN_PALETTE.void : DAWN_PALETTE.sage;
-        ctx.fillRect(rx - 2, ry - 2, 4, 4);
-      }
+    if (sprite) {
+      // Escala entera 2× (Ley de Texel Único: cero mixels)
+      const dw = sprite.width * 2;
+      const dh = sprite.height * 2;
+      ctx.globalAlpha = lifeAlpha;
+      drawPixelSpriteFlipped(
+        ctx,
+        sprite,
+        -Math.round(dw * 0.5),
+        -Math.round(dh * 0.5),
+        dw,
+        dh,
+        sx,
+        sy,
+        (i & 1) === 1
+      );
+    } else {
+      ctx.globalAlpha = 0.72 * lifeAlpha;
+      ctx.fillStyle = DAWN_PALETTE.sage;
+      ctx.fillRect(sx - 16, sy - 4, 32, 8);
     }
 
-    // Esporas crema discretas
-    ctx.fillStyle = DAWN_PALETTE.cream;
-    for (let k = 0; k < 5; k++) {
-      const ka = k * 1.3 + state.elapsedSeconds * 0.6;
-      const kd = radius * (0.35 + (k % 3) * 0.22);
-      ctx.fillRect(Math.round(sx + Math.cos(ka) * kd), Math.round(sy + Math.sin(ka) * kd), 2, 2);
+    // Esporas crema discretas orbitando suavemente mientras está plena
+    if (stage === 'full') {
+      ctx.globalAlpha = 0.75 * lifeAlpha;
+      ctx.fillStyle = DAWN_PALETTE.cream;
+      for (let k = 0; k < 5; k++) {
+        const ka = k * 1.3 + state.elapsedSeconds * 0.65 + i * 0.4;
+        const kd = z.radius * (0.35 + (k % 3) * 0.22);
+        ctx.fillRect(Math.round(sx + Math.cos(ka) * kd), Math.round(sy + Math.sin(ka) * kd * 0.78), 2, 2);
+      }
     }
   }
   ctx.restore();
 }
 
-/** Enredadera visual en los pies de un enemigo inmovilizado por Naturaleza. */
+/** Enredadera pixel-art de zarzas abrazando los pies de un enemigo inmovilizado por Naturaleza. */
 export function drawEnemyRootOverlay(
   ctx: CanvasRenderingContext2D,
   enemy: EnemyState,
@@ -751,11 +866,25 @@ export function drawEnemyRootOverlay(
 ): void {
   if (enemy.rootTimer <= 0) return;
   const rx = Math.round(sx);
-  const ry = Math.round(sy + enemy.radius * 0.55);
+  const ry = Math.round(sy + enemy.radius * 0.62);
+  const snareSprite = heroCache.getRootSprite('snare');
+  if (snareSprite) {
+    ctx.imageSmoothingEnabled = false;
+    drawPixelSpriteFlipped(
+      ctx,
+      snareSprite,
+      -Math.round(snareSprite.width * 0.5),
+      -Math.round(snareSprite.height * 0.55),
+      snareSprite.width,
+      snareSprite.height,
+      rx,
+      ry,
+      (enemy.id & 1) === 1
+    );
+    return;
+  }
   ctx.fillStyle = DAWN_PALETTE.sage;
   ctx.fillRect(rx - 10, ry - 2, 20, 4);
-  ctx.fillRect(rx - 12, ry - 5, 4, 5);
-  ctx.fillRect(rx + 8, ry - 5, 4, 5);
   ctx.fillStyle = DAWN_PALETTE.cream;
   ctx.fillRect(rx - 2, ry - 1, 4, 2);
 }

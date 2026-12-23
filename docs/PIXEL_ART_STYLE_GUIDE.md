@@ -112,6 +112,20 @@ Para evitar que la IA deforme a los personajes entre 8–12 frames:
 - Cada criatura usa **solo 2 frames base** (`frame_0` pose neutra, `frame_1` paso/aleteo/pulso sutil de 1–2 píxeles) con exactamente la misma cabeza, ojos y contorno superior.
 - El resto del *game feel* lo agrega `CanvasRenderer`: balanceo rítmico (`sin`), leve *squash & stretch* en embestidas, inclinación por velocidad, flash de impacto `#F3D7BF` y tinte de quemadura/escarcha dentro de la paleta.
 
+### 4.5 Estándar Híbrido de Animaciones (Nano Banana vs. Código Procedural)
+Para mantener coherencia visual en todos los efectos del juego, todo VFX sigue esta regla fija de 2 capas:
+
+| Tipo de Efecto | Fuente Obligatoria | Ejemplos en ASCII SURVIVOR |
+| :--- | :--- | :--- |
+| **Geométrico / Matemático** (simetría, órbitas, arcos, luz, UI) | **Código procedural** (`CanvasRenderer`) | *Vórtice Lunar* (agujero negro, disco inclinado y órbitas), arcos eléctricos, halos, ondas expansivas y puntero móvil |
+| **Orgánico / Ilustrativo** (siluetas vivas, fuego, raíces, ceniza, humo) | **Sprites Nano Banana `1:1`** (cuantizados a 5 colores, alfa binario) | *Ishamel*, bala-dragón, **camino de fuego y apagado completo** (`vivo → llama media → fueguitos → grietas → ceniza/humo`), **Raíces del Pantano** (`brote → plena → marchita + atadura`), enemigos y jefes |
+
+**4 Reglas Obligatorias de Consistencia:**
+1. **Ciclo completo en sprites:** si un efecto orgánico nace con sprite Nano Banana, **todas sus etapas** (entrada, pleno, transición y apagado final) deben usar sprites — **prohibido** rellenar etapas con rectángulos `fillRect` (los `fillRect` solo se permiten como fallback en tests sin DOM de `<canvas>`).
+2. **Separación de capas:** el sprite aporta la silueta orgánica; el código aporta el movimiento/energía (espejo alterno, secuencia temporal, chispas `1–2 px`, opacidad suave y deriva).
+3. **Texel y FPS uniformes:** escala entera `1×` o `2×` sin mixels (`imageSmoothingEnabled = false`); `8–12 FPS` en fuego/raíces/humo y `14–16 FPS` en aleteos rápidos.
+4. **Cero desborde de paleta por familia:** cuando una lámina tiene naturaleza (verde `#57705D`) y fuego (carmesí `#F2506E`), prohibir píxeles cruzados residuales de compresión JPEG (`R` en raíces / `G` en fuego).
+
 ---
 
 ## 5. Reglas de Operación para Nano Banana (Ingeniería de Prompts)

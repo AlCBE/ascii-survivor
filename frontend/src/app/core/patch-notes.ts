@@ -19,9 +19,25 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-23',
+    title: 'Sprites Pixel-Art de Raíces del Pantano y Apagado Final de Ishamel',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'improved',
+        label: 'ARTE',
+        items: [
+          '**Raíces del Pantano (Mago Errante):** reemplazadas las líneas y barras provisionales por **4 sprites pixel-art de Nano Banana** en estrictos 5 colores (`brote → maraña radial → marchita` a escala entera `2×` + **enredadera de zarzas** abrazando los pies de enemigos inmovilizados).',
+          '**Apagado final del camino dracónico (Ishamel):** reemplazados los rectángulos de las etapas medias/finales por **4 sprites pixel-art de Nano Banana** (`llama media → fueguitos chicos → placas agrietadas calientes → ceniza y humo`), extendiendo suavemente el enfriamiento (`0.34s → 0.54s`) para una disipación fluida sin saltos visuales.',
+          'Documentado en `docs/PIXEL_ART_STYLE_GUIDE.md` (§4.5) el **estándar híbrido de animaciones**: efectos geométricos/matemáticos en código (*Vórtice Lunar*, arcos, halos) y ciclos orgánicos completos en sprites `1:1` de Nano Banana.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.13.1',
     date: '2026-12-22',
     title: 'Menú Demoníaco sin Recuadros y Mapa Gótico Vivo en Movimiento',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'improved',

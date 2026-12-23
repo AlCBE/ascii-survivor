@@ -4,6 +4,7 @@ import { GameEngine } from '../engine/game-engine';
 import { DAWN_PALETTE } from '../models/game.models';
 import {
   DRAGON_BULLET_FRAMES,
+  GROUND_BURN_EXTINCTION_SPRITES,
   GROUND_BURN_FRAMES,
   ISHAMEL_SPRITE_FRAMES
 } from './ishamel-sprites';
@@ -18,7 +19,8 @@ import {
   GRIMOIRE_CLOSED,
   GRIMOIRE_FLIP_FRAMES,
   GRIMOIRE_OPEN,
-  MAGE_HOLO_GRIDS
+  MAGE_HOLO_GRIDS,
+  ROOT_ZONE_SPRITES
 } from './mage-sprites';
 import {
   ISHAMEL_PORTRAIT_GRID,
@@ -119,6 +121,19 @@ describe('hero-character-renderer', () => {
         expect(ISHAMEL_SPRITE_FRAMES[fi][y].slice(15, 24)).toBe(base[y].slice(15, 24));
       }
     }
+
+    // Secuencia de apagado pixel-art de Ishamel: estrictos V/S/C/R (sin G residual) y dimensiones uniformes
+    const fireOnlySymbols = new Set(['.', 'V', 'S', 'C', 'R']);
+    for (const grid of Object.values(GROUND_BURN_EXTINCTION_SPRITES)) {
+      const w = grid[0].length;
+      expect(grid.length).toBeGreaterThanOrEqual(20);
+      for (const row of grid) {
+        expect(row.length).toBe(w);
+        for (const ch of row) {
+          expect(fireOnlySymbols.has(ch)).toBe(true);
+        }
+      }
+    }
   });
 
   it('spritesMagoGrimorioYHechizos_SoloUsanLosCincoColoresOficiales', () => {
@@ -138,11 +153,15 @@ describe('hero-character-renderer', () => {
       FROST_CRACK,
       BOLT_DIAG,
       BOLT_STAR,
-      BOLT_PILLAR
+      BOLT_PILLAR,
+      ROOT_ZONE_SPRITES.sprout,
+      ROOT_ZONE_SPRITES.full,
+      ROOT_ZONE_SPRITES.wilt,
+      ROOT_ZONE_SPRITES.snare
     ];
 
-    // Act & Assert: 18 sprites pixel-art con paleta estricta de 5 colores
-    expect(allGrids.length).toBe(18);
+    // Act & Assert: 22 sprites pixel-art con paleta estricta de 5 colores (sin carmesí en raíces)
+    expect(allGrids.length).toBe(22);
     for (const grid of allGrids) {
       expect(grid.length).toBeGreaterThan(10);
       const width = grid[0].length;
@@ -150,6 +169,14 @@ describe('hero-character-renderer', () => {
         expect(row.length).toBe(width);
         for (const ch of row) {
           expect(allowedSymbols.has(ch)).toBe(true);
+        }
+      }
+    }
+    const natureSymbols = new Set(['.', 'V', 'S', 'G', 'C']);
+    for (const grid of Object.values(ROOT_ZONE_SPRITES)) {
+      for (const row of grid) {
+        for (const ch of row) {
+          expect(natureSymbols.has(ch)).toBe(true);
         }
       }
     }
@@ -309,7 +336,7 @@ describe('hero-character-renderer', () => {
   });
 
   it('drawFireTrailsEmissive_RenderizaTodasLasEtapasEnPaletaCincoColores', () => {
-    // Arrange: una línea larga (400 px) a mitad de vida muestra simultáneamente carbón, fueguitos y llama viva
+    // Arrange: una línea larga (460 px) muestra simultáneamente ceniza, grietas, fueguitos, llama media y llama viva
     const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'ishamel');
     const state = engine.getState() as {
       elapsedSeconds: number;
@@ -324,24 +351,45 @@ describe('hero-character-renderer', () => {
         life: number;
         maxLife: number;
       }[];
+      rootZones: { x: number; y: number; radius: number; life: number; maxLife: number }[];
     };
     state.elapsedSeconds = 1.25;
-    state.fireTrails.push({
-      id: 9,
-      bulletId: 10,
-      x1: 0,
-      y1: 50,
-      x2: 400,
-      y2: 50,
-      halfWidth: 11,
-      life: 0.9,
-      maxLife: 2.2
-    });
+    state.fireTrails.push(
+      {
+        id: 9,
+        bulletId: 10,
+        x1: 0,
+        y1: 50,
+        x2: 560,
+        y2: 50,
+        halfWidth: 11,
+        life: 0.9,
+        maxLife: 2.2
+      },
+      {
+        id: 10,
+        bulletId: 11,
+        x1: 0,
+        y1: 120,
+        x2: 120,
+        y2: 120,
+        halfWidth: 11,
+        life: 0.6,
+        maxLife: 2.2
+      }
+    );
+    state.rootZones.push(
+      { x: 100, y: 200, radius: 68, life: 2.5, maxLife: 2.6 }, // sprout
+      { x: 260, y: 200, radius: 68, life: 1.5, maxLife: 2.6 }, // full
+      { x: 420, y: 200, radius: 68, life: 0.3, maxLife: 2.6 }  // wilt
+    );
     const rec = createRecordedCtx();
 
     // Act
     drawFireTrails(rec.ctx, engine.getState(), 0, 0, 800, 600);
     drawFireTrailsEmissive(rec.ctx, engine.getState(), 0, 0, 800, 600);
+    drawRootZones(rec.ctx, engine.getState(), 0, 0, 800, 600);
+    drawEnemyRootOverlay(rec.ctx, GameMother.crearEnemy({ id: 71, x: 260, y: 200, rootTimer: 0.9 }), 260, 200);
 
     // Assert
     expect(rec.fillRect.mock.calls.length).toBeGreaterThan(20);

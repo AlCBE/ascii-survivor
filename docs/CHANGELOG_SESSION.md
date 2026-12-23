@@ -129,3 +129,15 @@
 - **Verificación:**
   - `npm.cmd test -- --watch=false --coverage`: **`29/29` archivos, `159/159` tests OK** (`All: 86.83% Líneas / 79.51% Ramas`, `core: 100%`, `engine: 90.20% / 82.05%`, `home: 92.69%`, `home-map-backdrop: 98.70% / 90.00%`, `home/presenter: 95.00%`).
   - `npx.cmd ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 445.50 kB`, `game-page: 173.93 kB`, `styles: 3.07 kB`).
+
+---
+
+## Push 9 — `v0.13.2` — Sprites Pixel-Art de Raíces del Pantano y Apagado Final de Ishamel
+- **Naturaleza / Mago Errante (`mage-sprites.ts`, `18 → 22` sprites):** integrados **4 sprites `1:1` de Nano Banana** en estrictos `V/S/G/C` (sin carmesí residual): `ROOT_SPROUT` (`36×36`), `ROOT_FULL` (`56×42`), `ROOT_WILT` (`48×33`) a escala entera `2×` y enredadera de zarzas `ROOT_SNARE` (`38×25`) abrazando los pies de enemigos inmovilizados.
+- **Apagado final del camino dracónico de Ishamel (`ishamel-sprites.ts`):** integrados **4 sprites `1:1` de Nano Banana** en estrictos `V/S/C/R` (sin salvia residual): `GROUND_BURN_MED` (`46×26`), `GROUND_BURN_SMALL` (`42×20`), `GROUND_BURN_CHAR` (`48×22`) y `GROUND_BURN_ASH` (`42×25` con humo).
+- **Renderizado sin mixels (`hero-character-renderer.ts`):** `drawPixelSpriteFlipped()` elimina `fillRect` en todas las etapas primarias de raíces y apagado (manteniendo fallback solo si falta `<canvas>`), `FIRE_NODE_CHAR_SECONDS: 0.34s → 0.54s` (`char` agrietado → `ash` con humo ascendente) y piso carbonizado sincronizado con `ash` al enfriarse.
+- **Documentación y versión:** nueva sección **`§4.5 Estándar Híbrido de Animaciones (Nano Banana vs. Código Procedural)`** en `docs/PIXEL_ART_STYLE_GUIDE.md`; `APP_VERSION`, `frontend/package.json` y `PATCH_NOTES` sincronizados a **`v0.13.2`**.
+- **Tests:** actualizados invariantes de paleta por familia (`V/S/G/C` en raíces, `V/S/C/R` en fuego) y prueba multi-etapa en `hero-character-renderer.spec.ts`.
+- **Verificación:**
+  - `npm test -- --watch=false --coverage`: **`29/29` archivos, `159/159` tests OK** (`All: 86.78% Líneas / 79.55% Ramas`, `ishamel-sprites: 100%`, `mage-sprites: 100%`, `engine: 90.20% / 82.05%`, `hero-character-renderer: 75.44% / 65.47%`).
+  - `npx ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 458.59 kB`, `game-page: 173.93 kB`, `styles: 3.07 kB`).
