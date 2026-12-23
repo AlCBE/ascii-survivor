@@ -90,3 +90,19 @@
 - **Tests:** nuevos invariantes y pruebas en `hero-character-renderer.spec.ts` (`18` sprites en estrictos 5 colores, todas las fases del grimorio y 4 hologramas, `drawFireballBullet`, `drawFrostZoneSprite`, `computeTrailNodeState` secuencial y `drawFireTrailsEmissive`).
 - **Versionado y documentación:** sincronizados `APP_VERSION`, `frontend/package.json`, `PATCH_NOTES` (`v0.11.2` y `v0.12.0`), `docs/BUGS_AND_ISSUES_LOG.md` y `docs/CHANGELOG_SESSION.md`.
 - **Pendiente opcional (arte — cuota Nano Banana `429`):** Lámina 2 (sprites de Raíces del Pantano + etapas de apagado pixel-art de Ishamel), retrato busto plano de Ishamel, tiles `32×32` faltantes en `dawn-icons-32.png` y diseños propios de los 4 Jefes.
+
+---
+
+## Push 6 — `v0.12.1` — Fix de Drops de XP / `Super-Gema` (`[FIXED-24]`) y Sprites In-Game en Selección
+- **Fix de XP y `Super-Gema` (`[FIXED-24]`):**
+  - `combat-balance.ts`: `MAX_GEMS: 95 → 140`.
+  - `game-engine.ts`: al morir un Jefe con el suelo lleno, los `140 XP` (`10 × 14`) se fusionan vía `mergeOverflowGem()` en vez de perderse; al fusionar, si la `superGem` está a `> 380 px` se acerca al punto de baja (tope `300 px`); en `updateGems()`, cualquier `superGem` abandonada a `> 520 px` se acerca a `300 px` hacia su dirección para que nunca quede perdida fuera de pantalla.
+  - Test de regresión en `game-engine.spec.ts`: `step_JefeYComunConSueloLlenoASeiscientosPx_NoPierdeXpYAcercaSuperGema`.
+- **Menú de selección provisional con modelos in-game (`2×`):**
+  - `home.page.ts/.html/.scss`: **Mago Errante** renderiza `hero_0` de `dawn-entities.png` (`50×60 px`, `image-rendering: pixelated`).
+  - `hero-character-renderer.ts`: `getPortraitDataUrl('ishamel')` devuelve `ISHAMEL_SPRITE_FRAMES[0]` (`60×74 px`; bustos `ISHAMEL_PORTRAIT_GRID` / `MAGE_PORTRAIT_GRID` conservados para futuro arte).
+- **Versionado y docs:** `APP_VERSION`, `frontend/package.json`, `PATCH_NOTES` (`v0.12.1`) y `docs/BUGS_AND_ISSUES_LOG.md`.
+- **Verificación:**
+  - `npm.cmd test -- --watch=false --coverage`: **`27/27` archivos, `151/151` tests OK** (`All: 86.51% Líneas / 79.33% Ramas`, `engine: 90.16% / 81.94%`, `rendering: 87.71% / 80.11%`, `home: 90.22%`).
+  - `npx.cmd ng build`: exit `0` (`0` warnings / `0` errores, `Initial: 408.74 kB`, `game-page: 191.40 kB`).
+  - **20 simulaciones reales de 20 min (`10 kite + 10 roam`, ambos héroes × 4 armas):** **`wins = 16/20`**, **`errors = 0`**, **`bossXpLost = 0`**, **`worstSuperGemDist = 520 px`** (antes `1,713 px`), **`worstDropGap = 5.8s`**, niveles promedio **`min 4 = 13.4` · `min 10 = 20.9` · `min 15 = 24.3` · `final = 25.9`** (victorias `Nvl 27–28`).

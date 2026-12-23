@@ -222,7 +222,8 @@ class HeroCharacterSpriteCache {
     if (this.portraitUrlCache.has(heroId)) {
       return this.portraitUrlCache.get(heroId) ?? null;
     }
-    const grid = heroId === 'ishamel' ? ISHAMEL_PORTRAIT_GRID : MAGE_PORTRAIT_GRID;
+    // Provisional: usa el sprite in-game de Ishamel hasta generar el busto plano 20MTD
+    const grid = heroId === 'ishamel' ? ISHAMEL_SPRITE_FRAMES[0] : MAGE_PORTRAIT_GRID;
     const canvas = bakeGrid(grid, false);
     const url = canvas ? safeToDataUrl(canvas) : null;
     this.portraitUrlCache.set(heroId, url);

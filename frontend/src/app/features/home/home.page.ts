@@ -39,6 +39,21 @@ export class HomePage implements OnInit {
     return getHeroPortraitDataUrl(heroId);
   }
 
+  heroSpriteStyle(heroId: HeroId): Record<string, string> | null {
+    if (heroId !== 'mage') {
+      return null;
+    }
+    const frame = DAWN_SPRITE_ATLAS.hero_0;
+    const scale = 2;
+    return {
+      width: `${frame.w * scale}px`,
+      height: `${frame.h * scale}px`,
+      backgroundImage: `url('${DAWN_SPRITE_SHEET_URL}')`,
+      backgroundSize: `${DAWN_SPRITE_SHEET_WIDTH * scale}px ${DAWN_SPRITE_SHEET_HEIGHT * scale}px`,
+      backgroundPosition: `-${frame.x * scale}px -${frame.y * scale}px`
+    };
+  }
+
   weaponSpriteStyle(weaponId: PrimaryWeaponId): Record<string, string> {
     const frame = DAWN_SPRITE_ATLAS[WEAPON_ICON_SPRITE_MAP[weaponId]];
     const scale = 2;

@@ -15,6 +15,14 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-24] Aparente corte de drops de XP al llegar a `MAX_GEMS` y pérdida de `140 XP` del Jefe con suelo lleno
+- **Síntoma:** Tras acumular `95` gemas en el suelo (frecuente al moverse durante una oleada), los enemigos parecían dejar de soltar XP y los Jefes podían perder sus `140 XP` completos.
+- **Causa raíz:** `mergeOverflowGem()` solo acercaba la `superGem` si superaba `900 px` (quedando oculta fuera de pantalla entre `400–890 px`), `updateGems()` nunca recogía una `superGem` abandonada si el jugador se alejaba con Dash cuando `gems < MAX_GEMS`, y el bucle de `10` gemas del Jefe (`game-engine.ts:2760`) cortaba en `MAX_GEMS` sin llamar a `mergeOverflowGem()`.
+- **Solución:**
+  - `combat-balance.ts`: `MAX_GEMS: 95 → 140`.
+  - `game-engine.ts`: al morir un Jefe con suelo lleno, el exceso se fusiona con `mergeOverflowGem(14, ...)`; al fusionar si la `superGem` está a `> 380 px` se acerca al punto de baja (tope `300 px` desde el jugador); y en `updateGems()` cualquier `superGem` abandonada a `> 520 px` se acerca a `300 px` hacia su dirección.
+- **Tests de regresión:** `step_JefeYComunConSueloLlenoASeiscientosPx_NoPierdeXpYAcercaSuperGema` (`game-engine.spec.ts`).
+
 ### [FIXED-23] Balas-dragón y llamas de quemado de Ishamel quedaban ocultas tras el velo nocturno (`0.86`)
 - **Síntoma:** Al jugar con Ishamel, el jugador apenas percibía la animación del dragón de fuego al disparar.
 - **Causa raíz:** `drawBullets` y `drawFireTrails` se dibujaban **debajo** de `drawNightHaloFast` (`rgba(37, 33, 48, 0.86)`). A `560–720 px/s`, cada bala-dragón salía del halo central en `~0.25s` y desaparecía en la oscuridad, mostrando además pocos frames (`11` FPS).

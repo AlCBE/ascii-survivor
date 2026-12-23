@@ -20,8 +20,29 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: 'Grimorio del Mago Errante, Hologramas y Hechizos Pixel-Art (5 Colores)',
+    title: 'Fix de Drops de XP / Super-Gema y Sprites In-Game en Selección',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          'Corregido el fallo que hacía parecer que los enemigos dejaban de soltar XP al llenar el mapa: subido `MAX_GEMS` (`95 → 140`), la **Super-Gema** ahora se acerca al área visible (`≤ 300 px` si queda a `> 380 px` al fusionar o `> 520 px` al correr/hacer Dash) y los **Jefes** nunca pierden sus `140 XP` cuando el suelo está lleno.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          'Las tarjetas de selección del menú ahora muestran provisionalmente los **sprites in-game a escala `2×`** del **Mago Errante** (`hero_0`) y de **Ishamel** (`ISHAMEL_SPRITE_FRAMES[0]`).'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.12.0',
+    date: '2026-12-22',
+    title: 'Grimorio del Mago Errante, Hologramas y Hechizos Pixel-Art (5 Colores)',
     sections: [
       {
         kind: 'added',

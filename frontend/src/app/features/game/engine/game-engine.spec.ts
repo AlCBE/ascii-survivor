@@ -750,6 +750,38 @@ describe('GameEngine (Till Dawn)', () => {
     expect(superGems[0].y).toBe(20);
   });
 
+  it('step_JefeYComunConSueloLlenoASeiscientosPx_NoPierdeXpYAcercaSuperGema', () => {
+    // Arrange: MAX_GEMS lleno con Super-Gema a 650 px (antes quedaba oculta porque el umbral era 900 px)
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng(), 'revolver', 'ishamel');
+    const state = engine.getState() as { gems: ReturnType<typeof GameMother.crearXpGem>[]; enemies: ReturnType<typeof GameMother.crearEnemy>[] };
+    for (let i = 0; i < BALANCE_LIMITS.MAX_GEMS; i++) {
+      state.gems.push(
+        GameMother.crearXpGem({
+          id: 3000 + i,
+          x: i === 0 ? 650 : 280 + (i % 20) * 8,
+          y: 0,
+          value: 5,
+          large: i === 0,
+          superGem: i === 0
+        })
+      );
+    }
+    const xpBefore = state.gems.reduce((acc, g) => acc + g.value, 0);
+    state.enemies.push(
+      GameMother.crearEnemy({ id: 3500, x: 180, y: 0, hp: 0, maxHp: 500, xpValue: 65, isBoss: true, bossArchetype: 'abyssal_watcher' })
+    );
+
+    // Act
+    engine.step(0.05, GameMother.crearInput());
+
+    // Assert: jamás se pierde la XP del Jefe (140 XP) y la Super-Gema vuelve cerca de la baja
+    const xpAfter = engine.getState().gems.reduce((acc, g) => acc + g.value, 0);
+    const superGem = engine.getState().gems.find((g) => g.superGem)!;
+    expect(engine.getState().gems.length).toBe(BALANCE_LIMITS.MAX_GEMS);
+    expect(xpAfter - xpBefore).toBe(140);
+    expect(Math.hypot(superGem.x, superGem.y)).toBeLessThanOrEqual(380);
+  });
+
   it('step_ConPoolDeBalasLleno_RespetaMaxPlayerBulletsYPriorizaDisparoPrincipal', () => {
     // Arrange: regresión de FIXED-13 (cap de balas activas con Astillas/Doble Disparo)
     const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');

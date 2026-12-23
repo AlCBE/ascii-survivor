@@ -2757,17 +2757,23 @@ export class GameEngine {
         life: 0.45,
         maxLife: 0.45
       });
-      for (let g = 0; g < 10 && this.state.gems.length < BALANCE_LIMITS.MAX_GEMS; g++) {
+      for (let g = 0; g < 10; g++) {
         const a = (g / 10) * Math.PI * 2;
-        this.state.gems.push({
-          id: this.state.nextEntityId++,
-          x: enemy.x + Math.cos(a) * 96,
-          y: enemy.y + Math.sin(a) * 96,
-          value: 14,
-          large: true,
-          superGem: false,
-          magnetized: false
-        });
+        const gx = enemy.x + Math.cos(a) * 96;
+        const gy = enemy.y + Math.sin(a) * 96;
+        if (this.state.gems.length < BALANCE_LIMITS.MAX_GEMS) {
+          this.state.gems.push({
+            id: this.state.nextEntityId++,
+            x: gx,
+            y: gy,
+            value: 14,
+            large: true,
+            superGem: false,
+            magnetized: false
+          });
+        } else {
+          this.mergeOverflowGem(14, gx, gy);
+        }
       }
       this.addShake(10);
       if (!sounds.includes('chest')) sounds.push('chest');
@@ -2819,12 +2825,20 @@ export class GameEngine {
       target.value += xpValue;
       target.large = true;
       target.superGem = true;
-      // Si la Super-Gema quedó demasiado lejos atrás, acercarla al borde visible para que sea recuperable
+      // Si la Super-Gema quedó fuera del área visible (> 380 px), traerla cerca de la baja (tope 300 px)
       const dx = target.x - p.x;
       const dy = target.y - p.y;
-      if (dx * dx + dy * dy > 900 * 900) {
-        target.x = dropX;
-        target.y = dropY;
+      if (dx * dx + dy * dy > 380 * 380) {
+        const kx = dropX - p.x;
+        const ky = dropY - p.y;
+        const kDist = Math.hypot(kx, ky);
+        if (kDist > 300) {
+          target.x = p.x + (kx / kDist) * 300;
+          target.y = p.y + (ky / kDist) * 300;
+        } else {
+          target.x = dropX;
+          target.y = dropY;
+        }
       }
     }
   }
@@ -3052,6 +3066,13 @@ export class GameEngine {
 
       if (dSq <= magnetSq) {
         gem.magnetized = true;
+      }
+
+      // Nunca dejar abandonada una Super-Gema (> 520 px) fuera de pantalla al correr/hacer dash
+      if (gem.superGem && !gem.magnetized && dSq > 520 * 520) {
+        const d = Math.sqrt(dSq) || 1;
+        gem.x = p.x - (dx / d) * 300;
+        gem.y = p.y - (dy / d) * 300;
       }
 
       if (gem.magnetized) {

@@ -39,7 +39,9 @@
           (click)="selectedHero.set(hero.id)"
         >
           <div class="hero-portrait-socket" aria-hidden="true">
-            @if (heroPortraitUrl(hero.id); as portraitSrc) {
+            @if (heroSpriteStyle(hero.id); as spriteStyle) {
+              <span class="hero-pixel-sprite" [style]="spriteStyle"></span>
+            } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
               <img class="hero-portrait-img" [src]="portraitSrc" [alt]="hero.name" />
             } @else {
               <span class="hero-portrait-fallback">{{ hero.tag }}</span>
