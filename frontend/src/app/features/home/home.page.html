@@ -1,18 +1,25 @@
-<main class="screen">
-  <section class="hero dawn-panel">
-    <div class="hero-top">
-      <div class="hero-badges-left">
-        <span class="dawn-badge dawn-badge--crimson">TILL DAWN EDITION</span>
-        <button
-          type="button"
-          class="version-btn"
-          aria-label="Ver notas de parche"
-          (click)="openPatchNotes()"
-        >
-          <app-dawn-icon name="scroll" tone="cream" [size]="12" />
-          <span>{{ presenter.appVersion }} · NOTAS</span>
+<main class="home-shell" [class.home-shell--loadout]="view() === 'loadout'">
+  <div class="night-backdrop" aria-hidden="true">
+    <span class="ember ember--1"></span>
+    <span class="ember ember--2"></span>
+    <span class="ember ember--3"></span>
+    <span class="ember ember--4"></span>
+    <span class="ember ember--5"></span>
+    <span class="ember ember--6"></span>
+  </div>
+
+  <header class="home-topbar">
+    <div class="topbar-left">
+      @if (view() === 'loadout') {
+        <button type="button" class="nav-chip back-btn" (click)="backToTitle()">
+          <app-dawn-icon name="chevron_right" tone="cream" [size]="12" class="icon-flip-x" />
+          <span>VOLVER</span>
         </button>
-      </div>
+      }
+      <span class="dawn-badge dawn-badge--crimson">TILL DAWN EDITION</span>
+    </div>
+
+    <div class="topbar-right">
       @if (presenter.showDevStatus()) {
         @if (presenter.apiStatus() === 'online') {
           <span class="dawn-badge dawn-badge--sage">API ONLINE</span>
@@ -25,91 +32,258 @@
         <span class="dawn-badge dawn-badge--sage">20 MINUTOS</span>
       }
     </div>
+  </header>
 
-    <h1 class="title">ASCII SURVIVOR</h1>
-    <p class="subtitle">SOBREVIVÍ 20 MINUTOS HASTA EL AMANECER</p>
+  @if (view() === 'title') {
+    <section class="title-stage" aria-label="Inicio de ASCII SURVIVOR">
+      <div class="title-hero">
+        <p class="title-kicker">SOBREVIVÍ HASTA EL AMANECER</p>
+        <h1 class="title-logo">ASCII<br class="logo-break" /> SURVIVOR</h1>
+        <p class="title-meta">20:00 · 4 JEFES · {{ presenter.branchCount }} RAMAS · {{ presenter.synergyCount }} SINERGIAS</p>
+      </div>
 
-    <div class="hero-roster-grid" role="radiogroup" aria-label="Personaje">
-      @for (hero of heroes; track hero.id) {
-        <button
-          type="button"
-          class="hero-card"
-          [class.hero-card--active]="selectedHero() === hero.id"
-          [class.hero-card--crimson]="hero.accent === 'crimson'"
-          (click)="selectedHero.set(hero.id)"
-        >
-          <div class="hero-portrait-socket" aria-hidden="true">
-            @if (heroSpriteStyle(hero.id); as spriteStyle) {
-              <span class="hero-pixel-sprite" [style]="spriteStyle"></span>
-            } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
-              <img class="hero-portrait-img" [src]="portraitSrc" [alt]="hero.name" />
-            } @else {
-              <span class="hero-portrait-fallback">{{ hero.tag }}</span>
-            }
-          </div>
-          <div class="hero-card-body">
-            <div class="hero-card-head">
-              <span class="weapon-tag" [class.hero-tag--sage]="hero.accent === 'cream'">{{ hero.tag }}</span>
-              <strong>{{ hero.name }}</strong>
-            </div>
-            <span class="hero-card-title">{{ hero.title }}</span>
-            <p class="weapon-desc">{{ hero.description }}</p>
-            <div class="weapon-passive">
-              <span class="weapon-passive-title">
-                <app-dawn-icon name="soul" tone="crimson" [size]="11" />
-                {{ hero.passiveName }}
-              </span>
-              <span class="weapon-passive-desc">{{ hero.passiveDescription }}</span>
-            </div>
-          </div>
-        </button>
-      }
-    </div>
-
-    <div class="weapon-grid" role="radiogroup" aria-label="Arma principal">
-      @for (weapon of weapons; track weapon.id) {
-        <button
-          type="button"
-          class="weapon-card"
-          [class.weapon-card--active]="selectedWeapon() === weapon.id"
-          (click)="selectedWeapon.set(weapon.id)"
-        >
-          <div class="weapon-art-socket" aria-hidden="true">
-            <span class="weapon-pixel-sprite" [style]="weaponSpriteStyle(weapon.id)"></span>
-          </div>
-          <div class="weapon-card-head">
-            <span class="weapon-tag">{{ weapon.tag }}</span>
-            <strong>{{ weapon.name }}</strong>
-          </div>
-          <p class="weapon-desc">{{ weapon.description }}</p>
-          <div class="weapon-passive">
-            <span class="weapon-passive-title">
-              <app-dawn-icon name="soul" tone="crimson" [size]="11" />
-              {{ weapon.passiveName }}
-            </span>
-            <span class="weapon-passive-desc">{{ weapon.passiveDescription }}</span>
-          </div>
-          <div class="weapon-meta">
-            <span>DMG {{ weapon.damage }}</span>
-            <span>CARG {{ weapon.magazineSize }}</span>
-            <span>PROY {{ weapon.projectilesPerShot }}</span>
-          </div>
-        </button>
-      }
-    </div>
-
-    <div class="actions">
-      <button type="button" class="dawn-btn dawn-btn--crimson play-btn" (click)="play()">
-        <app-dawn-icon name="play" [size]="14" />
-        <span>ENTRAR A LA NOCHE</span>
+      <button type="button" class="dawn-btn dawn-btn--crimson title-play-btn" (click)="openLoadout()">
+        <app-dawn-icon name="play" [size]="16" />
+        <span>JUGAR</span>
       </button>
-    </div>
-  </section>
 
-  <section class="grid-panels">
-    <article class="dawn-panel card">
-      <h2>[ CÓMO SE JUEGA ]</h2>
-      <ul class="rules-list">
+      <nav class="title-menu-row" aria-label="Menú principal">
+        <button type="button" class="nav-chip nav-chip--menu notes-open-btn" (click)="openModal('notes')">
+          <app-dawn-icon name="scroll" tone="cream" [size]="13" />
+          <span>NOTAS DE PARCHE</span>
+        </button>
+        <button type="button" class="nav-chip nav-chip--menu options-open-btn" (click)="openModal('options')">
+          <app-dawn-icon name="gear" tone="cream" [size]="13" />
+          <span>OPCIONES</span>
+        </button>
+        <button type="button" class="nav-chip nav-chip--menu codex-open-btn" (click)="openModal('codex')">
+          <app-dawn-icon name="book" tone="cream" [size]="13" />
+          <span>RAMAS Y MEJORAS</span>
+        </button>
+      </nav>
+    </section>
+  } @else {
+    <section class="loadout-stage dawn-panel" aria-label="Selección de personaje y arma">
+      <div class="loadout-heading">
+        <h2>[ PREPARAR LA NOCHE ]</h2>
+        <span class="loadout-hint">ELIGE PERSONAJE + ARMA PARA ENTRAR</span>
+      </div>
+
+      <div class="loadout-layout">
+        <div class="loadout-selectors">
+          <div class="selector-group">
+            <span class="group-label">PERSONAJE</span>
+            <div class="hero-pick-grid" role="radiogroup" aria-label="Personaje">
+              @for (hero of heroes; track hero.id) {
+                <button
+                  type="button"
+                  class="pick-card hero-pick-card"
+                  [class.pick-card--active]="selectedHero() === hero.id"
+                  [attr.aria-pressed]="selectedHero() === hero.id"
+                  (click)="selectHero(hero.id)"
+                >
+                  <div class="sprite-socket sprite-socket--hero" aria-hidden="true">
+                    @if (heroSpriteStyle(hero.id); as spriteStyle) {
+                      <span class="pixel-sprite" [style]="spriteStyle"></span>
+                    } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
+                      <img class="hero-sprite-img" [src]="portraitSrc" [alt]="hero.name" />
+                    } @else {
+                      <span>{{ hero.tag }}</span>
+                    }
+                  </div>
+                  <div class="pick-copy">
+                    <div class="pick-head">
+                      <span class="item-tag" [class.item-tag--crimson]="hero.accent === 'crimson'">{{ hero.tag }}</span>
+                      <strong>{{ hero.name }}</strong>
+                    </div>
+                    <span class="pick-sub">{{ hero.title }}</span>
+                  </div>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="selector-group">
+            <span class="group-label">ARMA PRINCIPAL</span>
+            <div class="weapon-pick-grid" role="radiogroup" aria-label="Arma principal">
+              @for (weapon of weapons; track weapon.id) {
+                <button
+                  type="button"
+                  class="pick-card weapon-pick-card"
+                  [class.pick-card--active]="selectedWeapon() === weapon.id"
+                  [attr.aria-pressed]="selectedWeapon() === weapon.id"
+                  (click)="selectWeapon(weapon.id)"
+                >
+                  <div class="sprite-socket sprite-socket--weapon" aria-hidden="true">
+                    <span class="pixel-sprite weapon-pixel-sprite" [style]="weaponSpriteStyle(weapon.id, 2)"></span>
+                  </div>
+                  <div class="pick-head">
+                    <span class="item-tag">{{ weapon.tag }}</span>
+                    <strong>{{ weapon.name }}</strong>
+                  </div>
+                  <span class="pick-sub">DMG {{ weapon.damage }} · CARG {{ weapon.magazineSize }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <aside class="loadout-summary" aria-label="Resumen de la combinación elegida">
+          <div class="summary-block">
+            <div class="summary-head">
+              <span class="summary-kicker">PERSONAJE</span>
+              <span class="item-tag" [class.item-tag--crimson]="currentHero().accent === 'crimson'">
+                {{ currentHero().tag }}
+              </span>
+            </div>
+            <strong class="summary-title">{{ currentHero().name }}</strong>
+            <p class="summary-desc">{{ currentHero().description }}</p>
+            <div class="passive-box">
+              <span class="passive-title">
+                <app-dawn-icon name="soul" tone="crimson" [size]="11" />
+                {{ currentHero().passiveName }}
+              </span>
+              <span class="passive-desc">{{ currentHero().passiveDescription }}</span>
+            </div>
+          </div>
+
+          <div class="summary-divider"></div>
+
+          <div class="summary-block">
+            <div class="summary-head">
+              <span class="summary-kicker">ARMA</span>
+              <span class="item-tag">{{ currentWeapon().tag }}</span>
+            </div>
+            <strong class="summary-title">{{ currentWeapon().name }}</strong>
+            <p class="summary-desc">{{ currentWeapon().description }}</p>
+            <div class="passive-box">
+              <span class="passive-title">
+                <app-dawn-icon name="star" tone="crimson" [size]="11" />
+                {{ currentWeapon().passiveName }}
+              </span>
+              <span class="passive-desc">{{ currentWeapon().passiveDescription }}</span>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-cell"><span>DMG</span><strong>{{ currentWeapon().damage }}</strong></div>
+              <div class="stat-cell"><span>CARG</span><strong>{{ currentWeapon().magazineSize }}</strong></div>
+              <div class="stat-cell"><span>CAD</span><strong>{{ currentWeapon().fireRate }}/s</strong></div>
+              <div class="stat-cell"><span>PROY</span><strong>{{ currentWeapon().projectilesPerShot }}</strong></div>
+            </div>
+          </div>
+
+          <button type="button" class="dawn-btn dawn-btn--crimson enter-night-btn" (click)="play()">
+            <app-dawn-icon name="play" [size]="15" />
+            <span>ENTRAR A LA NOCHE</span>
+          </button>
+        </aside>
+      </div>
+    </section>
+  }
+
+  <footer class="home-footer">
+    <button type="button" class="footer-link version-btn" (click)="openModal('notes')">
+      <app-dawn-icon name="scroll" tone="sage" [size]="12" />
+      <span>ASCII SURVIVOR · {{ presenter.appVersion }}</span>
+    </button>
+  </footer>
+</main>
+
+@if (activeModal() === 'notes') {
+  <app-patch-notes-modal (closed)="closeModal()" />
+}
+
+@if (activeModal() === 'options') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <section
+      class="dawn-panel home-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Opciones"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2>
+          <app-dawn-icon name="gear" tone="cream" [size]="15" />
+          <span>OPCIONES</span>
+        </h2>
+        <button type="button" class="nav-chip modal-close-btn" aria-label="Cerrar opciones" (click)="closeModal()">
+          <app-dawn-icon name="close" tone="cream" [size]="13" />
+          <span>CERRAR</span>
+        </button>
+      </div>
+
+      <div class="option-section">
+        <div class="option-row">
+          <span class="option-title">
+            <app-dawn-icon [name]="sound.muted() ? 'sound_off' : 'sound_on'" [tone]="sound.muted() ? 'crimson' : 'cream'" [size]="14" />
+            SONIDO RETRO
+          </span>
+          <button
+            type="button"
+            class="nav-chip mute-toggle-btn"
+            [class.nav-chip--active]="!sound.muted()"
+            (click)="sound.toggleMute()"
+          >
+            {{ sound.muted() ? 'SILENCIADO' : 'ACTIVO' }}
+          </button>
+        </div>
+
+        <label class="volume-control">
+          <span>VOLUMEN</span>
+          <input
+            type="range"
+            class="volume-slider"
+            min="0"
+            max="100"
+            step="5"
+            [value]="volumePercent()"
+            aria-label="Volumen de sonido"
+            (input)="onVolumeChange($event)"
+          />
+          <strong class="volume-value">{{ volumePercent() }}%</strong>
+          <button type="button" class="nav-chip" (click)="testSound()">PROBAR</button>
+        </label>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <div class="option-section">
+        <span class="option-title">
+          <app-dawn-icon name="move" tone="sage" [size]="14" />
+          CONTROLES TÁCTILES (MÓVIL)
+        </span>
+        <div class="mode-row" role="group" aria-label="Modo de joystick táctil">
+          @for (mode of touchModes; track mode.id) {
+            <button
+              type="button"
+              class="nav-chip mode-btn"
+              [class.nav-chip--active]="touchSettings.settings().mode === mode.id"
+              (click)="touchSettings.setMode(mode.id)"
+            >
+              {{ mode.label }}
+            </button>
+          }
+        </div>
+        <div class="option-row">
+          <button
+            type="button"
+            class="nav-chip swap-touch-btn"
+            [class.nav-chip--active]="touchSettings.settings().swapped"
+            (click)="touchSettings.toggleSwapped()"
+          >
+            <app-dawn-icon name="swap" tone="cream" [size]="13" />
+            <span>{{ touchSettings.settings().swapped ? 'JOYSTICKS INVERTIDOS' : 'INVERTIR JOYSTICKS' }}</span>
+          </button>
+          <button type="button" class="nav-chip" (click)="resetTouchControls()">
+            <app-dawn-icon name="refresh" tone="sage" [size]="12" />
+            <span>RESTABLECER</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <ul class="mini-rules">
         @for (rule of presenter.rulesSummary; track rule) {
           <li>
             <app-dawn-icon name="chevron_right" tone="crimson" [size]="11" />
@@ -117,57 +291,36 @@
           </li>
         }
       </ul>
-    </article>
+    </section>
+  </div>
+}
 
-    <article class="dawn-panel card">
-      <h2>[ SINERGIAS Y COMBINACIONES ]</h2>
-      <div class="synergy-grid">
-        @for (syn of presenter.synergyGuide; track syn.id) {
-          <div class="synergy-item">
-            <strong class="syn-title-row">
-              <app-dawn-icon name="star" tone="crimson" [size]="12" />
-              {{ syn.name }}
-            </strong>
-            <span>{{ syn.description }}</span>
-            <div class="synergy-combo">
-              @for (req of syn.requirements; track req.id; let isLast = $last) {
-                <span class="combo-part">{{ req.name }} ({{ req.branchLabel }} {{ req.tierLabel }})</span>
-                @if (!isLast) {
-                  <span class="combo-plus">+</span>
-                }
-              }
-            </div>
-          </div>
-        }
+@if (activeModal() === 'codex') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <section
+      class="dawn-panel home-modal home-modal--wide"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ramas y mejoras"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2>
+          <app-dawn-icon name="book" tone="cream" [size]="15" />
+          <span>{{ presenter.branchCount }} RAMAS · {{ presenter.synergyCount }} SINERGIAS</span>
+        </h2>
+        <button type="button" class="nav-chip modal-close-btn" aria-label="Cerrar ramas y mejoras" (click)="closeModal()">
+          <app-dawn-icon name="close" tone="cream" [size]="13" />
+          <span>CERRAR</span>
+        </button>
       </div>
-    </article>
-  </section>
-
-  <section class="dawn-panel card">
-    <div class="codex-header">
-      <h2>[ ÁRBOLES DE MEJORAS · 10 RAMAS T1 → T2 → T3 ]</h2>
-      <button type="button" class="dawn-btn codex-toggle-btn" (click)="toggleCodex()">
-        <app-dawn-icon [name]="showCodex() ? 'arrow_up' : 'book'" [size]="13" />
-        <span>{{ showCodex() ? 'OCULTAR ÁRBOLES' : 'VER TODAS LAS RAMAS' }}</span>
-      </button>
-    </div>
-    @if (showCodex()) {
-      <app-build-codex-panel
-        mode="catalog"
-        [branchTrees]="presenter.branchTrees"
-        [synergyGuide]="presenter.synergyGuide"
-      />
-    }
-  </section>
-
-  <footer class="version-footer">
-    <button type="button" class="footer-notes-link" (click)="openPatchNotes()">
-      <app-dawn-icon name="scroll" tone="sage" [size]="12" />
-      <span>ASCII SURVIVOR · {{ presenter.appVersion }} · VER NOTAS DE PARCHE</span>
-    </button>
-  </footer>
-</main>
-
-@if (showPatchNotes()) {
-  <app-patch-notes-modal (closed)="closePatchNotes()" />
+      <div class="codex-scroll">
+        <app-build-codex-panel
+          mode="catalog"
+          [branchTrees]="presenter.branchTrees"
+          [synergyGuide]="presenter.synergyGuide"
+        />
+      </div>
+    </section>
+  </div>
 }

@@ -16,6 +16,8 @@ export class HomePresenter {
   readonly branchTrees = buildBranchTrees({});
   readonly synergyGuide = buildSynergyGuide({}, []);
   readonly synergies = this.synergyGuide;
+  readonly branchCount = this.branchTrees.length;
+  readonly synergyCount = this.synergyGuide.length;
 
   readonly rulesSummary: readonly string[] = [
     'WASD PARA MOVERTE · CLICK IZQUIERDO PARA APUNTAR Y DISPARAR 360°',

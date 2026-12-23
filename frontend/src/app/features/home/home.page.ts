@@ -1,10 +1,21 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
 import { Router } from '@angular/router';
+import { TouchSettingsService } from '../../data-access/settings/touch-settings.service';
 import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
+import { ChiptuneSoundService } from '../game/audio/chiptune-sound.service';
 import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/build-codex-panel.component';
 import { ALL_HERO_IDS, ALL_WEAPON_IDS, HERO_CATALOG, WEAPON_CATALOG } from '../game/engine/catalog';
 import { HeroId, PrimaryWeaponId } from '../game/models/game.models';
+import { TouchStickMode } from '../game/models/touch-config.models';
 import { getHeroPortraitDataUrl } from '../game/rendering/hero-character-renderer';
 import {
   DAWN_SPRITE_ATLAS,
@@ -14,6 +25,16 @@ import {
   WEAPON_ICON_SPRITE_MAP
 } from '../game/rendering/sprite-atlas';
 import { HomePresenter } from './presenter/home.presenter';
+
+type HomeScreenView = 'title' | 'loadout';
+type HomeModalKind = 'none' | 'notes' | 'options' | 'codex';
+
+const LAST_LOADOUT_KEY = 'ascii_survivor_last_loadout_v1';
+
+interface StoredLoadout {
+  hero?: string;
+  weapon?: string;
+}
 
 @Component({
   selector: 'app-home-page',
@@ -26,14 +47,28 @@ import { HomePresenter } from './presenter/home.presenter';
 })
 export class HomePage implements OnInit {
   readonly presenter = inject(HomePresenter);
+  readonly sound = inject(ChiptuneSoundService);
+  readonly touchSettings = inject(TouchSettingsService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly selectedHero = signal<HeroId>('mage');
-  readonly selectedWeapon = signal<PrimaryWeaponId>('revolver');
-  readonly showCodex = signal(false);
-  readonly showPatchNotes = signal(false);
+  private readonly initialLoadout = this.loadLastLoadout();
+  readonly view = signal<HomeScreenView>('title');
+  readonly activeModal = signal<HomeModalKind>('none');
+  readonly selectedHero = signal<HeroId>(this.initialLoadout.hero);
+  readonly selectedWeapon = signal<PrimaryWeaponId>(this.initialLoadout.weapon);
+
   readonly heroes = ALL_HERO_IDS.map((id) => HERO_CATALOG[id]);
   readonly weapons = ALL_WEAPON_IDS.map((id) => WEAPON_CATALOG[id]);
+  readonly currentHero = computed(() => HERO_CATALOG[this.selectedHero()]);
+  readonly currentWeapon = computed(() => WEAPON_CATALOG[this.selectedWeapon()]);
+  readonly volumePercent = computed(() => Math.round(this.sound.volume() * 100));
+
+  readonly touchModes: readonly { id: TouchStickMode; label: string }[] = [
+    { id: 'floating', label: 'FLOTANTE' },
+    { id: 'fixed', label: 'FIJO' },
+    { id: 'custom', label: 'LIBRE' }
+  ];
 
   heroPortraitUrl(heroId: HeroId): string | null {
     return getHeroPortraitDataUrl(heroId);
@@ -54,9 +89,8 @@ export class HomePage implements OnInit {
     };
   }
 
-  weaponSpriteStyle(weaponId: PrimaryWeaponId): Record<string, string> {
+  weaponSpriteStyle(weaponId: PrimaryWeaponId, scale = 2): Record<string, string> {
     const frame = DAWN_SPRITE_ATLAS[WEAPON_ICON_SPRITE_MAP[weaponId]];
-    const scale = 2;
     return {
       width: `${frame.w * scale}px`,
       height: `${frame.h * scale}px`,
@@ -66,25 +100,65 @@ export class HomePage implements OnInit {
     };
   }
 
-  toggleCodex(): void {
-    this.showCodex.update((v) => !v);
+  openLoadout(): void {
+    this.view.set('loadout');
+    this.activeModal.set('none');
   }
 
-  openPatchNotes(): void {
-    this.showPatchNotes.set(true);
+  backToTitle(): void {
+    this.view.set('title');
+    this.activeModal.set('none');
   }
 
-  closePatchNotes(): void {
-    this.showPatchNotes.set(false);
+  selectHero(heroId: HeroId): void {
+    this.selectedHero.set(heroId);
+    this.saveLastLoadout();
+  }
+
+  selectWeapon(weaponId: PrimaryWeaponId): void {
+    this.selectedWeapon.set(weaponId);
+    this.saveLastLoadout();
+  }
+
+  openModal(modal: HomeModalKind): void {
+    this.activeModal.set(modal);
+  }
+
+  closeModal(): void {
+    this.activeModal.set('none');
+  }
+
+  onVolumeChange(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.sound.setVolume(value / 100);
+  }
+
+  testSound(): void {
+    this.sound.play('reload_done');
+  }
+
+  resetTouchControls(): void {
+    this.touchSettings.resetLayoutForOrientation('landscape');
+    this.touchSettings.resetLayoutForOrientation('portrait');
   }
 
   ngOnInit(): void {
     this.presenter.checkApi();
+    if (typeof window !== 'undefined') {
+      const onKey = (ev: KeyboardEvent): void => this.handleKeyDown(ev);
+      window.addEventListener('keydown', onKey);
+      this.destroyRef.onDestroy(() => window.removeEventListener('keydown', onKey));
+    }
   }
 
   play(): void {
+    this.saveLastLoadout();
     // Si está en teléfono, intenta activar fullscreen + horizontal aprovechando el gesto real del tap
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches
+    ) {
       const docEl = document.documentElement;
       if (!document.fullscreenElement && typeof docEl.requestFullscreen === 'function') {
         void docEl.requestFullscreen().catch(() => undefined);
@@ -101,5 +175,61 @@ export class HomePage implements OnInit {
         weapon: this.selectedWeapon()
       }
     });
+  }
+
+  private handleKeyDown(ev: KeyboardEvent): void {
+    if (ev.key === 'Escape') {
+      if (this.activeModal() !== 'none') {
+        this.closeModal();
+        return;
+      }
+      if (this.view() === 'loadout') {
+        this.backToTitle();
+      }
+      return;
+    }
+    if (ev.key === 'Enter' && this.activeModal() === 'none') {
+      const tag = (ev.target as HTMLElement | null)?.tagName;
+      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+        return;
+      }
+      if (this.view() === 'title') {
+        this.openLoadout();
+      } else {
+        this.play();
+      }
+    }
+  }
+
+  private loadLastLoadout(): { hero: HeroId; weapon: PrimaryWeaponId } {
+    if (typeof localStorage === 'undefined') {
+      return { hero: 'mage', weapon: 'revolver' };
+    }
+    try {
+      const raw = localStorage.getItem(LAST_LOADOUT_KEY);
+      if (!raw) return { hero: 'mage', weapon: 'revolver' };
+      const parsed = JSON.parse(raw) as StoredLoadout;
+      const hero = ALL_HERO_IDS.includes(parsed.hero as HeroId)
+        ? (parsed.hero as HeroId)
+        : 'mage';
+      const weapon = ALL_WEAPON_IDS.includes(parsed.weapon as PrimaryWeaponId)
+        ? (parsed.weapon as PrimaryWeaponId)
+        : 'revolver';
+      return { hero, weapon };
+    } catch {
+      return { hero: 'mage', weapon: 'revolver' };
+    }
+  }
+
+  private saveLastLoadout(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(
+        LAST_LOADOUT_KEY,
+        JSON.stringify({ hero: this.selectedHero(), weapon: this.selectedWeapon() })
+      );
+    } catch {
+      // Ignorar si el almacenamiento no está disponible
+    }
   }
 }

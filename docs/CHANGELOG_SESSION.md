@@ -106,3 +106,16 @@
   - `npm.cmd test -- --watch=false --coverage`: **`27/27` archivos, `151/151` tests OK** (`All: 86.51% Líneas / 79.33% Ramas`, `engine: 90.16% / 81.94%`, `rendering: 87.71% / 80.11%`, `home: 90.22%`).
   - `npx.cmd ng build`: exit `0` (`0` warnings / `0` errores, `Initial: 408.74 kB`, `game-page: 191.40 kB`).
   - **20 simulaciones reales de 20 min (`10 kite + 10 roam`, ambos héroes × 4 armas):** **`wins = 16/20`**, **`errors = 0`**, **`bossXpLost = 0`**, **`worstSuperGemDist = 520 px`** (antes `1,713 px`), **`worstDropGap = 5.8s`**, niveles promedio **`min 4 = 13.4` · `min 10 = 20.9` · `min 15 = 24.3` · `final = 25.9`** (victorias `Nvl 27–28`).
+
+---
+
+## Push 7 — `v0.13.0` — Menú Principal Estilo *Till Dawn* (2 Pasos, Opciones y Códice)
+- **Pantalla de título limpia (`view === 'title'`, `100dvh`):** `TILL DAWN EDITION`, estado de API (en dev), logo `ASCII SURVIVOR` con sombra carmesí, brasas CSS en estrictos 5 colores, botón focal **`JUGAR`** y barra secundaria **`NOTAS DE PARCHE`**, **`OPCIONES`** y **`RAMAS Y MEJORAS`**.
+- **Pantalla de equipamiento (`view === 'loadout'`, 2 columnas):** tarjetas compactas de **2 personajes** (`hero_0` y `ISHAMEL_SPRITE_FRAMES[0]` a `2×`) + **4 armas** (`dawn-entities.png`), panel de resumen en vivo con pasivas únicas y grilla `DMG / CARG / CAD / PROY`, botón **`VOLVER`** y CTA **`ENTRAR A LA NOCHE`** hacia `/play?hero=...&weapon=...`.
+- **Modal `OPCIONES` y volumen persistido:** `ChiptuneSoundService` añade `volume` (`0..1`, default `0.8`), `setVolume()`, `setMuted()` y persistencia en `localStorage` (`ascii_survivor_audio_v1`); controles táctiles reutilizan `TouchSettingsService` (`FLOTANTE / FIJO / LIBRE`, invertir joysticks y restablecer).
+- **Modal `RAMAS Y MEJORAS`:** contador dinámico **`13 RAMAS · 18 SINERGIAS`** (`HomePresenter.branchCount` / `synergyCount`), envolviendo `BuildCodexPanelComponent`.
+- **Calidad de vida:** persistencia local de última combinación (`ascii_survivor_last_loadout_v1`) y atajos `Enter`/`Esc` limpiados vía `DestroyRef`.
+- **Tests y versión:** `home.integration.spec.ts` actualizado al flujo de 2 pasos, nuevo `chiptune-sound.service.spec.ts`, `APP_VERSION`, `frontend/package.json` y `PATCH_NOTES` sincronizados a `v0.13.0`.
+- **Verificación:**
+  - `npm.cmd test -- --watch=false --coverage`: **`28/28` archivos, `156/156` tests OK** (`All: 86.69% Líneas / 79.36% Ramas`, `core: 100%`, `engine: 90.16% / 81.94%`, `game/presenter: 90.16%`, `home: 92.66%`, `home/presenter: 95.00%`).
+  - `npx.cmd ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 426.45 kB`, `game-page: 187.16 kB`, `styles: 3.07 kB`).

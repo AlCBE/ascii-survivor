@@ -20,8 +20,32 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: 'Fix de Drops de XP / Super-Gema y Sprites In-Game en Selección',
+    title: 'Menú Principal Estilo Till Dawn (2 Pasos, Opciones y Códice)',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          'Nuevo flujo de inicio en **2 pasos** estilo *20 Minutes Till Dawn*: pantalla de título limpia con `ASCII SURVIVOR`, **brasas flotantes** y botón focal **`JUGAR`**, separada de la pantalla **`PREPARAR LA NOCHE`**.',
+          'Nueva pantalla de selección en **2 columnas** (`2 personajes × 4 armas`) con panel de resumen en vivo (pasivas únicas, descripción y estadísticas `DMG`, `CARG`, `CAD`, `PROY`) y botón **`ENTRAR A LA NOCHE`**.',
+          'Nuevo modal de **`OPCIONES`** desde el inicio: **silenciar**, **slider de volumen** (`0%–100%`, persistido en `localStorage`, botón `PROBAR`) y configuración de **controles táctiles** (`FLOTANTE / FIJO / LIBRE`, invertir joysticks y restablecer).',
+          'Modal dedicado de **`RAMAS Y MEJORAS`** actualizado dinámicamente a **`13 RAMAS · 18 SINERGIAS`**.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          'Memoria local de la última combinación `(personaje, arma)` elegida y atajos de teclado (`Enter` para avanzar y `Esc` para cerrar modales o volver al título).'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.12.1',
+    date: '2026-12-22',
+    title: 'Fix de Drops de XP / Super-Gema y Sprites In-Game en Selección',
     sections: [
       {
         kind: 'fixed',

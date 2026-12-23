@@ -1,14 +1,171 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { APP_VERSION } from '../../core/app-version';
+import { ChiptuneSoundService } from '../game/audio/chiptune-sound.service';
 import { HomeMother } from './home.mother';
 import { HomePage } from './home.page';
 
 describe('HomePage (Integration)', () => {
-  it('ngOnInit_ApiDisponibleEnDev_RenderizaSinergiasYBadgeOnline', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('ngOnInit_PantallaTitulo_MuestraLogoYAccionesPrincipalesYModales', () => {
     // Arrange
+    TestBed.configureTestingModule({
+      imports: [HomePage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const sound = TestBed.inject(ChiptuneSoundService);
+    sound.setMuted(false);
+    sound.setVolume(0.8);
+    const fixture = TestBed.createComponent(HomePage);
+
+    // Act
+    fixture.detectChanges();
+    httpMock.expectOne('/api/health').flush(HomeMother.crearHealthStatus());
+    fixture.detectChanges();
+
+    // Assert: Vista inicial de título limpia
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('API ONLINE');
+    expect(el.textContent).toContain('TILL DAWN EDITION');
+    expect(el.textContent).toContain('ASCII SURVIVOR');
+    expect(el.textContent).toContain('13 RAMAS · 18 SINERGIAS');
+    expect(el.textContent).toContain(APP_VERSION);
+    expect(el.querySelector('.title-play-btn')?.textContent).toContain('JUGAR');
+    expect(el.querySelectorAll('.weapon-pixel-sprite').length).toBe(0);
+
+    // Act 2: Abrir y cerrar Notas de Parche
+    el.querySelector<HTMLButtonElement>('.notes-open-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-patch-notes-modal')).not.toBeNull();
+    expect(el.textContent).toContain('NOTAS DE PARCHE');
+    expect(el.querySelectorAll('app-dawn-icon svg').length).toBeGreaterThan(5);
+    el.querySelector<HTMLButtonElement>('.patch-close-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-patch-notes-modal')).toBeNull();
+
+    // Act 3: Abrir Opciones, ajustar sonido y controles táctiles, cerrar con Escape
+    el.querySelector<HTMLButtonElement>('.options-open-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[aria-label="Opciones"]')).not.toBeNull();
+
+    el.querySelector<HTMLButtonElement>('.mute-toggle-btn')?.click();
+    fixture.detectChanges();
+    expect(sound.muted()).toBe(true);
+    expect(el.querySelector('.mute-toggle-btn')?.textContent?.trim()).toBe('SILENCIADO');
+
+    const slider = el.querySelector<HTMLInputElement>('.volume-slider');
+    expect(slider).not.toBeNull();
+    slider!.value = '45';
+    slider!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('.volume-value')?.textContent?.trim()).toBe('45%');
+    expect(sound.volume()).toBe(0.45);
+    expect(sound.muted()).toBe(false);
+
+    const fixedModeBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('.mode-btn')).find(
+      (b) => b.textContent?.includes('FIJO')
+    );
+    fixedModeBtn?.click();
+    el.querySelector<HTMLButtonElement>('.swap-touch-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.swap-touch-btn')?.textContent).toContain('JOYSTICKS INVERTIDOS');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(el.querySelector('[aria-label="Opciones"]')).toBeNull();
+
+    // Act 4: Abrir Ramas y Mejoras y cerrar con botón
+    el.querySelector<HTMLButtonElement>('.codex-open-btn')?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('13 RAMAS · 18 SINERGIAS');
+    expect(el.textContent).toContain('BALÍSTICA');
+    expect(el.textContent).toContain('Balas Segadoras');
+    expect(el.textContent).toContain('Tormenta de Recarga');
+    expect(el.textContent).toContain('Manos Rápidas');
+
+    el.querySelector<HTMLButtonElement>('.modal-close-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[aria-label="Ramas y mejoras"]')).toBeNull();
+
+    httpMock.verify();
+  });
+
+  it('openLoadout_SeleccionaIshamelYEscopeta_ActualizaResumenYNavegaAPlay', () => {
+    // Arrange
+    TestBed.configureTestingModule({
+      imports: [HomePage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/health').flush(HomeMother.crearHealthStatus());
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Act: Entrar a selección de personaje y arma
+    el.querySelector<HTMLButtonElement>('.title-play-btn')?.click();
+    fixture.detectChanges();
+
+    // Assert: 2 héroes + 4 armas + resumen activo
+    expect(el.querySelectorAll('.hero-pick-card').length).toBe(2);
+    expect(el.querySelectorAll('.weapon-pixel-sprite').length).toBe(4);
+
+    // Act 2: Elegir Ishamel y Escopeta Ceniza
+    const ishamelBtn = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('.hero-pick-card')
+    ).find((b) => b.textContent?.includes('Ishamel'));
+    const shotgunBtn = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('.weapon-pick-card')
+    ).find((b) => b.textContent?.includes('Escopeta Ceniza'));
+    ishamelBtn?.click();
+    shotgunBtn?.click();
+    fixture.detectChanges();
+
+    // Assert: Resumen actualizado y guardado en localStorage
+    const summaryText = el.querySelector('.loadout-summary')?.textContent ?? '';
+    expect(summaryText).toContain('Ishamel');
+    expect(summaryText).toContain('Escopeta Ceniza');
+    expect(localStorage.getItem('ascii_survivor_last_loadout_v1')).toContain('ishamel');
+    expect(localStorage.getItem('ascii_survivor_last_loadout_v1')).toContain('shotgun');
+
+    // Act 3: Volver y reabrir con Jugar (Enter desde vista de título)
+    el.querySelector<HTMLButtonElement>('.back-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.title-play-btn')).not.toBeNull();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    expect(el.querySelector('.enter-night-btn')).not.toBeNull();
+
+    // Act 4: Entrar a la noche navega con queryParams
+    el.querySelector<HTMLButtonElement>('.enter-night-btn')?.click();
+    fixture.detectChanges();
+    expect(navigateSpy).toHaveBeenCalledWith(['/play'], {
+      queryParams: { hero: 'ishamel', weapon: 'shotgun' }
+    });
+
+    httpMock.verify();
+  });
+
+  it('ngOnInit_LoadoutGuardadoEnLocalStorage_RestauraUltimaCombinacion', () => {
+    // Arrange
+    localStorage.setItem(
+      'ascii_survivor_last_loadout_v1',
+      JSON.stringify({ hero: 'ishamel', weapon: 'crossbow' })
+    );
     TestBed.configureTestingModule({
       imports: [HomePage],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
@@ -18,41 +175,15 @@ describe('HomePage (Integration)', () => {
 
     // Act
     fixture.detectChanges();
-    const req = httpMock.expectOne('/api/health');
-    req.flush(HomeMother.crearHealthStatus());
+    httpMock.expectOne('/api/health').flush(HomeMother.crearHealthStatus());
+    fixture.componentInstance.openLoadout();
     fixture.detectChanges();
 
     // Assert
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('API ONLINE');
-    expect(el.textContent).toContain('TILL DAWN EDITION');
-    expect(el.textContent).toContain(APP_VERSION);
-    expect(el.querySelectorAll('.weapon-pixel-sprite').length).toBe(4);
-    expect(el.textContent).toContain('Tormenta de Recarga');
-    expect(el.textContent).toContain('Manos Rápidas');
-
-    // Act 2: desplegar árboles de mejoras en Home
-    const toggleBtn = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('VER TODAS LAS RAMAS')
-    );
-    toggleBtn?.click();
-    fixture.detectChanges();
-    expect(el.textContent).toContain('BALÍSTICA');
-    expect(el.textContent).toContain('Balas Segadoras');
-
-    // Act 3: abrir y cerrar Notas de Parche desde la pantalla principal
-    const notesBtn = el.querySelector<HTMLButtonElement>('.version-btn');
-    notesBtn?.click();
-    fixture.detectChanges();
-    expect(el.querySelector('app-patch-notes-modal')).not.toBeNull();
-    expect(el.textContent).toContain('NOTAS DE PARCHE');
-    expect(el.querySelectorAll('app-dawn-icon svg').length).toBeGreaterThan(5);
-
-    const closeBtn = el.querySelector<HTMLButtonElement>('.patch-close-btn');
-    closeBtn?.click();
-    fixture.detectChanges();
-    expect(el.querySelector('app-patch-notes-modal')).toBeNull();
-
+    const summaryText =
+      (fixture.nativeElement as HTMLElement).querySelector('.loadout-summary')?.textContent ?? '';
+    expect(summaryText).toContain('Ishamel');
+    expect(summaryText).toContain('Ballesta del Vacío');
     httpMock.verify();
   });
 });

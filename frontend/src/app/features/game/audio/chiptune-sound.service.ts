@@ -1,6 +1,13 @@
 import { Injectable, signal } from '@angular/core';
 import { GameSoundEvent } from '../models/game.models';
 
+const AUDIO_STORAGE_KEY = 'ascii_survivor_audio_v1';
+
+interface StoredAudioSettings {
+  muted: boolean;
+  volume: number;
+}
+
 const MIN_INTERVAL_MS: Partial<Record<GameSoundEvent, number>> = {
   shoot: 55,
   hit: 75,
@@ -13,14 +20,31 @@ const MIN_INTERVAL_MS: Partial<Record<GameSoundEvent, number>> = {
 export class ChiptuneSoundService {
   private audioCtx: AudioContext | null = null;
   private readonly lastPlayedAt = new Map<GameSoundEvent, number>();
-  readonly muted = signal(false);
+  private readonly initial = this.loadSettings();
+  readonly muted = signal(this.initial.muted);
+  readonly volume = signal(this.initial.volume);
 
   toggleMute(): void {
     this.muted.update((v) => !v);
+    this.saveSettings();
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted.set(muted);
+    this.saveSettings();
+  }
+
+  setVolume(volume: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.8));
+    this.volume.set(Number(clamped.toFixed(2)));
+    if (clamped > 0 && this.muted()) {
+      this.muted.set(false);
+    }
+    this.saveSettings();
   }
 
   play(event: GameSoundEvent): void {
-    if (this.muted() || typeof window === 'undefined') {
+    if (this.muted() || this.volume() <= 0 || typeof window === 'undefined') {
       return;
     }
 
@@ -102,9 +126,10 @@ export class ChiptuneSoundService {
   ): void {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    const master = this.volume();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, startTime);
-    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.setValueAtTime(Math.max(0.001, volume * master), startTime);
     gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -114,5 +139,34 @@ export class ChiptuneSoundService {
     };
     osc.start(startTime);
     osc.stop(startTime + duration);
+  }
+
+  private loadSettings(): StoredAudioSettings {
+    if (typeof localStorage === 'undefined') {
+      return { muted: false, volume: 0.8 };
+    }
+    try {
+      const raw = localStorage.getItem(AUDIO_STORAGE_KEY);
+      if (!raw) return { muted: false, volume: 0.8 };
+      const parsed = JSON.parse(raw) as Partial<StoredAudioSettings>;
+      const vol = typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
+        ? Math.max(0, Math.min(1, parsed.volume))
+        : 0.8;
+      return { muted: parsed.muted === true, volume: Number(vol.toFixed(2)) };
+    } catch {
+      return { muted: false, volume: 0.8 };
+    }
+  }
+
+  private saveSettings(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(
+        AUDIO_STORAGE_KEY,
+        JSON.stringify({ muted: this.muted(), volume: this.volume() })
+      );
+    } catch {
+      // Ignorar si el almacenamiento no está disponible
+    }
   }
 }
