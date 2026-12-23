@@ -543,6 +543,7 @@ export interface LightningArcState {
   life: number;
   maxLife: number;
   isDivineStrike?: boolean;
+  isMageStorm?: boolean;
 }
 
 export type ShockwaveKind = 'ring' | 'fire_hurricane' | 'vortex_collapse' | 'ace_impact';

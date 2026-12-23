@@ -1461,6 +1461,7 @@ export class GameEngine {
         );
       }
       this.spawnFloatingText(p.x, p.y - 30, 'LLAMARADA', DAWN_PALETTE.crimson);
+      this.pushMageCastBurst(DAWN_PALETTE.crimson);
       sounds.push('blast');
       return;
     }
@@ -1504,14 +1505,16 @@ export class GameEngine {
         }
       }
       this.spawnFloatingText(p.x, p.y - 30, 'ESCARCHA', DAWN_PALETTE.cream);
+      this.pushMageCastBurst(DAWN_PALETTE.cream);
       if (!sounds.includes('blast')) sounds.push('blast');
       return;
     }
 
     if (element === 'lightning') {
       const dmg = this.computeLightningDamage(stats, 0.9);
-      this.triggerLightningBurst(p.x, p.y, 3, dmg, stats, sounds, nearest ?? undefined);
+      this.triggerLightningBurst(p.x, p.y, 3, dmg, stats, sounds, nearest ?? undefined, true);
       this.spawnFloatingText(p.x, p.y - 30, 'TORMENTA', DAWN_PALETTE.cream);
+      this.pushMageCastBurst(DAWN_PALETTE.cream);
       return;
     }
 
@@ -1531,7 +1534,22 @@ export class GameEngine {
       });
     }
     this.spawnFloatingText(p.x, p.y - 30, 'RAÍCES', DAWN_PALETTE.sage);
+    this.pushMageCastBurst(DAWN_PALETTE.sage);
     if (!sounds.includes('blast')) sounds.push('blast');
+  }
+
+  private pushMageCastBurst(color: string): void {
+    const p = this.state.player;
+    const facingLeft = Math.cos(p.aimAngle) < 0;
+    this.state.shockwaves.push({
+      x: p.x + (facingLeft ? 28 : -28),
+      y: p.y - 26,
+      radius: 10,
+      maxRadius: 46,
+      color,
+      life: 0.24,
+      maxLife: 0.24
+    });
   }
 
   private pickScatteredEnemyPositions(
@@ -2916,7 +2934,8 @@ export class GameEngine {
     damage: number,
     stats: EffectiveCombatStats,
     sounds: GameSoundEvent[],
-    preferredFirstTarget?: EnemyState
+    preferredFirstTarget?: EnemyState,
+    isMageStorm = false
   ): void {
     const p = this.state.player;
     const hitIds: number[] = [];
@@ -2953,8 +2972,9 @@ export class GameEngine {
       if (this.state.lightningArcs.length >= 24) {
         this.state.lightningArcs.shift();
       }
-      const isDivineStrike = i === 0;
-      const arcLife = isDivineStrike ? 0.28 : 0.22;
+      const isDivineStrike = i === 0 && !isMageStorm;
+      const isStormStrike = i === 0 && isMageStorm;
+      const arcLife = isDivineStrike || isStormStrike ? 0.28 : 0.22;
       this.state.lightningArcs.push({
         x1: fromX,
         y1: fromY,
@@ -2962,7 +2982,8 @@ export class GameEngine {
         y2: target.y,
         life: arcLife,
         maxLife: arcLife,
-        isDivineStrike
+        isDivineStrike,
+        isMageStorm: isStormStrike
       });
 
       // Energizado (T2a Rayo): 22% chance de recargar 2 balas (CD 0.45s)

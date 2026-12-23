@@ -13,7 +13,10 @@ import {
 import {
   drawDragonBullet,
   drawEnemyRootOverlay,
+  drawFireballBullet,
   drawFireTrails,
+  drawFireTrailsEmissive,
+  drawFrostZoneSprite,
   drawIshamelHeroSprite,
   drawMageElementTelegraph,
   drawNewSummonsOrbitals,
@@ -260,6 +263,8 @@ export function renderDawnFrame(
   );
 
   drawGothicNightAtmosphere(ctx, state, camX, camY, width, height);
+  drawFireTrailsEmissive(ctx, state, camX, camY, width, height);
+  drawEmissiveDragonBullets(ctx, state, camX, camY, width, height);
   drawXpGemNightGlints(ctx, state, camX, camY, width, height);
   drawGlowingEnemyEyesAndTelegraphs(ctx, state, camX, camY, width, height);
   drawEnemyBullets(ctx, state, camX, camY);
@@ -284,19 +289,8 @@ function drawFrostZones(
 
   for (let i = 0; i < zones.length; i++) {
     const z = zones[i];
-    const alpha = Math.max(0.1, (z.life / z.maxLife) * 0.35);
-    const sx = z.x - camX;
-    const sy = z.y - camY;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = DAWN_PALETTE.sage;
-    ctx.beginPath();
-    ctx.arc(sx, sy, z.radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = DAWN_PALETTE.cream;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    drawFrostZoneSprite(ctx, z, z.x - camX, z.y - camY, i);
   }
-  ctx.globalAlpha = 1;
 }
 
 function drawVortices(
@@ -1033,25 +1027,14 @@ function drawBullets(
     ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
   }
 
-  ctx.fillStyle = DAWN_PALETTE.crimson;
+  // Bolas de fuego pixel-art (Mago Errante y mejoras isFireball; As bajo la Manga intacto)
   for (let i = 0; i < bullets.length; i++) {
     const b = bullets[i];
     if (!b.isFireball || b.isEmpowered || b.isDragon) continue;
     const sx = b.x - camX;
     const sy = b.y - camY;
-    if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
-    const d = b.radius * 1.4;
-    ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
-  }
-
-  // Balas-dragón de Ishamel (silueta pixel-art de dragón de fuego)
-  for (let i = 0; i < bullets.length; i++) {
-    const b = bullets[i];
-    if (!b.isDragon || b.isEmpowered) continue;
-    const sx = b.x - camX;
-    const sy = b.y - camY;
-    if (sx < -44 || sx > width + 44 || sy < -44 || sy > height + 44) continue;
-    drawDragonBullet(ctx, b, camX, camY, state.elapsedSeconds);
+    if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) continue;
+    drawFireballBullet(ctx, b, camX, camY, state.elapsedSeconds);
   }
 
   // Balas demoníacas "As bajo la Manga" (cometas en fuego rojo pixel-art)
@@ -1062,6 +1045,26 @@ function drawBullets(
     const sy = b.y - camY;
     if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) continue;
     drawEmpoweredFlameBullet(ctx, b, camX, camY, state.elapsedSeconds);
+  }
+}
+
+/** Balas-dragón de Ishamel dibujadas sobre el velo nocturno (siempre debajo de orbes enemigos). */
+function drawEmissiveDragonBullets(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number,
+  width: number,
+  height: number
+): void {
+  const bullets = state.bullets;
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (!b.isDragon || b.isEmpowered) continue;
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -48 || sx > width + 48 || sy < -48 || sy > height + 48) continue;
+    drawDragonBullet(ctx, b, camX, camY, state.elapsedSeconds);
   }
 }
 

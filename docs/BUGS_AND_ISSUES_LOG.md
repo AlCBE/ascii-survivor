@@ -15,6 +15,14 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-23] Balas-dragón y llamas de quemado de Ishamel quedaban ocultas tras el velo nocturno (`0.86`)
+- **Síntoma:** Al jugar con Ishamel, el jugador apenas percibía la animación del dragón de fuego al disparar.
+- **Causa raíz:** `drawBullets` y `drawFireTrails` se dibujaban **debajo** de `drawNightHaloFast` (`rgba(37, 33, 48, 0.86)`). A `560–720 px/s`, cada bala-dragón salía del halo central en `~0.25s` y desaparecía en la oscuridad, mostrando además pocos frames (`11` FPS).
+- **Solución:**
+  - `canvas-renderer.ts`: nuevos pases `drawEmissiveDragonBullets` y `drawFireTrailsEmissive` **encima** del velo nocturno (`drawGothicNightAtmosphere`) y **debajo** de `drawEnemyBullets` (mantiene los orbes enemigos `#F2506E` siempre por encima y legibles).
+  - `hero-character-renderer.ts`: aleteo subido de `11 → 16` FPS, halo ígneo discreto detrás del dragón, cinta continua de fuego solapada (`BURN_STAMP_SPACING_PX = 18 px < 38 px`, sin hogueras aisladas) que se **disipa progresivamente del inicio (`x1,y1`) hacia el final (`x2,y2`)** dejando **suelo carbonizado (`#252130`/`#2B3346`) con rescoldos `#F2506E`** enfriándose.
+- **Tests de regresión:** `drawDragonBulletYEstelasYRaicesYTelegrafo_RespetanPaletaCincoColoresYCulling` y `drawFireTrailsEmissive_DisipaDesdeInicioHaciaFinalYDejaSueloCarbonizadoCaliente` (`hero-character-renderer.spec.ts`).
+
 ### [FIXED-22] Esbirros invocados por El Vigía Abisal disparaban de inmediato (`shootTimer = 0`)
 - **Síntoma:** Al entrar en Fase 2, los `3` `eyebat`s invocados por `abyssal_watcher` disparaban un orbe en `0.45s` justo tras morir el Jefe.
 - **Causa raíz:** `spawnMinion()` reutilizaba `createEnemyForWave()` (que si sorteaba `'shadow'` dejaba `shootTimer = 0`) y luego sobrescribía `spawned.kind = kind` sin reiniciar `shootTimer`. Además, la lluvia de gemas del Jefe caía a `34 px` (dentro del imán) bloqueando la apertura del cofre con un `level_up` inmediato.

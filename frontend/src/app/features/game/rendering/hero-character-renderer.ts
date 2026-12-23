@@ -2,6 +2,7 @@ import {
   BulletState,
   DAWN_PALETTE,
   EnemyState,
+  FrostZoneState,
   GameState,
   HeroId,
   MageElement
@@ -11,6 +12,19 @@ import {
   GROUND_BURN_FRAMES,
   ISHAMEL_SPRITE_FRAMES
 } from './ishamel-sprites';
+import {
+  BOLT_DIAG,
+  BOLT_PILLAR,
+  BOLT_STAR,
+  CHANNEL_CIRCLE,
+  FIREBALL_FRAMES,
+  FROST_CRACK,
+  FROST_SHARD_FRAMES,
+  GRIMOIRE_CLOSED,
+  GRIMOIRE_FLIP_FRAMES,
+  GRIMOIRE_OPEN,
+  MAGE_HOLO_GRIDS
+} from './mage-sprites';
 
 /**
  * Paleta estricta de 5 colores oficiales (docs/PIXEL_ART_STYLE_GUIDE.md):
@@ -32,7 +46,34 @@ const PIXEL_CHAR_COLOR: Readonly<Record<string, string>> = {
 const ISHAMEL_FEET_BOTTOM_ROW = 35;
 const HERO_FEET_OFFSET_Y = 23;
 const DRAGON_FLAP_SEQUENCE = [0, 1, 2, 1] as const;
-const MAX_BURN_STAMPS_PER_SEGMENT = 4;
+// Nodos fijos en el mundo (cada 16 px < 38 px de sprite) para evitar saltos/deslizamientos
+const TRAIL_NODE_SPACING_PX = 16;
+const MAX_TRAIL_NODES_PER_SEGMENT = 36;
+const ESTIMATED_DRAGON_SPEED_PX_S = 620;
+const FIRE_NODE_BURN_RATIO = 0.56; // ~1.23s de llama activa por punto (de viva → media → fueguito)
+const FIRE_NODE_CHAR_SECONDS = 0.34; // rescoldo/suelo carbonizado caliente antes de volver a piso normal
+
+interface TrailNodeState {
+  readonly fireLife: number; // 1 → 0 (llama viva → pequeña)
+  readonly charLife: number; // 1 → 0 (carbón caliente → suelo normal)
+}
+
+export function computeTrailNodeState(segAge: number, maxLife: number, distFromStart: number): TrailNodeState {
+  const igniteDelay = Math.min(maxLife * 0.44, distFromStart / ESTIMATED_DRAGON_SPEED_PX_S);
+  const nodeAge = segAge - igniteDelay;
+  if (nodeAge < 0) {
+    return { fireLife: 0, charLife: 0 };
+  }
+  const burnDuration = Math.max(0.4, maxLife * FIRE_NODE_BURN_RATIO);
+  if (nodeAge < burnDuration) {
+    return { fireLife: 1 - nodeAge / burnDuration, charLife: 1 };
+  }
+  const coolAge = nodeAge - burnDuration;
+  if (coolAge < FIRE_NODE_CHAR_SECONDS) {
+    return { fireLife: 0, charLife: 1 - coolAge / FIRE_NODE_CHAR_SECONDS };
+  }
+  return { fireLife: 0, charLife: 0 };
+}
 
 // Retratos busto estilo 20 Minutes Till Dawn (piel sage #57705D, sombra angular #2B3346, planos duros)
 export const ISHAMEL_PORTRAIT_GRID: readonly string[] = [
@@ -135,6 +176,46 @@ class HeroCharacterSpriteCache {
 
   getBurnSprite(frameIndex: number): HTMLCanvasElement | null {
     return this.getFrame('burn', GROUND_BURN_FRAMES, frameIndex, false);
+  }
+
+  getFireballSprite(frameIndex: number): HTMLCanvasElement | null {
+    return this.getFrame('fireball', FIREBALL_FRAMES, frameIndex, false);
+  }
+
+  getFrostShardSprite(variant: number): HTMLCanvasElement | null {
+    return this.getFrame('frost_shard', FROST_SHARD_FRAMES, variant, false);
+  }
+
+  getSingleSprite(key: string, grid: readonly string[]): HTMLCanvasElement | null {
+    if (this.spriteCache.has(key)) {
+      return this.spriteCache.get(key) ?? null;
+    }
+    const baked = bakeGrid(grid, false);
+    this.spriteCache.set(key, baked);
+    return baked;
+  }
+
+  getGrimoireSprite(state: 'closed' | 'open' | 'flip', flipIdx = 0): HTMLCanvasElement | null {
+    if (state === 'closed') return this.getSingleSprite('book_closed', GRIMOIRE_CLOSED);
+    if (state === 'open') return this.getSingleSprite('book_open', GRIMOIRE_OPEN);
+    return this.getFrame('book_flip', GRIMOIRE_FLIP_FRAMES, flipIdx, false);
+  }
+
+  getHoloSprite(element: MageElement): HTMLCanvasElement | null {
+    return this.getSingleSprite(`holo:${element}`, MAGE_HOLO_GRIDS[element]);
+  }
+
+  getChannelCircleSprite(): HTMLCanvasElement | null {
+    return this.getSingleSprite('channel_circle', CHANNEL_CIRCLE);
+  }
+
+  getFrostCrackSprite(): HTMLCanvasElement | null {
+    return this.getSingleSprite('frost_crack', FROST_CRACK);
+  }
+
+  getBoltSprite(kind: 'diag' | 'star' | 'pillar'): HTMLCanvasElement | null {
+    const grid = kind === 'pillar' ? BOLT_PILLAR : kind === 'star' ? BOLT_STAR : BOLT_DIAG;
+    return this.getSingleSprite(`bolt:${kind}`, grid);
   }
 
   getPortraitDataUrl(heroId: HeroId): string | null {
@@ -242,11 +323,25 @@ export function drawDragonBullet(
   const sx = Math.round(bullet.x - camX);
   const sy = Math.round(bullet.y - camY);
   const angle = Math.atan2(bullet.vy, bullet.vx);
-  const flapIdx = DRAGON_FLAP_SEQUENCE[Math.floor(elapsedSeconds * 11 + bullet.id * 0.7) & 3];
+  const flapIdx = DRAGON_FLAP_SEQUENCE[Math.floor(elapsedSeconds * 16 + bullet.id * 0.7) & 3];
   const sprite = heroCache.getDragonSprite(flapIdx);
 
   ctx.save();
   ctx.translate(sx, sy);
+
+  // Halo ígneo discreto (paleta oficial) para que el dragón resalte sobre la oscuridad nocturna
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = DAWN_PALETTE.crimson;
+  ctx.beginPath();
+  ctx.arc(0, 0, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.26;
+  ctx.fillStyle = DAWN_PALETTE.cream;
+  ctx.beginPath();
+  ctx.arc(Math.cos(angle) * 8, Math.sin(angle) * 8, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
   ctx.rotate(angle);
   if (Math.cos(angle) < 0) {
     ctx.scale(1, -1);
@@ -277,8 +372,71 @@ export function drawDragonBullet(
   ctx.restore();
 }
 
-/** Estelas lineales de fuego dejadas por Ishamel (100% daño de invocación, al volar y al rebotar). */
+/** Suelo carbonizado y rescoldos punto por punto (debajo de entidades, del inicio al final). */
 export function drawFireTrails(
+  ctx: CanvasRenderingContext2D,
+  state: Readonly<GameState>,
+  camX: number,
+  camY: number,
+  width: number,
+  height: number
+): void {
+  const trails = state.fireTrails;
+  if (trails.length === 0) return;
+
+  ctx.save();
+  for (let i = 0; i < trails.length; i++) {
+    const seg = trails[i];
+    const x1 = seg.x1 - camX;
+    const y1 = seg.y1 - camY;
+    const x2 = seg.x2 - camX;
+    const y2 = seg.y2 - camY;
+    const minX = Math.min(x1, x2) - 28;
+    const maxX = Math.max(x1, x2) + 28;
+    const minY = Math.min(y1, y2) - 28;
+    const maxY = Math.max(y1, y2) + 28;
+    if (maxX < 0 || minX > width || maxY < 0 || minY > height) continue;
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const fullLen = Math.hypot(dx, dy);
+    const stepCount = Math.min(MAX_TRAIL_NODES_PER_SEGMENT, Math.max(1, Math.floor(fullLen / TRAIL_NODE_SPACING_PX) + 1));
+    const stepLen = stepCount > 1 ? fullLen / (stepCount - 1) : 0;
+    const segAge = Math.max(0, seg.maxLife - seg.life);
+    const baseW = Math.max(12, Math.round(seg.halfWidth * 1.9));
+
+    for (let n = 0; n < stepCount; n++) {
+      const dist = n * stepLen;
+      const node = computeTrailNodeState(segAge, seg.maxLife, dist);
+      if (node.fireLife <= 0 && node.charLife <= 0) continue;
+
+      const u = fullLen > 0 ? dist / fullLen : 0;
+      const nx = Math.round(x1 + dx * u);
+      const ny = Math.round(y1 + dy * u);
+
+      // Marca carbonizada persistente solo mientras ese punto siga caliente o en llamas
+      ctx.globalAlpha = 0.56 * node.charLife;
+      ctx.fillStyle = DAWN_PALETTE.void;
+      ctx.fillRect(nx - (baseW >> 1), ny - (baseW >> 1), baseW, baseW);
+
+      // Borde de ceniza tibia
+      ctx.globalAlpha = 0.28 * node.charLife;
+      ctx.fillStyle = DAWN_PALETTE.slate;
+      const ashW = Math.max(8, baseW - 6);
+      ctx.fillRect(nx - (ashW >> 1), ny - (ashW >> 1), ashW, ashW);
+
+      // Rescoldo carmesí bajo la llama o enfriándose tras apagarse
+      ctx.globalAlpha = (node.fireLife > 0 ? 0.45 : 0.22) * node.charLife;
+      ctx.fillStyle = DAWN_PALETTE.crimson;
+      const hotW = node.fireLife > 0 ? Math.max(8, baseW - 8) : Math.max(4, Math.round((baseW - 10) * node.charLife));
+      ctx.fillRect(nx - (hotW >> 1), ny - (hotW >> 1), hotW, hotW);
+    }
+  }
+  ctx.restore();
+}
+
+/** Camino continuo de fuego sobre el velo nocturno: cada punto pasa de vivo → pequeño fueguito → carbón → normal. */
+export function drawFireTrailsEmissive(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
   camX: number,
@@ -300,60 +458,234 @@ export function drawFireTrails(
     const y1 = seg.y1 - camY;
     const x2 = seg.x2 - camX;
     const y2 = seg.y2 - camY;
-    const minX = Math.min(x1, x2) - 24;
-    const maxX = Math.max(x1, x2) + 24;
-    const minY = Math.min(y1, y2) - 24;
-    const maxY = Math.max(y1, y2) + 24;
+    const minX = Math.min(x1, x2) - 32;
+    const maxX = Math.max(x1, x2) + 32;
+    const minY = Math.min(y1, y2) - 32;
+    const maxY = Math.max(y1, y2) + 32;
     if (maxX < 0 || minX > width || maxY < 0 || minY > height) continue;
 
-    const lifeRatio = Math.max(0.08, seg.life / Math.max(0.01, seg.maxLife));
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const fullLen = Math.hypot(dx, dy);
+    const stepCount = Math.min(MAX_TRAIL_NODES_PER_SEGMENT, Math.max(1, Math.floor(fullLen / TRAIL_NODE_SPACING_PX) + 1));
+    const stepLen = stepCount > 1 ? fullLen / (stepCount - 1) : 0;
+    const segAge = Math.max(0, seg.maxLife - seg.life);
+    const burnBaseIdx = Math.floor(t * 9) + seg.id;
 
-    // Marca de ceniza/quemadura en el suelo
-    ctx.globalAlpha = 0.34 * lifeRatio;
-    ctx.strokeStyle = DAWN_PALETTE.void;
-    ctx.lineWidth = seg.halfWidth * 1.9;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    // Línea de fuego carmesí (moderada para no tapar orbes enemigos)
-    ctx.globalAlpha = 0.36 * lifeRatio;
-    ctx.strokeStyle = DAWN_PALETTE.crimson;
-    ctx.lineWidth = Math.max(4, seg.halfWidth * 0.9);
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-
-    // Llamas pixel-art animadas (5 colores oficiales, escala nativa 1×, opacidad moderada)
-    const len = Math.hypot(x2 - x1, y2 - y1);
-    const stampCount = Math.min(MAX_BURN_STAMPS_PER_SEGMENT, Math.max(1, Math.floor(len / 44)));
-    const burnFrame = heroCache.getBurnSprite((Math.floor(t * 8) + seg.id) % GROUND_BURN_FRAMES.length);
-    if (burnFrame) {
-      ctx.globalAlpha = 0.72 * lifeRatio;
-      for (let s = 0; s < stampCount; s++) {
-        const f = (s + 0.5) / stampCount;
-        const fx = Math.round(x1 + (x2 - x1) * f - burnFrame.width * 0.5);
-        const fy = Math.round(y1 + (y2 - y1) * f - burnFrame.height + 5);
-        ctx.drawImage(burnFrame, fx, fy, burnFrame.width, burnFrame.height);
+    // 1. Tramo de cinta continua SOLO entre los nodos que todavía arden con fuerza (sin desvanecer la punta)
+    let firstRoar = -1;
+    let lastRoar = -1;
+    for (let n = 0; n < stepCount; n++) {
+      const node = computeTrailNodeState(segAge, seg.maxLife, n * stepLen);
+      if (node.fireLife > 0.32) {
+        if (firstRoar < 0) firstRoar = n;
+        lastRoar = n;
       }
-      continue;
+    }
+    if (firstRoar >= 0 && fullLen > 0) {
+      const u0 = (firstRoar * stepLen) / fullLen;
+      const u1 = (lastRoar * stepLen) / fullLen;
+      const rx1 = x1 + dx * u0;
+      const ry1 = y1 + dy * u0;
+      const rx2 = x1 + dx * u1;
+      const ry2 = y1 + dy * u1;
+
+      ctx.globalAlpha = 0.54;
+      ctx.strokeStyle = DAWN_PALETTE.crimson;
+      ctx.lineWidth = Math.max(10, seg.halfWidth * 1.3);
+      ctx.beginPath();
+      ctx.moveTo(rx1, ry1);
+      ctx.lineTo(rx2, ry2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = DAWN_PALETTE.cream;
+      ctx.lineWidth = Math.max(4, seg.halfWidth * 0.46);
+      ctx.beginPath();
+      ctx.moveTo(rx1, ry1);
+      ctx.lineTo(rx2, ry2);
+      ctx.stroke();
     }
 
-    ctx.globalAlpha = 0.72 * lifeRatio;
-    ctx.fillStyle = DAWN_PALETTE.cream;
-    for (let s = 0; s < stampCount; s++) {
-      const f = (s + 0.5) / stampCount;
-      const fx = x1 + (x2 - x1) * f;
-      const fy = y1 + (y2 - y1) * f - Math.abs(Math.sin(t * 11 + seg.id + s * 2.1)) * 6;
-      ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 1, 2, 2);
+    // 2. Cada nodo fijo en el suelo recorre: llama viva → llama media → pequeño fueguito → carbón → suelo normal
+    for (let n = 0; n < stepCount; n++) {
+      const dist = n * stepLen;
+      const node = computeTrailNodeState(segAge, seg.maxLife, dist);
+      if (node.fireLife <= 0 && node.charLife <= 0) continue;
+
+      const u = fullLen > 0 ? dist / fullLen : 0;
+      const nx = Math.round(x1 + dx * u);
+      const ny = Math.round(y1 + dy * u);
+
+      // Etapa A: suelo carbonizado caliente (tras apagarse el fueguito)
+      if (node.fireLife <= 0) {
+        ctx.globalAlpha = 0.38 * node.charLife;
+        ctx.fillStyle = DAWN_PALETTE.void;
+        ctx.fillRect(nx - 6, ny - 4, 12, 8);
+        const pulse = 0.4 + 0.6 * Math.abs(Math.sin(t * 9 + seg.id + n * 1.7));
+        ctx.globalAlpha = 0.5 * node.charLife * pulse;
+        ctx.fillStyle = DAWN_PALETTE.crimson;
+        ctx.fillRect(nx - 2, ny - 1, 4, 3);
+        continue;
+      }
+
+      // Etapa B: pequeños fueguitos apagándose lentamente (0 < fireLife <= 0.34)
+      if (node.fireLife <= 0.34) {
+        const flicker = Math.round(Math.abs(Math.sin(t * 14 + seg.id + n * 2.3)) * 3);
+        const fAlpha = Math.max(0.28, node.fireLife / 0.34);
+        ctx.globalAlpha = 0.42 * fAlpha;
+        ctx.fillStyle = DAWN_PALETTE.void;
+        ctx.fillRect(nx - 5, ny - 1, 10, 5);
+        ctx.globalAlpha = 0.78 * fAlpha;
+        ctx.fillStyle = DAWN_PALETTE.crimson;
+        ctx.fillRect(nx - 3, ny - 4 - flicker, 6, 6 + flicker);
+        ctx.fillStyle = DAWN_PALETTE.cream;
+        ctx.fillRect(nx - 1, ny - 2 - Math.max(0, flicker - 1), 2, 3);
+        continue;
+      }
+
+      // Etapa C: llama media bajando (0.34 < fireLife <= 0.66)
+      if (node.fireLife <= 0.66) {
+        const sway = Math.round(Math.sin(t * 12 + seg.id + n * 1.9) * 2);
+        const flicker = Math.round(Math.abs(Math.sin(t * 15 + n * 2.1)) * 4);
+        ctx.globalAlpha = 0.44;
+        ctx.fillStyle = DAWN_PALETTE.void;
+        ctx.fillRect(nx - 7, ny - 1, 14, 6);
+        ctx.globalAlpha = 0.74;
+        ctx.fillStyle = DAWN_PALETTE.crimson;
+        ctx.fillRect(nx - 5 + sway, ny - 8 - flicker, 10, 10 + flicker);
+        ctx.fillStyle = DAWN_PALETTE.cream;
+        ctx.fillRect(nx - 2 + sway, ny - 4 - (flicker >> 1), 4, 5);
+        continue;
+      }
+
+      // Etapa D: fuego vivo y continuo (fireLife > 0.66) usando el sprite pixel-art solapado
+      const burnFrame = heroCache.getBurnSprite((burnBaseIdx + n) % GROUND_BURN_FRAMES.length);
+      if (burnFrame) {
+        ctx.globalAlpha = 0.72;
+        if ((n & 1) === 1) {
+          ctx.save();
+          ctx.translate(nx, ny);
+          ctx.scale(-1, 1);
+          ctx.drawImage(
+            burnFrame,
+            -Math.round(burnFrame.width * 0.5),
+            -burnFrame.height + 6,
+            burnFrame.width,
+            burnFrame.height
+          );
+          ctx.restore();
+        } else {
+          ctx.drawImage(
+            burnFrame,
+            nx - Math.round(burnFrame.width * 0.5),
+            ny - burnFrame.height + 6,
+            burnFrame.width,
+            burnFrame.height
+          );
+        }
+      } else {
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = DAWN_PALETTE.crimson;
+        ctx.fillRect(nx - 5, ny - 10, 10, 12);
+        ctx.fillStyle = DAWN_PALETTE.cream;
+        ctx.fillRect(nx - 2, ny - 7, 4, 7);
+      }
     }
   }
   ctx.restore();
 }
 
-/** Zonas de Raíces del Pantano (Naturaleza — Mago Errante) en verde salvia oficial #57705D. */
+const FIREBALL_SEQUENCE = [0, 1, 2, 1] as const;
+
+/** Sprite pixel-art animado para bolas de fuego (Mago Errante y mejoras isFireball). */
+export function drawFireballBullet(
+  ctx: CanvasRenderingContext2D,
+  bullet: Readonly<BulletState>,
+  camX: number,
+  camY: number,
+  elapsedSeconds: number
+): void {
+  const sx = Math.round(bullet.x - camX);
+  const sy = Math.round(bullet.y - camY);
+  const frameIdx = FIREBALL_SEQUENCE[Math.floor(elapsedSeconds * 14 + bullet.id * 0.5) & 3];
+  const sprite = heroCache.getFireballSprite(frameIdx);
+  if (!sprite) {
+    const d = bullet.radius * 1.6;
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
+    return;
+  }
+  const angle = Math.atan2(bullet.vy, bullet.vx);
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(angle);
+  if (Math.cos(angle) < 0) {
+    ctx.scale(1, -1);
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    sprite,
+    -Math.round(sprite.width * 0.5),
+    -Math.round(sprite.height * 0.5),
+    sprite.width,
+    sprite.height
+  );
+  ctx.restore();
+}
+
+/** Lanzas de hielo cayendo en los primeros 0.28s + grieta radial helada en el suelo. */
+export function drawFrostZoneSprite(
+  ctx: CanvasRenderingContext2D,
+  zone: Readonly<FrostZoneState>,
+  sx: number,
+  sy: number,
+  index: number
+): void {
+  const age = Math.max(0, zone.maxLife - zone.life);
+  const fade = zone.life < 0.45 ? Math.max(0.08, zone.life / 0.45) : 1;
+  const crack = heroCache.getFrostCrackSprite();
+  const shard = heroCache.getFrostShardSprite(index % 2);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  if (crack && age >= 0.18) {
+    const cw = Math.round(zone.radius * 1.6);
+    const ch = Math.round((cw * crack.height) / crack.width);
+    ctx.globalAlpha = 0.62 * fade;
+    ctx.drawImage(crack, Math.round(sx - cw * 0.5), Math.round(sy - ch * 0.5), cw, ch);
+  } else {
+    ctx.globalAlpha = Math.max(0.1, (zone.life / Math.max(0.01, zone.maxLife)) * 0.35);
+    ctx.fillStyle = DAWN_PALETTE.sage;
+    ctx.beginPath();
+    ctx.arc(sx, sy, zone.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = DAWN_PALETTE.cream;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  if (shard && age < 0.28) {
+    const drop = age / 0.28;
+    const dropY = sy - (1 - drop) * 120;
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(
+      shard,
+      Math.round(sx - shard.width * 0.5),
+      Math.round(dropY - shard.height),
+      shard.width,
+      shard.height
+    );
+  }
+  ctx.restore();
+}
+
+/** Devuelve el sprite de impacto eléctrico cacheado (sin duplicar bakeGrid en weapon-vfx-renderer). */
+export function getBoltImpactSprite(kind: 'diag' | 'star' | 'pillar'): HTMLCanvasElement | null {
+  return heroCache.getBoltSprite(kind);
+}
+
+/** Zonas de Raíces del Pantano (Naturaleza — Mago Errante) con brote radial progresivo en 0.25s. */
 export function drawRootZones(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
@@ -374,11 +706,14 @@ export function drawRootZones(
       continue;
     }
 
+    const age = Math.max(0, z.maxLife - z.life);
+    const grow = Math.min(1, 0.2 + (age / 0.25) * 0.8);
+    const radius = z.radius * grow;
     const lifeRatio = Math.max(0.1, z.life / Math.max(0.01, z.maxLife));
     ctx.globalAlpha = 0.24 * lifeRatio;
     ctx.fillStyle = DAWN_PALETTE.sage;
     ctx.beginPath();
-    ctx.arc(sx, sy, z.radius, 0, Math.PI * 2);
+    ctx.arc(sx, sy, radius, 0, Math.PI * 2);
     ctx.fill();
 
     // Zarzas radiales pixeladas en #57705D + espinas #252130
@@ -386,7 +721,7 @@ export function drawRootZones(
     for (let b = 0; b < 8; b++) {
       const a = (b / 8) * Math.PI * 2 + (i * 0.45);
       for (let step = 1; step <= 6; step++) {
-        const dist = (z.radius * step) / 6;
+        const dist = (radius * step) / 6;
         const wiggle = Math.sin(step * 1.6 + b) * 4;
         const rx = Math.round(sx + Math.cos(a) * dist - Math.sin(a) * wiggle);
         const ry = Math.round(sy + Math.sin(a) * dist + Math.cos(a) * wiggle);
@@ -399,7 +734,7 @@ export function drawRootZones(
     ctx.fillStyle = DAWN_PALETTE.cream;
     for (let k = 0; k < 5; k++) {
       const ka = k * 1.3 + state.elapsedSeconds * 0.6;
-      const kd = z.radius * (0.35 + (k % 3) * 0.22);
+      const kd = radius * (0.35 + (k % 3) * 0.22);
       ctx.fillRect(Math.round(sx + Math.cos(ka) * kd), Math.round(sy + Math.sin(ka) * kd), 2, 2);
     }
   }
@@ -462,7 +797,12 @@ export function drawNewSummonsOrbitals(
   }
 }
 
-/** Aviso visual (0.7s) antes de que el Mago Errante lance su siguiente conjuro elemental. */
+/**
+ * Grimorio flotante del Mago Errante sobre el hombro trasero (cero choque con el pentagrama del Revólver en pies):
+ *   > 1.15s: reposo cerrado
+ *   0.75..1.15s: abriendo y pasando hojas
+ *   0.00..0.75s: abierto + círculo rúnico rotativo + holograma elemental con scanlines
+ */
 export function drawMageElementTelegraph(
   ctx: CanvasRenderingContext2D,
   sx: number,
@@ -470,33 +810,113 @@ export function drawMageElementTelegraph(
   state: Readonly<GameState>
 ): void {
   const p = state.player;
-  const el: MageElement | null = p.heroId === 'mage' ? p.pendingMageElement : null;
-  if (!el) return;
+  if (p.heroId !== 'mage') return;
 
+  const t = state.elapsedSeconds;
+  const side = Math.cos(p.aimAngle) < 0 ? 1 : -1;
+  const gx = Math.round(sx + side * 32);
+  const gy = Math.round(sy - 26 + Math.sin(t * 3.8) * 2.5);
+  const timer = p.mageElementTimer;
+  const el: MageElement | null = p.pendingMageElement;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // Fase 1: reposo (grimorio cerrado)
+  if (!el || timer > 1.15) {
+    const closed = heroCache.getGrimoireSprite('closed');
+    if (closed) {
+      ctx.globalAlpha = 0.88;
+      ctx.drawImage(closed, gx - Math.round(closed.width * 0.5), gy - Math.round(closed.height * 0.5), closed.width, closed.height);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Fase 2: abriendo y pasando hojas (1.15 -> 0.75s)
+  if (timer > 0.75) {
+    const flip = heroCache.getGrimoireSprite('flip', Math.floor(t * 10) & 1);
+    if (flip) {
+      ctx.drawImage(flip, gx - Math.round(flip.width * 0.5), gy - Math.round(flip.height * 0.5), flip.width, flip.height);
+    }
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    for (let i = 0; i < 3; i++) {
+      const a = t * 6.5 + i * 2.1;
+      ctx.fillRect(Math.round(gx + Math.cos(a) * 18), Math.round(gy - 6 + Math.sin(a) * 9), 2, 2);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Fase 3: círculo de canalización + libro abierto + holograma elemental (0.75 -> 0.00s)
+  const ch = Math.max(0, Math.min(1, 1 - timer / 0.75));
   const color =
     el === 'fire'
       ? DAWN_PALETTE.crimson
       : el === 'nature'
         ? DAWN_PALETTE.sage
         : DAWN_PALETTE.cream;
-  const orbitA = state.elapsedSeconds * 8.5;
-  const ox = Math.round(sx + Math.cos(orbitA) * 24);
-  const oy = Math.round(sy - 16 + Math.sin(orbitA) * 6);
+  const holoX = gx;
+  const holoY = Math.round(gy - 28 - Math.sin(t * 7) * 1.5);
 
-  ctx.save();
+  const circle = heroCache.getChannelCircleSprite();
+  if (circle) {
+    ctx.save();
+    ctx.translate(holoX, holoY);
+    ctx.rotate(t * (1.6 + ch * 2.4));
+    ctx.globalAlpha = 0.5 + ch * 0.45;
+    ctx.drawImage(circle, -Math.round(circle.width * 0.5), -Math.round(circle.height * 0.5), circle.width, circle.height);
+    ctx.restore();
+  }
+
+  // Arco de carga alrededor del sello del libro (no rodea el cuerpo ni pisa los pies)
   ctx.strokeStyle = color;
-  ctx.lineWidth = 1.6;
-  ctx.globalAlpha = 0.65;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.85;
   ctx.beginPath();
-  ctx.arc(sx, sy, 26, 0, Math.PI * 2);
+  ctx.arc(holoX, holoY, 21, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ch);
   ctx.stroke();
 
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = DAWN_PALETTE.void;
-  ctx.fillRect(ox - 4, oy - 4, 8, 8);
+  // Cono holográfico translúcido en paleta oficial
+  ctx.globalAlpha = 0.24 + ch * 0.14;
   ctx.fillStyle = color;
-  ctx.fillRect(ox - 3, oy - 3, 6, 6);
-  ctx.fillStyle = DAWN_PALETTE.cream;
-  ctx.fillRect(ox - 1, oy - 1, 2, 2);
+  ctx.beginPath();
+  ctx.moveTo(gx - 14, gy - 2);
+  ctx.lineTo(gx + 14, gy - 2);
+  ctx.lineTo(holoX + 18, holoY - 12);
+  ctx.lineTo(holoX - 18, holoY - 12);
+  ctx.closePath();
+  ctx.fill();
+
+  const openBook = heroCache.getGrimoireSprite('open');
+  if (openBook) {
+    ctx.globalAlpha = 1;
+    ctx.drawImage(openBook, gx - Math.round(openBook.width * 0.5), gy - Math.round(openBook.height * 0.5), openBook.width, openBook.height);
+  }
+
+  const holo = heroCache.getHoloSprite(el);
+  if (holo) {
+    const rise = Math.min(1, ch * 1.5);
+    const hw = Math.round(holo.width * 0.72);
+    const hh = Math.round(holo.height * 0.72);
+    const hx0 = Math.round(holoX - hw * 0.5);
+    const hy0 = Math.round(holoY - hh * 0.5 + (1 - rise) * 10);
+    ctx.globalAlpha = (0.65 + ch * 0.35) * (Math.sin(t * 34) > -0.7 ? 1 : 0.75);
+    ctx.drawImage(holo, hx0, hy0, hw, hh);
+    // Líneas scanline pixel-art discretas
+    ctx.globalAlpha = 0.32;
+    ctx.fillStyle = DAWN_PALETTE.void;
+    for (let syLine = hy0; syLine < hy0 + hh; syLine += 4) {
+      ctx.fillRect(hx0, Math.round(syLine + ((t * 16) % 4)), hw, 1);
+    }
+  } else {
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = DAWN_PALETTE.void;
+    ctx.fillRect(holoX - 4, holoY - 4, 8, 8);
+    ctx.fillStyle = color;
+    ctx.fillRect(holoX - 3, holoY - 3, 6, 6);
+    ctx.fillStyle = DAWN_PALETTE.cream;
+    ctx.fillRect(holoX - 1, holoY - 1, 2, 2);
+  }
   ctx.restore();
 }

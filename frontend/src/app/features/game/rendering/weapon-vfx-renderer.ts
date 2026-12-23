@@ -6,6 +6,7 @@ import {
   PlayerState,
   ShockwaveState
 } from '../models/game.models';
+import { getBoltImpactSprite } from './hero-character-renderer';
 
 /** Unidad de píxel oficial (escala entera 2×, cero mixels). */
 const P = 2;
@@ -805,7 +806,17 @@ export function drawDivineLightningArcs(
     const y2 = arc.y2 - camY;
     const lifeRatio = Math.max(0, arc.life / Math.max(0.01, arc.maxLife));
 
-    if (arc.isDivineStrike) {
+    if (arc.isMageStorm) {
+      const pillar = getBoltImpactSprite('pillar');
+      const star = getBoltImpactSprite('star');
+      drawDivineBolt(ctx, x2 + 6, Math.min(0, y2 - Math.min(viewportHeight, 360)), x2, y2 + 2, jFrame + i * 7, 2);
+      if (pillar) {
+        ctx.drawImage(pillar, snap(x2 - 20), Math.min(0, y2 - 140), 40, Math.max(40, y2 - Math.min(0, y2 - 140) + 6));
+      }
+      if (star && lifeRatio > 0.25) {
+        ctx.drawImage(star, snap(x2 - star.width * 0.5), snap(y2 - star.height * 0.5), star.width, star.height);
+      }
+    } else if (arc.isDivineStrike) {
       const skyY = Math.min(0, y2 - Math.min(viewportHeight, 360));
       const colHeight = Math.max(0, y2 - skyY + 12);
 
@@ -821,8 +832,11 @@ export function drawDivineLightningArcs(
       // Rayo principal grueso de 3 capas cayendo del cielo
       drawDivineBolt(ctx, x2 + 6, skyY, x2, y2 + 2, jFrame + i * 7, 3);
 
-      // Destello en cruz en el epicentro del impacto
-      if (lifeRatio > 0.35) {
+      // Destello pixel-art en el epicentro (fallback en cruz si no hay DOM canvas)
+      const star = getBoltImpactSprite('star');
+      if (lifeRatio > 0.35 && star) {
+        ctx.drawImage(star, snap(x2 - star.width * 0.5), snap(y2 - star.height * 0.5), star.width, star.height);
+      } else if (lifeRatio > 0.35) {
         px(ctx, x2 - 16, y2 - 2, 16, 2, DAWN_PALETTE.crimson);
         px(ctx, x2 - 2, y2 - 16, 2, 16, DAWN_PALETTE.crimson);
         px(ctx, x2 - 10, y2 - 1, 10, 1, DAWN_PALETTE.cream);
@@ -830,7 +844,10 @@ export function drawDivineLightningArcs(
       }
     } else {
       drawDivineBolt(ctx, x1, y1, x2, y2, jFrame + i * 11, 1);
-      if (lifeRatio > 0.4) {
+      const impact = getBoltImpactSprite((i & 1) === 0 ? 'diag' : 'star');
+      if (lifeRatio > 0.35 && impact) {
+        ctx.drawImage(impact, snap(x2 - impact.width * 0.5), snap(y2 - impact.height * 0.5), impact.width, impact.height);
+      } else if (lifeRatio > 0.4) {
         px(ctx, x2 - 6, y2 - 1, 6, 1, DAWN_PALETTE.cream);
         px(ctx, x2 - 1, y2 - 6, 1, 6, DAWN_PALETTE.crimson);
       }

@@ -65,3 +65,28 @@
 - **Tests:** agregado test de invariantes en `hero-character-renderer.spec.ts` (paleta estricta de 5 colores en las 3 familias de frames, dimensiones uniformes, ojos fijos al caminar y flip del dragón hacia la izquierda).
 - **Versionado:** `APP_VERSION`, `frontend/package.json` y `PATCH_NOTES` sincronizados a `v0.11.1`.
 - **Verificación:** `27/27` archivos, **`146/146` tests OK** (`All: 86.71% Lines / 79.70% Branch`; `ishamel-sprites.ts: 100%`, `engine: 90.37% / 82.15%`, `rendering: 88.19% / 81.14%`), `npx.cmd ng build` exit `0` (`0` warnings / `0` errores, `Initial: 378.22 kB`, `game-page: 190.51 kB`, `styles: 3.07 kB`).
+
+### Hotfix `v0.11.2` (`[FIXED-23]`) — Visibilidad nocturna de balas-dragón y llamas
+- **Causa:** `drawBullets` y `drawFireTrails` quedaban debajo de `drawNightHaloFast` (`rgba(37,33,48,0.86)`), haciendo desaparecer el dragón al salir del halo central en `~0.25s`.
+- **Solución:** `drawEmissiveDragonBullets` y `drawFireTrailsEmissive` en `canvas-renderer.ts` dibujados encima del velo nocturno y debajo de `drawEnemyBullets` (`#F2506E` enemigo siempre prioritario), aleteo `11 → 16` FPS, halo ígneo discreto y camino continuo secuencial (`computeTrailNodeState`, nodos fijos cada `16 px`: llama viva → media → pequeños fueguitos → suelo carbonizado caliente `0.34s` → suelo normal) en los 5 colores oficiales.
+
+---
+
+## Push 5 — `v0.11.2` + `v0.12.0` — Visibilidad Nocturna de Ishamel y Grimorio + Hechizos del Mago Errante (5 Colores)
+- **Ishamel (`v0.11.2` / `[FIXED-23]`):**
+  - `drawEmissiveDragonBullets` y `drawFireTrailsEmissive` renderizados **encima** del velo nocturno (`0.86`) y **debajo** de `drawEnemyBullets` (mantiene los orbes enemigos `#F2506E` siempre prioritarios).
+  - Aleteo del dragón `11 → 16` FPS + halo ígneo discreto (`#F2506E`/`#F3D7BF`).
+  - Secuencia progresiva por nodo fijo (`16 px`, `computeTrailNodeState` en `hero-character-renderer.ts`): `fuego vivo continuo → llama media → pequeños fueguitos → suelo carbonizado caliente (0.34s) → suelo normal`, apagándose estrictamente del inicio al final sin deslizamiento ni corte brusco.
+- **Mago Errante (`v0.12.0`):**
+  - **Nuevo módulo `mage-sprites.ts`** (`18` sprites nativos `1:1` de Nano Banana, alfa binario, `0` mixels, estrictamente los **5 colores oficiales** `#252130`, `#2B3346`, `#57705D`, `#F3D7BF`, `#F2506E`):
+    - **Grimorio flotante** (`GRIMOIRE_CLOSED`, `GRIMOIRE_FLIP_A/B`, `GRIMOIRE_OPEN`) sobre el hombro trasero — **cero colisión** con el pentagrama del *Revólver* en los pies (`hy + 16, r = 36 px`), el *Escudo Sagrado* (`r = 29 px`) ni la recarga (`R`).
+    - **4 hologramas elementales + círculo mágico** (`HOLO_FIRE`, `HOLO_FROST`, `HOLO_LIGHTNING`, `HOLO_NATURE`, `CHANNEL_CIRCLE`): aviso visual `MAGE_ELEMENT_TELEGRAPH_SECONDS: 0.7 → 1.15s` (cooldown total `4.5s` intacto).
+    - **Animaciones híbridas de los hechizos:**
+      - **Llamarada (`isFireball`):** 3 cometas `FIREBALL_FRAMES` rotando con estela carmesí (*As bajo la Manga* y huracán de *Escopeta* intactos).
+      - **Escarcha:** lanzas `FROST_SHARD_FRAMES` cayendo en `0.28s` + grieta radial `FROST_CRACK` en el suelo.
+      - **Tormenta / Rayo:** conserva intactos los arcos dinámicos `drawDivineBolt()` y el *Castigo Divino* rojo (`isDivineStrike`), suma `BOLT_DIAG`/`BOLT_STAR` en impactos y `BOLT_PILLAR` crema solo en el primer golpe de la *Tormenta* del Mago (`isMageStorm?: boolean` en `LightningArcState`).
+      - **Raíces del Pantano:** brote progresivo desde el centro en `0.25s` (provisional procedural hasta que se renueve la cuota Nano Banana para la Lámina 2).
+  - **Onda de lanzamiento:** `pushMageCastBurst()` emite un aro `shockwave` en el grimorio al disparar cualquiera de los 4 elementos.
+- **Tests:** nuevos invariantes y pruebas en `hero-character-renderer.spec.ts` (`18` sprites en estrictos 5 colores, todas las fases del grimorio y 4 hologramas, `drawFireballBullet`, `drawFrostZoneSprite`, `computeTrailNodeState` secuencial y `drawFireTrailsEmissive`).
+- **Versionado y documentación:** sincronizados `APP_VERSION`, `frontend/package.json`, `PATCH_NOTES` (`v0.11.2` y `v0.12.0`), `docs/BUGS_AND_ISSUES_LOG.md` y `docs/CHANGELOG_SESSION.md`.
+- **Pendiente opcional (arte — cuota Nano Banana `429`):** Lámina 2 (sprites de Raíces del Pantano + etapas de apagado pixel-art de Ishamel), retrato busto plano de Ishamel, tiles `32×32` faltantes en `dawn-icons-32.png` y diseños propios de los 4 Jefes.

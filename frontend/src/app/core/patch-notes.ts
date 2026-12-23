@@ -20,8 +20,45 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-22',
-    title: 'Arte Pixel-Art de Ishamel, Balas-Dragón y Quemado (5 Colores)',
+    title: 'Grimorio del Mago Errante, Hologramas y Hechizos Pixel-Art (5 Colores)',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Grimorio flotante del Mago Errante** sobre el hombro trasero (sin pisar el pentagrama del Revólver en los pies ni el Escudo Sagrado): reposa cerrado, abre y **pasa páginas** buscando el hechizo, gira un **círculo de canalización mágica** y proyecta el **holograma con scanlines** del próximo elemento (`Fuego`, `Escarcha`, `Rayo` o `Naturaleza`, aviso visual `1.15s` manteniendo el ciclo de `4.5s`).',
+          'Nuevas animaciones pixel-art (estrictos **5 colores oficiales**) para **Llamarada** (3 cometas animados en abanico; *As bajo la Manga* y huracán de *Escopeta* intactos), **Escarcha** (lanzas de hielo cayendo + grieta radial helada) y **Rayo** (pilar crema en la *Tormenta* del Mago + estallidos de impacto, manteniendo los arcos dinámicos y el *Castigo Divino* rojo).'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          'Las **Raíces del Pantano** ahora brotan progresivamente desde el centro en `0.25s` (provisional procedural hasta renovar cuota de Nano Banana para la Lámina 2).'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.11.2',
+    date: '2026-12-22',
+    title: 'Visibilidad Nocturna de Balas-Dragón y Llamas de Ishamel',
+    sections: [
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          'Las **balas-dragón** y el **camino continuo de fuego** de Ishamel ahora se dibujan por encima del velo nocturno (`0.86`, siempre debajo de los orbes enemigos `#F2506E`), con aleteo a `16` FPS y halo ígneo discreto en paleta oficial.',
+          'El fuego de la estela ya no forma hogueras aisladas: ahora traza una cinta continua solapada que se **disipa progresivamente desde el inicio hacia el final**, dejando un rastro de **suelo carbonizado caliente** con brasas apagándose.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.11.1',
+    date: '2026-12-22',
+    title: 'Arte Pixel-Art de Ishamel, Balas-Dragón y Quemado (5 Colores)',
     sections: [
       {
         kind: 'improved',
