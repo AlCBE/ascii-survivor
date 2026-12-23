@@ -155,3 +155,15 @@
 - **Verificación:**
   - `npm test -- --watch=false --coverage`: **`30/30` archivos, `164/164` tests OK** (`All: 87.00% Líneas / 79.53% Ramas`, `music.service: 92.47% / 76.85%`, `home: 93.22%`, `engine: 90.20% / 82.05%`, `game/presenter: 90.19%`).
   - `npx ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 470.80 kB`, `game-page: 174.23 kB`, `styles: 3.07 kB`).
+
+---
+
+## Push 11 — `v0.13.4` — Rebalanceo de Dificultad, Hordas más Densas y Bruto más Rápido (sin Sabueso)
+- **Curva global de HP media-alta (`combat-balance.ts`):** `calculateEnemyHpScale` pasa de `1 + 0.22m + 0.018m²` a **`1 + 0.25m + 0.032m²`** (`min 0: 1.00×`, `min 5: 3.05×`, `min 10: 6.70×`, `min 15: 11.95×`, `min 20: 18.80×`).
+- **Jefes sin triple apilamiento:** se conservan `baseHp: 480` y `bossLevelScale: 0.07`; solo con la nueva curva global los Jefes ya suben **`+16%` (`04:00`) → `+32%` (`09:00`) → `+42%` (`14:00`) → `+48%` (`18:30`)** de HP real.
+- **Oleadas y Bruto (`wave-spawner.ts` + `game-engine.ts`):** `MAX_ENEMIES: 110 → 125`, piso de intervalo `0.26 → 0.20s`, `batchSize = 4` después de `12:00` (con tope `MAX_ENEMIES`) y **`brute.speed: 52 → 60 px/s`**.
+- **Sin Sabueso (`hound`):** queda documentado en `docs/REPORTE_ENEMIGOS_Y_BALANCE.txt` junto con los enemigos pendientes de `GAME_BALANCE_GUIDE.md` y el ajuste opcional de `BOSS_HP_MULTIPLIER` (se podaron todos los cambios ya aplicados).
+- **Tests y versión:** actualizados `wave-spawner.spec.ts`, `balance-invariants.spec.ts`, `GAME_BALANCE_GUIDE.md`, `APP_VERSION`, `frontend/package.json` y `PATCH_NOTES` a **`v0.13.4`**.
+- **Verificación:**
+  - `npm test -- --watch=false --coverage`: **`30/30` archivos, `164/164` tests OK** (`All: 87.01% Líneas / 79.50% Ramas`, `engine: 90.20% / 81.98%`, `wave-spawner: 92.59% / 87.17%`, `rendering: 87.57% / 80.19%`).
+  - `npx ng build`: exit `0`, **`0` warnings / `0` errores** (`Initial: 471.69 kB`, `game-page: 174.30 kB`, `styles: 3.07 kB`).

@@ -1,130 +1,50 @@
 ====================================================================
-ASCII SURVIVOR - REPORTE DE ENEMIGOS, BALANCEO Y SIMULACIONES
-Comparativa: v0.13.3 (commit e40b1b8 - musica) vs v0.14.0 (probado)
+ASCII SURVIVOR - PENDIENTES DE ENEMIGOS Y BALANCEO
+Estado tras aplicar v0.13.4 (curva HP + densidad + Bruto 60 px/s)
 Fecha: 2026-12-23
 ====================================================================
 
-1. NUEVO ENEMIGO PROPUESTO: SABUESO DEL ECLIPSE (hound)
+1. NUEVO ENEMIGO PENDIENTE: SABUESO DEL ECLIPSE (hound)
 --------------------------------------------------------------------
+- Motivo pendiente: esperando renovación de cuota de Nano Banana
+  (HTTP 429) para generar la lámina chunky coherente según
+  docs/PIXEL_ART_STYLE_GUIDE.md §10 (sin código procedural).
 - Rol: cuadrúpedo cuerpo a cuerpo rápido que flanquea en manadas
   compactas para castigar al jugador cuando se queda quieto.
-- Estadísticas base:
+- Estadísticas propuestas:
   * baseHp: 16 (más frágil que una Sombra de 22)
-  * speed: 138 px/s base (escala hasta tope 165 px/s; jugador = 205 px/s)
+  * speed: 138 px/s base (tope HOUND_MAX_SPEED = 165 px/s)
   * radius: 12 px
   * xpValue: 7 XP
-  * Disparo: No (solo melee)
-  * Animación: animSpeed 13.5, mordida 0.24s, cooldown melee 0.55s
-- Reglas de aparición y topes:
+  * Disparo: No (solo melee, animSpeed 13.5, mordida 0.24s / CD 0.55s)
+- Reglas de aparición propuestas:
   * Antes de 02:00: 0%
   * 02:00 - 05:00: 12% -> manada de 2 desde el mismo flanco
   * 05:00 - 12:00: 18% -> manada de 3 desde el mismo flanco
   * 12:00 - 20:00: 22% -> manada de 3 desde el mismo flanco
   * Tope: 1 manada por tick de oleada y máx. 20 vivos (MAX_ACTIVE_HOUNDS = 20)
-- Arte (pendiente):
-  * Requiere lámina Nano Banana nueva (4 frames coherentes en estilo chunky
-    de dawn-entities.png) una vez que se renueve la cuota HTTP 429.
+- Arte requerido:
+  * 1 tira horizontal de 3 frames (trote, galope/paso, mordida) con
+    misma anatomía, estilo chunky 30x22-36x22 similar a `shadow` en
+    dawn-entities.png, paleta estricta de 5 colores sobre #FF00FF.
 
 
-2. CAMBIOS A ENEMIGOS EXISTENTES (v0.13.3 -> v0.14.0)
+2. AJUSTE OPCIONAL DE JEFES (SOLO SI TRAS PROBARLO FALTAN RESISTENCIA)
 --------------------------------------------------------------------
-Enemigo              | baseHp     | Speed (px/s) | Radio | XP | Disparo       | Cambio directo
----------------------|------------|--------------|-------|----|---------------|-----------------------------------------
-Sombra (shadow)      | 22         | 94           | 14    | 5  | No            | Solo escala más HP por curva global
-Ojo Errante (eyebat) | 28         | 78           | 14    | 8  | Cada 3.3s     | Solo escala más HP por curva global
-Cultista (cultist)   | 56         | 62           | 17    | 13 | Abanico 2.85s | Solo escala más HP por curva global
-Bruto (brute)        | 135        | 52 -> 60     | 22    | 26 | No            | +15% velocidad + curva global HP
-Jefes (boss)         | 480 -> 648 | 74           | 30    | 65 | 2 fases       | +35% HP base + bossLevelScale 0.07->0.10
-
-Notas:
-- Velocidad máxima de comunes (excepto Sabueso): 0.72 * 205 = 147.6 px/s.
-- Todos los enemigos ganan hasta +32% velocidad progresiva hacia min 20.
-- Jefes otorgan +140 XP adicionales al morir (10 x 14 gemas).
-
-
-3. REGLAS DE OLEADA Y DENSIDAD
---------------------------------------------------------------------
-Parámetro                      | v0.13.3 (actual) | v0.14.0 (probado)
--------------------------------|------------------|------------------
-MAX_ENEMIES                    | 110              | 125
-Piso intervalo de spawn        | 0.26s            | 0.20s
-batchSize después de 12:00     | 3                | 4
-MAX_ACTIVE_HOUNDS              | -                | 20
-Tope tiradores comunes         | 12 (<= 25%)      | 12 (<= 25%)
-Tope orbes enemigos            | 16 común / 26 B  | 16 común / 26 B
+- En v0.13.4 NO se apilaron BOSS_HP_MULTIPLIER (1.35) ni
+  bossLevelScale (0.10) para evitar saltos de +88% a +156% HP.
+- Con solo la curva global nueva (1 + 0.25*m + 0.032*m^2), los Jefes
+  ya suben entre +16% y +48% real:
+  * El Vigía Abisal (04:00 / N13): 1,988 -> 2,304 HP (+16%)
+  * El Coloso de Espinas (09/N20): 5,113 -> 6,729 HP (+32%)
+  * La Tejedora del Eclipse (14): 10,043 -> 14,219 HP (+42%)
+  * Heraldo de la Noche (18:30):  15,957 -> 23,557 HP (+48%)
+- Pendiente opcional tras playtest: si el Vigía Abisal o los Jefes
+  siguen cayendo demasiado rápido, evaluar un BOSS_HP_MULTIPLIER
+  moderado (ej. 1.10-1.20) SIN subir bossLevelScale de 0.07.
 
 
-4. CURVA DE HP POR MINUTO (calculateEnemyHpScale)
---------------------------------------------------------------------
-- v0.13.3: 1 + 0.22 * m + 0.018 * m^2
-- v0.14.0: 1 + 0.25 * m + 0.032 * m^2
-
-Minuto | v0.13.3 | v0.14.0 | Diferencia
--------|---------|---------|-----------
-  0    |  1.00x  |  1.00x  |   0%
-  4    |  2.17x  |  2.51x  |  +16%
-  8    |  3.91x  |  5.05x  |  +29%
- 10    |  5.00x  |  6.70x  |  +34%
- 12    |  6.23x  |  8.61x  |  +38%
- 15    |  8.35x  | 11.95x  |  +43%
- 18:30 | 11.23x  | 16.58x  |  +48%
- 20    | 12.60x  | 18.80x  |  +49%
-
-
-5. IMPACTO REAL ACUMULADO EN JEFES (POR APILAMIENTO)
---------------------------------------------------------------------
-Al sumar baseHp x1.35 + bossLevelScale (0.07 -> 0.10) + curva HP más alta,
-el aumento efectivo fue bastante mayor que +35%:
-
-Jefe (minuto / Nvl prom.)     | HP v0.13.3 | HP v0.14.0 | Aumento | TTK medio (sim)
-------------------------------|------------|------------|---------|----------------
-El Vigía Abisal (04:00 / N13) |   1,988    |   3,744    |  +88%   | ~37.1s
-El Coloso de Espinas (09/N20) |   5,113    |  11,357    | +122%   | ~14.8s (run fuerte)
-La Tejedora del Eclipse (14)  |  10,043    |  24,431    | +143%   | ~45.5s
-Heraldo de la Noche (18:30)   |  15,957    |  40,819    | +156%   | ~59.8s
-
-Recomendación para próximo ajuste:
-- Si querés un aumento real de +30% a +40% en Jefes, NO apilar las tres
-  palancas: mantener bossLevelScale en 0.07 y ajustar solo BOSS_HP_MULTIPLIER
-  o la curva cuadrática global.
-
-
-6. RESULTADOS DE LAS 200 SIMULACIONES (simulate-200.ts sobre v0.14.0)
---------------------------------------------------------------------
-(Nota: los bots NO usan Dash ni eligen Tomos de Jefe, por lo que un jugador
-humano gana más seguido que estos porcentajes.)
-
-Perfil de bot   | Runs | Victorias | Desglose / Notas
-----------------|------|-----------|----------------------------------------------
-tactical        |  80  |   15%     | REV 20% | SHG 20% | XBW 10% | SMG 10%
-stand_ground    |  60  |    7%     | REV  0% | SHG 13% | XBW  7% | SMG  7%
-random          |  40  |    0%     | Muere entre min 7.3 y 10.6
-straight_runner |  20  |    0%     | Muere entre min 1.6 y 2.5
-TOTAL           | 200  |  16/200   | 8% total
-
-Progresión por minuto (partidas que llegan al hito):
-- Min  1: 200/200 runs | Nvl prom.  2.5 | Enemigos vivos prom.  8.6
-- Min  4: 165/200 runs | Nvl prom. 13.2 | Enemigos vivos prom. 15.8
-- Min  8: 129/200 runs | Nvl prom. 18.9 | Enemigos vivos prom. 23.6
-- Min 12:  53/200 runs | Nvl prom. 23.1 | Enemigos vivos prom. 45.9  <-- salto más brusco
-- Min 16:  24/200 runs | Nvl prom. 26.7 | Enemigos vivos prom. 53.3
-- Min 20:  16/200 runs | Nvl prom. 29.0 | Enemigos vivos prom. 59.0
-
-Estabilidad (200 partidas):
-- crashes: 0
-- nanDetected: 0
-- undefinedHoles: 0
-- commonBulletCapExceeded: 0
-- reloadCapViolated: 0
-- speedCapViolated: 0
-- negativeTimers: 0
-- strandedFarEnemies: 0
-- picos: enemies=125 | gems=140 | enemyBullets=24 | playerBullets=160
-- shieldCooldownIncreasedBug: 1 (falso positivo: cooldown llegó a 0 y recibió
-  golpe en el mismo tick)
-
-
-7. ENEMIGOS PENDIENTES (SOLO PLANEADOS EN docs/GAME_BALANCE_GUIDE.md)
+3. ENEMIGOS PENDIENTES (PLANEADOS EN docs/GAME_BALANCE_GUIDE.md)
 --------------------------------------------------------------------
 - Espectro Volátil (06:00+): corre hacia el jugador y al morir telegrafía
   explosión (0.75-0.80s, radio <= 62 px).

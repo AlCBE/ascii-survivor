@@ -116,7 +116,7 @@ export const BALANCE_LIMITS = {
   BOSS_ACTIVE_COMMON_SHOOT_RATE_FACTOR: 0.3,
 
   // Topes de entidades para 60-120 FPS y reubicación fuera de pantalla
-  MAX_ENEMIES: 110,
+  MAX_ENEMIES: 125,
   ENEMY_RELOCATE_DISTANCE: 780,
   MAX_PLAYER_BULLETS: 160,
   MAX_GEMS: 140,
@@ -161,12 +161,12 @@ export function calculateElementalDamage(
 }
 
 /**
- * Curva polinómica suave de HP por minuto: baseHp * (1 + 0.22*m + 0.018*m²).
- * Evita tanto el escalado lineal demasiado fácil como el muro exponencial injusto.
+ * Curva polinómica calibrada de dificultad media-alta por minuto: baseHp * (1 + 0.25*m + 0.032*m²).
+ * Mantiene el arranque ágil (min 0-2) y sube la exigencia en Actos II-IV (incluidos Jefes +16%..+48%).
  */
 export function calculateEnemyHpScale(elapsedSeconds: number): number {
   const minutes = Math.max(0, elapsedSeconds) / 60;
-  return 1 + 0.22 * minutes + 0.018 * minutes * minutes;
+  return 1 + 0.25 * minutes + 0.032 * minutes * minutes;
 }
 
 /**

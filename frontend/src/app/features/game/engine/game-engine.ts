@@ -1785,8 +1785,15 @@ export class GameEngine {
     }
 
     const batchSize =
-      this.state.elapsedSeconds > 150 ? 3 : this.state.elapsedSeconds > 50 ? 2 : 1;
+      this.state.elapsedSeconds > 720
+        ? 4
+        : this.state.elapsedSeconds > 150
+          ? 3
+          : this.state.elapsedSeconds > 50
+            ? 2
+            : 1;
     for (let i = 0; i < batchSize; i++) {
+      if (this.state.enemies.length >= BALANCE_LIMITS.MAX_ENEMIES) break;
       const spawned = createEnemyForWave(
         this.state.nextEntityId++,
         this.state.elapsedSeconds,

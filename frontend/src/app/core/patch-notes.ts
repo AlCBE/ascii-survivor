@@ -20,8 +20,24 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-23',
-    title: 'Música Adaptativa con Bucle Continuo y Menú Ralentizado',
+    title: 'Rebalanceo de Dificultad, Hordas más Densas y Bruto más Rápido',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Curva global de HP media-alta (`calculateEnemyHpScale`):** pasa de `1 + 0.22·m + 0.018·m²` a **`1 + 0.25·m + 0.032·m²`** (`min 4: +16%`, `min 8: +29%`, `min 10: +34%`, `min 15: +43%`, `min 20: +49%`). Los **4 Jefes** ganan **`+16%` a `+48%` HP real** sin apilar multiplicadores extra (`baseHp: 480` y `bossLevelScale: 0.07` conservados).',
+          '**Bruto (`brute`):** velocidad base **`52 → 60 px/s`** (`+15%`) para presionar mejor detrás de tiradores.',
+          '**Oleadas más densas en Actos III–IV:** `MAX_ENEMIES` **`110 → 125`**, piso de intervalo **`0.26 → 0.20s`** y `batchSize = 4` después de **`12:00`** (manteniendo tope de `12` tiradores y `16/26` orbes enemigos).'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.13.3',
+    date: '2026-12-23',
+    title: 'Música Adaptativa con Bucle Continuo y Menú Ralentizado',
     sections: [
       {
         kind: 'added',

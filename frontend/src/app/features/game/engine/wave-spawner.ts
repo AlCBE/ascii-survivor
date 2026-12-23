@@ -42,7 +42,7 @@ const BLUEPRINTS: Record<EnemyKind, EnemyBlueprint> = {
   brute: {
     kind: 'brute',
     baseHp: 135,
-    speed: 52,
+    speed: 60,
     radius: 22,
     xpValue: 26,
     shootInterval: 0,
@@ -65,7 +65,7 @@ export function isRangedEnemyKind(kind: EnemyKind): boolean {
 
 export function getSpawnIntervalSeconds(elapsedSeconds: number): number {
   const minutes = elapsedSeconds / 60;
-  return Math.max(0.26, 1.05 - minutes * 0.08);
+  return Math.max(0.2, 1.05 - minutes * 0.08);
 }
 
 /**

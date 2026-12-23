@@ -12,7 +12,7 @@ describe('wave-spawner', () => {
     // Assert
     expect(start).toBeCloseTo(1.05);
     expect(mid).toBeLessThan(start);
-    expect(late).toBe(0.26);
+    expect(late).toBe(0.2);
   });
 
   it('chooseWaveEnemyKind_SegunTiempoYLimiteDeTiradores_RespetaTopeAntiSopaDeBalas', () => {

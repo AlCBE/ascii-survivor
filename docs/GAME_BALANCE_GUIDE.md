@@ -42,13 +42,14 @@ Multiplicar la vida de enemigos sin cambiar su comportamiento vuelve el juego ab
    - **Riesgo vs. Recompensa:** enfrentarse al Jefe/Élite en vez de huir otorga Tomos de Poder y almas; ignorarlo acumula presión peligrosa en la arena.
 4. **Escalado Polinómico Suave de HP (para acompañar el crecimiento multiplicativo del jugador):**
    - Evitar escalado puramente lineal (se vuelve demasiado fácil al min 10) y evitar exponencial agresivo (crea un "muro injusto" al min 10).
-   - **Fórmula objetivo por minuto `m`:**
-     `HP(m) = baseHp × (1 + 0.22 × m + 0.018 × m²)`
+   - **Fórmula objetivo por minuto `m` (actualizada en `v0.13.4`):**
+     `HP(m) = baseHp × (1 + 0.25 × m + 0.032 × m²)`
      - Min `0`: `1.00×`
-     - Min `5`: `2.55×`
-     - Min `10`: `5.00×`
-     - Min `15`: `8.35×`
-     - Min `20`: `12.60×`
+     - Min `5`: `3.05×`
+     - Min `10`: `6.70×`
+     - Min `15`: `11.95×`
+     - Min `20`: `18.80×`
+   - **Densidad y enemigos (`v0.13.4`):** `MAX_ENEMIES = 125`, piso de oleada `0.20s`, `batchSize = 4` después de `12:00` y `Bruto` a `60 px/s`. Jefes conservan `baseHp: 480` y `bossLevelScale: 0.07` (ya escalan **`+16%` a `+48%` real** solo con la curva global).
    - **Velocidad enemiga acotada:** nunca superar el `72%` de la velocidad base del jugador en enemigos comunes (solo flanqueadores puntuales o embestidas telegrafiadas pueden igualarla temporalmente).
 
 ### 2.2 Reglas de Justicia Absoluta (Innegociables)
