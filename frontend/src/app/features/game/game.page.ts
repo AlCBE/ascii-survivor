@@ -11,6 +11,7 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
 import { DawnUpgradeIconComponent } from '../../shared/components/dawn-upgrade-icon/dawn-upgrade-icon.component';
+import { GamepadMappingPanelComponent } from '../../shared/components/gamepad-mapping-panel/gamepad-mapping-panel.component';
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { BuildCodexPanelComponent } from './components/build-codex-panel/build-codex-panel.component';
 import { LevelUpModalComponent } from './components/level-up-modal/level-up-modal.component';
@@ -28,6 +29,7 @@ import { GamePresenter } from './presenter/game.presenter';
     LevelUpModalComponent,
     DawnIconComponent,
     DawnUpgradeIconComponent,
+    GamepadMappingPanelComponent,
     PatchNotesModalComponent
   ],
   providers: [GamePresenter],

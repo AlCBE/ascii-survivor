@@ -1,5 +1,6 @@
 import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { APP_VERSION } from '../../../core/app-version';
+import { GamepadSettingsService } from '../../../data-access/settings/gamepad-settings.service';
 import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
 import { MusicService } from '../audio/music.service';
@@ -19,6 +20,12 @@ import {
 import { HERO_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from '../engine/catalog';
 import { BALANCE_LIMITS, calculateXpToNextLevel } from '../engine/combat-balance';
 import { GameEngine } from '../engine/game-engine';
+import {
+  EMPTY_GAMEPAD_SNAPSHOT,
+  GamepadController,
+  GamepadLike,
+  GamepadSnapshot
+} from '../engine/gamepad-controller';
 import {
   OrientationController,
   ScreenOrientationMode,
@@ -53,7 +60,7 @@ export interface ActiveUpgradeChip {
   accent: 'cream' | 'sage' | 'crimson';
 }
 
-export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex' | 'patch_notes';
+export type PauseSubView = 'menu' | 'controls' | 'layout_editor' | 'codex' | 'patch_notes' | 'gamepad';
 
 export const MODAL_INPUT_GUARD_MS = 400;
 const HUD_COMBAT_SYNC_INTERVAL_MS = 66;
@@ -102,10 +109,15 @@ export class GamePresenter {
   private readonly sound = inject(ChiptuneSoundService);
   private readonly music = inject(MusicService);
   private readonly ngZone = inject(NgZone);
+  private readonly gamepadSettingsService = inject(GamepadSettingsService);
   private readonly touchSettingsService = inject(TouchSettingsService);
   private readonly engine = new GameEngine();
+  private readonly gamepadController = new GamepadController();
   private readonly touchController = new TouchController();
   private readonly orientationController = new OrientationController();
+  private gamepadSnapshot: GamepadSnapshot = EMPTY_GAMEPAD_SNAPSHOT;
+  private lastGamepadAimAngle: number | null = null;
+  private gamepadCaptureActive = false;
 
   private readonly input: InputState = {
     up: false,
@@ -197,6 +209,9 @@ export class GamePresenter {
   readonly gold = signal(0);
   readonly autoFire = signal(false);
   readonly isTouchMode = signal(false);
+  readonly gamepadConnected = signal(false);
+  readonly isGamepadMode = signal(false);
+  readonly gamepadLabel = signal<string | null>(null);
   readonly virtualLandscape = signal(false);
   readonly orientationMode = signal<ScreenOrientationMode>('landscape');
   readonly fps = signal(60);
@@ -382,7 +397,14 @@ export class GamePresenter {
   }
 
   openPauseSubView(view: PauseSubView): void {
+    if (view !== 'gamepad') {
+      this.gamepadCaptureActive = false;
+    }
     this.pauseSubView.set(view);
+  }
+
+  setGamepadCaptureActive(active: boolean): void {
+    this.gamepadCaptureActive = active;
   }
 
   openCodex(): void {
@@ -453,6 +475,13 @@ export class GamePresenter {
     }
     this.cleanupListeners = [];
     this.orientationController.release();
+    this.gamepadController.reset();
+    this.gamepadSnapshot = EMPTY_GAMEPAD_SNAPSHOT;
+    this.lastGamepadAimAngle = null;
+    this.gamepadCaptureActive = false;
+    this.gamepadConnected.set(false);
+    this.isGamepadMode.set(false);
+    this.gamepadLabel.set(null);
     this.setViewportScrollLock(false);
     this.clearAllInput();
     this.music.setMode('menu');
@@ -605,6 +634,9 @@ export class GamePresenter {
   }
 
   handleMouseMove(clientX: number, clientY: number, buttons?: number): void {
+    if (this.isGamepadMode()) {
+      this.ngZone.run(() => this.isGamepadMode.set(false));
+    }
     const mapped = this.orientationController.mapPoint(clientX, clientY);
     this.mouseX = mapped.x;
     this.mouseY = mapped.y;
@@ -617,6 +649,9 @@ export class GamePresenter {
 
   handleMouseDown(button: number): void {
     if (button !== 0 || this.engine.getState().phase !== 'playing') return;
+    if (this.isGamepadMode()) {
+      this.ngZone.run(() => this.isGamepadMode.set(false));
+    }
     this.blurActiveElement();
     this.mousePressed = true;
     this.input.firing = true;
@@ -634,6 +669,9 @@ export class GamePresenter {
     }
     if (!this.isTouchMode()) {
       this.ngZone.run(() => this.enableTouchMode());
+    }
+    if (this.isGamepadMode()) {
+      this.ngZone.run(() => this.isGamepadMode.set(false));
     }
     this.syncTouchControllerConfig();
     const mapped = this.orientationController.mapPoint(clientX, clientY);
@@ -927,8 +965,11 @@ export class GamePresenter {
       document.addEventListener('gesturestart', onGesturePrevent, { passive: false });
       document.addEventListener('gesturechange', onGesturePrevent, { passive: false });
     }
+    const onGamepadChange = () => this.pollGamepad();
     window.addEventListener('resize', onPhysicalChange, { passive: true });
     window.addEventListener('orientationchange', onPhysicalChange, { passive: true });
+    window.addEventListener('gamepadconnected', onGamepadChange);
+    window.addEventListener('gamepaddisconnected', onGamepadChange);
 
     this.cleanupListeners.push(
       () => window.removeEventListener('mousemove', onMove),
@@ -951,7 +992,9 @@ export class GamePresenter {
         }
       },
       () => window.removeEventListener('resize', onPhysicalChange),
-      () => window.removeEventListener('orientationchange', onPhysicalChange)
+      () => window.removeEventListener('orientationchange', onPhysicalChange),
+      () => window.removeEventListener('gamepadconnected', onGamepadChange),
+      () => window.removeEventListener('gamepaddisconnected', onGamepadChange)
     );
   }
 
@@ -975,7 +1018,157 @@ export class GamePresenter {
     this.processAnimationFrame(nowMs);
   }
 
+  pollGamepadForTesting(gamepads: readonly (GamepadLike | null | undefined)[]): void {
+    this.gamepadController.setConfig(this.gamepadSettingsService.settings());
+    this.applyGamepadSnapshot(this.gamepadController.poll(gamepads));
+  }
+
+  private pollGamepad(): void {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return;
+    }
+    this.gamepadController.setConfig(this.gamepadSettingsService.settings());
+    this.applyGamepadSnapshot(this.gamepadController.poll(navigator.getGamepads()));
+  }
+
+  private applyGamepadSnapshot(snap: GamepadSnapshot): void {
+    this.gamepadSnapshot = snap;
+
+    if (snap.connected !== this.gamepadConnected() || snap.label !== this.gamepadLabel()) {
+      const syncMeta = () => {
+        this.gamepadConnected.set(snap.connected);
+        this.gamepadLabel.set(snap.label);
+        if (!snap.connected) {
+          this.isGamepadMode.set(false);
+        }
+      };
+      if (NgZone.isInAngularZone()) {
+        syncMeta();
+      } else {
+        this.ngZone.run(syncMeta);
+      }
+    }
+
+    if (!snap.connected) {
+      this.lastGamepadAimAngle = null;
+      return;
+    }
+
+    if (snap.hasActivity && !this.isGamepadMode()) {
+      if (NgZone.isInAngularZone()) {
+        this.isGamepadMode.set(true);
+      } else {
+        this.ngZone.run(() => this.isGamepadMode.set(true));
+      }
+    }
+
+    const currentPhase = this.engine.getState().phase;
+    // Mientras el jugador esta asignando un boton en la vista de mando, no disparamos pausa/volver
+    if (currentPhase === 'paused' && this.pauseSubView() === 'gamepad' && this.gamepadCaptureActive) {
+      return;
+    }
+    if (snap.pausePressed && (currentPhase === 'playing' || currentPhase === 'paused')) {
+      this.togglePause();
+      return;
+    }
+
+    if (currentPhase === 'paused' && snap.backPressed) {
+      if (this.pauseSubView() !== 'menu') {
+        const nextSubView: PauseSubView =
+          this.pauseSubView() === 'layout_editor' ? 'controls' : 'menu';
+        const applySub = () => this.pauseSubView.set(nextSubView);
+        if (NgZone.isInAngularZone()) {
+          applySub();
+        } else {
+          this.ngZone.run(applySub);
+        }
+      } else {
+        this.togglePause();
+      }
+      return;
+    }
+
+    if (currentPhase === 'playing') {
+      if (snap.dashPressed) {
+        this.input.dashRequested = true;
+      }
+      if (snap.reloadPressed) {
+        this.input.reloadRequested = true;
+      }
+      if (snap.toggleAutoFirePressed) {
+        this.toggleAutoFire();
+      }
+      return;
+    }
+
+    if (currentPhase === 'level_up') {
+      if (this.levelUpCodexOpen() || this.mobilePreviewOpen()) {
+        if (snap.backPressed) {
+          const close = () => {
+            this.levelUpCodexOpen.set(false);
+            this.mobilePreviewOpen.set(false);
+          };
+          if (NgZone.isInAngularZone()) {
+            close();
+          } else {
+            this.ngZone.run(close);
+          }
+        }
+        return;
+      }
+      if (this.isModalInputBlocked()) {
+        return;
+      }
+      if (snap.rerollPressed) {
+        this.rerollUpgrades();
+        return;
+      }
+      const options = this.pendingUpgrades();
+      if (options.length > 0 && (snap.navLeftPressed || snap.navRightPressed)) {
+        const currentId = this.inspectedLevelUpUpgradeId();
+        const currentIdx = Math.max(
+          0,
+          options.findIndex((o) => o.upgradeId === currentId)
+        );
+        const delta = snap.navRightPressed ? 1 : -1;
+        const nextIdx = (currentIdx + delta + options.length) % options.length;
+        const nextUpgradeId = options[nextIdx]?.upgradeId;
+        if (nextUpgradeId) {
+          const applyInspect = () => this.inspectLevelUpOption(nextUpgradeId);
+          if (NgZone.isInAngularZone()) {
+            applyInspect();
+          } else {
+            this.ngZone.run(applyInspect);
+          }
+        }
+        return;
+      }
+      if (snap.confirmPressed && options.length > 0) {
+        const target = this.inspectedLevelUpOption() ?? options[0];
+        this.chooseUpgrade(target.id);
+      }
+      return;
+    }
+
+    if (currentPhase === 'chest') {
+      if (this.isModalInputBlocked()) {
+        return;
+      }
+      const chestOptions = this.pendingChestOptions();
+      if (chestOptions.length > 0) {
+        if (snap.confirmPressed) {
+          this.chooseChestOption(chestOptions[0].id);
+        }
+        return;
+      }
+      if (snap.confirmPressed || snap.backPressed) {
+        this.closeChestModal();
+      }
+    }
+  }
+
   private processAnimationFrame(now: number): void {
+    this.pollGamepad();
     const currentPhase = this.engine.getState().phase;
     if (currentPhase !== 'playing') {
       // Congelar reloj y ventana de FPS mientras el juego está en pausa o modal (evita caída falsa de FPS al reanudar)
@@ -1063,9 +1256,36 @@ export class GamePresenter {
 
   private syncInputForFrame(): void {
     this.syncDirectionalKeysFromHeld();
-    const move = this.touchController.getMoveVector();
-    this.input.analogX = move.x;
-    this.input.analogY = move.y;
+    const touchMove = this.touchController.getMoveVector();
+    const hasTouchMove = touchMove.x !== 0 || touchMove.y !== 0;
+
+    if (hasTouchMove) {
+      this.input.analogX = touchMove.x;
+      this.input.analogY = touchMove.y;
+    } else if (this.gamepadSnapshot.moveX !== 0 || this.gamepadSnapshot.moveY !== 0) {
+      this.input.analogX = this.gamepadSnapshot.moveX;
+      this.input.analogY = this.gamepadSnapshot.moveY;
+    } else {
+      this.input.analogX = 0;
+      this.input.analogY = 0;
+    }
+
+    if (this.isGamepadMode() && this.gamepadSnapshot.connected) {
+      this.input.disableCameraLookAhead = false;
+      if (this.gamepadSnapshot.aimActive && this.gamepadSnapshot.aimAngle !== null) {
+        this.input.autoAim = false;
+        this.input.aimAngle = this.gamepadSnapshot.aimAngle;
+        this.lastGamepadAimAngle = this.gamepadSnapshot.aimAngle;
+      } else if (this.gamepadSnapshot.fireTriggerHeld || this.autoFire()) {
+        this.input.autoAim = true;
+      } else if (this.lastGamepadAimAngle !== null) {
+        this.input.autoAim = false;
+        this.input.aimAngle = this.lastGamepadAimAngle;
+      }
+      this.input.firing =
+        this.gamepadSnapshot.aimFiring || this.autoFire() || this.mousePressed;
+      return;
+    }
 
     if (this.isTouchMode()) {
       this.input.disableCameraLookAhead = true;
@@ -1097,6 +1317,7 @@ export class GamePresenter {
         mouseY: this.mouseY,
         lightRadius: stats.lightRadius,
         isTouchMode: this.isTouchMode(),
+        isGamepadMode: this.isGamepadMode(),
         touchOverlay: this.touchController.getOverlayState(),
         aimSpreadRad: stats.spreadRad
       },

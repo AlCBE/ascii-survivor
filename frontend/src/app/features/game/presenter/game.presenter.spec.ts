@@ -687,4 +687,123 @@ describe('GamePresenter', () => {
     expect(presenter.phase()).toBe('level_up');
     expect(presenter.levelUpCardInsights()['heavy_caliber']?.branchProgressLabel).toBe('0/4');
   });
+
+  it('pollGamepadForTesting_ConMandoConectado_MueveApuntaDisparaPausaYNavegaLevelUp', () => {
+    // Arrange
+    const fakeCanvas = { width: 800, height: 600, getContext: () => null } as unknown as HTMLCanvasElement;
+    presenter.start(fakeCanvas, 'revolver');
+    const makeButtons = (pressed: number[], values: Record<number, number> = {}) =>
+      Array.from({ length: 16 }, (_, idx) => ({
+        pressed: pressed.includes(idx),
+        value: values[idx] ?? (pressed.includes(idx) ? 1 : 0)
+      }));
+
+    // Act 1: mover stick izquierdo derecha + apuntar abajo + disparar con stick derecho
+    presenter.pollGamepadForTesting([
+      {
+        connected: true,
+        index: 0,
+        id: 'Xbox Wireless Controller (STANDARD)',
+        axes: [1, 0, 0, 0.9],
+        buttons: makeButtons([])
+      }
+    ]);
+    presenter.stepOnceForTesting(0.05);
+
+    // Assert 1: activa modo mando, mueve hacia +X, apunta hacia +Y y dispara
+    expect(presenter.gamepadConnected()).toBe(true);
+    expect(presenter.isGamepadMode()).toBe(true);
+    const engineState = (presenter as unknown as {
+      engine: {
+        getState: () => {
+          phase: string;
+          player: { x: number; aimAngle: number; ammo: number };
+          pendingUpgrades: unknown[];
+        };
+      };
+    }).engine.getState();
+    expect(engineState.player.x).toBeGreaterThan(2);
+    expect(engineState.player.aimAngle).toBeCloseTo(Math.PI / 2, 2);
+    expect(engineState.player.ammo).toBeLessThan(6);
+
+    // Act 2: mover mouse vuelve a modo PC
+    presenter.handleMouseMove(500, 300);
+    expect(presenter.isGamepadMode()).toBe(false);
+
+    // Act 3: botón Start pausa y botón B reanuda
+    presenter.pollGamepadForTesting([
+      {
+        connected: true,
+        index: 0,
+        id: 'Xbox Wireless Controller (STANDARD)',
+        axes: [0, 0, 0, 0],
+        buttons: makeButtons([9])
+      }
+    ]);
+    expect(presenter.phase()).toBe('paused');
+    presenter.pollGamepadForTesting([
+      {
+        connected: true,
+        index: 0,
+        id: 'Xbox Wireless Controller (STANDARD)',
+        axes: [0, 0, 0, 0],
+        buttons: makeButtons([1])
+      }
+    ]);
+    expect(presenter.phase()).toBe('playing');
+
+    // Act 4: en Level-Up, D-Pad derecha cambia carta inspeccionada y A confirma
+    const origNow = performance.now;
+    let nowMs = 50000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    engineState.phase = 'level_up';
+    engineState.pendingUpgrades = [
+      {
+        id: 'opt_1',
+        kind: 'upgrade',
+        upgradeId: 'heavy_caliber',
+        title: 'Calibre Pesado',
+        tag: 'DMG+',
+        levelLabel: 'T1',
+        description: '+daño',
+        accent: 'cream'
+      },
+      {
+        id: 'opt_2',
+        kind: 'upgrade',
+        upgradeId: 'quick_hands',
+        title: 'Manos Rápidas',
+        tag: 'REC-',
+        levelLabel: 'T1',
+        description: '-recarga',
+        accent: 'sage'
+      }
+    ];
+    presenter.stepOnceForTesting(0);
+    nowMs += MODAL_INPUT_GUARD_MS + 50;
+
+    presenter.pollGamepadForTesting([
+      {
+        connected: true,
+        index: 0,
+        id: 'Xbox Wireless Controller (STANDARD)',
+        axes: [0, 0, 0, 0],
+        buttons: makeButtons([15])
+      }
+    ]);
+    expect(presenter.inspectedLevelUpUpgradeId()).toBe('quick_hands');
+
+    presenter.pollGamepadForTesting([
+      {
+        connected: true,
+        index: 0,
+        id: 'Xbox Wireless Controller (STANDARD)',
+        axes: [0, 0, 0, 0],
+        buttons: makeButtons([0])
+      }
+    ]);
+    expect(presenter.phase()).toBe('playing');
+    expect(presenter.activeUpgrades().some((u) => u.id === 'quick_hands')).toBe(true);
+    vi.spyOn(performance, 'now').mockImplementation(origNow);
+  });
 });

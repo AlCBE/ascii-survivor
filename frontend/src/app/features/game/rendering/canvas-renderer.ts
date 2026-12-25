@@ -69,6 +69,7 @@ export interface RenderViewport {
   mouseY: number;
   lightRadius: number;
   isTouchMode?: boolean;
+  isGamepadMode?: boolean;
   touchOverlay?: TouchOverlayState;
   aimSpreadRad?: number;
 }
@@ -247,7 +248,7 @@ export function renderDawnFrame(
   drawVortices(ctx, state, camX, camY, width, height);
   drawShockwaves(ctx, state, camX, camY);
   drawHazardZones(ctx, state, camX, camY);
-  if (viewport.isTouchMode) {
+  if (viewport.isTouchMode && !viewport.isGamepadMode) {
     drawMobileAimIndicator(ctx, state, camX, camY, viewport.touchOverlay, viewport.aimSpreadRad);
   }
   drawXpGems(ctx, state, camX, camY, width, height);
@@ -277,8 +278,14 @@ export function renderDawnFrame(
   drawLightningArcs(ctx, state, camX, camY, height);
   drawFloatingTexts(ctx, state, camX, camY);
 
-  if (viewport.isTouchMode) {
+  if (viewport.isTouchMode && !viewport.isGamepadMode) {
     drawTouchJoysticks(ctx, viewport.touchOverlay, state);
+  } else if (viewport.isGamepadMode) {
+    const heroScreenX = state.player.x - baseCamX;
+    const heroScreenY = state.player.y - baseCamY;
+    const rx = heroScreenX + Math.cos(state.player.aimAngle) * 105;
+    const ry = heroScreenY + Math.sin(state.player.aimAngle) * 105;
+    drawReticle(ctx, rx, ry, state);
   } else {
     drawReticle(ctx, mouseX, mouseY, state);
   }

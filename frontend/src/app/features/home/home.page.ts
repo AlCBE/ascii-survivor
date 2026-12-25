@@ -10,6 +10,7 @@ import {
 import { Router } from '@angular/router';
 import { TouchSettingsService } from '../../data-access/settings/touch-settings.service';
 import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
+import { GamepadMappingPanelComponent } from '../../shared/components/gamepad-mapping-panel/gamepad-mapping-panel.component';
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { ChiptuneSoundService } from '../game/audio/chiptune-sound.service';
 import { MusicService } from '../game/audio/music.service';
@@ -30,6 +31,7 @@ import { HomePresenter } from './presenter/home.presenter';
 
 type HomeScreenView = 'title' | 'loadout';
 type HomeModalKind = 'none' | 'notes' | 'options' | 'codex';
+type HomeOptionsSubView = 'general' | 'gamepad';
 
 const LAST_LOADOUT_KEY = 'ascii_survivor_last_loadout_v1';
 
@@ -45,6 +47,7 @@ interface StoredLoadout {
   imports: [
     BuildCodexPanelComponent,
     DawnIconComponent,
+    GamepadMappingPanelComponent,
     HomeMapBackdropComponent,
     PatchNotesModalComponent
   ],
@@ -63,6 +66,7 @@ export class HomePage implements OnInit {
   private readonly initialLoadout = this.loadLastLoadout();
   readonly view = signal<HomeScreenView>('title');
   readonly activeModal = signal<HomeModalKind>('none');
+  readonly optionsSubView = signal<HomeOptionsSubView>('general');
   readonly selectedHero = signal<HeroId>(this.initialLoadout.hero);
   readonly selectedWeapon = signal<PrimaryWeaponId>(this.initialLoadout.weapon);
 
@@ -132,11 +136,17 @@ export class HomePage implements OnInit {
   }
 
   openModal(modal: HomeModalKind): void {
+    this.optionsSubView.set('general');
     this.activeModal.set(modal);
   }
 
   closeModal(): void {
+    this.optionsSubView.set('general');
     this.activeModal.set('none');
+  }
+
+  openOptionsSubView(sub: HomeOptionsSubView): void {
+    this.optionsSubView.set(sub);
   }
 
   onVolumeChange(event: Event): void {

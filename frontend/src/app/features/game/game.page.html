@@ -47,6 +47,15 @@
         >
           <span>{{ presenter.dashCharges() > 0 ? 'DASH ' + presenter.dashCharges() + '/' + presenter.dashMaxCharges() : presenter.dashCooldownSec() + 's' }}</span>
         </span>
+        @if (presenter.gamepadConnected()) {
+          <span
+            class="shield-badge"
+            [class.empowered-badge]="presenter.isGamepadMode()"
+            [attr.title]="(presenter.gamepadLabel() || 'Mando') + ' conectado — Sticks: mover/apuntar · A/LB/LT: Dash · X/RB: Recargar · Start: Pausa'"
+          >
+            <span>MANDO</span>
+          </span>
+        }
         @if (presenter.isEclipseHero()) {
           <span
             class="shield-badge"
@@ -415,6 +424,25 @@
               </button>
             </div>
           </div>
+        } @else if (presenter.pauseSubView() === 'gamepad') {
+          <div class="modal modal--wide dawn-panel">
+            <span class="dawn-badge dawn-badge--sage">JOYSTICK / MANDO</span>
+            <h2>MAPEO DE BOTONES</h2>
+
+            <app-gamepad-mapping-panel
+              (capturingChange)="presenter.setGamepadCaptureActive($event)"
+            />
+
+            <div class="modal-actions modal-actions--row">
+              <button
+                type="button"
+                class="dawn-btn dawn-btn--crimson"
+                (click)="presenter.openPauseSubView('menu')"
+              >
+                <span>← VOLVER A PAUSA</span>
+              </button>
+            </div>
+          </div>
         } @else if (presenter.pauseSubView() === 'controls') {
           <div class="modal modal--compact dawn-panel">
             <span class="dawn-badge dawn-badge--sage">CONTROLES TÁCTILES</span>
@@ -564,6 +592,14 @@
               >
                 <app-dawn-icon name="gear" tone="cream" [size]="13" />
                 <span>CONTROLES TÁCTILES</span>
+              </button>
+              <button
+                type="button"
+                class="dawn-btn dawn-btn--sage"
+                (click)="presenter.openPauseSubView('gamepad')"
+              >
+                <app-dawn-icon name="gear" tone="cream" [size]="13" />
+                <span>CONTROLES MANDO</span>
               </button>
               <button
                 type="button"

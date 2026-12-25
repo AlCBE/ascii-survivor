@@ -1,0 +1,81 @@
+<div class="gp-panel" role="region" aria-label="Configuracion y mapeo de mando">
+  <div class="gp-status-row">
+    <span
+      class="dawn-badge"
+      [class.dawn-badge--sage]="connectedLabel() !== null"
+      [class.dawn-badge--cream]="connectedLabel() === null"
+    >
+      {{ connectedLabel() ? 'MANDO: ' + connectedLabel() : 'APRETA UN BOTON PARA DETECTAR' }}
+    </span>
+    <button type="button" class="dawn-btn gp-reset-btn" (click)="resetDefaults()">
+      <app-dawn-icon name="refresh" tone="sage" [size]="12" />
+      <span>RESTABLECER</span>
+    </button>
+  </div>
+
+  <div class="gp-fixed-strip" aria-label="Controles de sticks fijos">
+    <div class="gp-fixed-chip">
+      <strong>STICK IZQ / DPAD</strong>
+      <span>Mover 360° y navegar cartas</span>
+    </div>
+    <div class="gp-fixed-chip">
+      <strong>STICK DER</strong>
+      <span>Apuntar 360°</span>
+    </div>
+  </div>
+
+  <div class="gp-toggle-row">
+    <div class="gp-toggle-copy">
+      <strong>AUTO-FUEGO STICK DER.</strong>
+      <span>Dispara automaticamente al inclinar el stick derecho</span>
+    </div>
+    <button
+      type="button"
+      class="dawn-btn gp-toggle-btn"
+      [class.dawn-btn--sage]="gamepadSettings.settings().stickAutoFire"
+      (click)="toggleStickAutoFire()"
+    >
+      {{ gamepadSettings.settings().stickAutoFire ? 'ACTIVO' : 'SOLO DISPARADOR' }}
+    </button>
+  </div>
+
+  @if (listeningAction(); as activeId) {
+    <div class="gp-listening-banner" role="status">
+      <span>APRETA EL BOTON DEL MANDO PARA ASIGNAR (ESC CANCELA)</span>
+      <button type="button" class="dawn-btn gp-cancel-btn" (click)="cancelCapture()">
+        CANCELAR
+      </button>
+    </div>
+  } @else if (lastFeedback(); as msg) {
+    <div class="gp-feedback" role="status">{{ msg }}</div>
+  }
+
+  <div class="gp-grid">
+    @for (def of actions; track def.id) {
+      <div class="gp-row" [class.gp-row--listening]="listeningAction() === def.id">
+        <div class="gp-meta">
+          <div class="gp-title-line">
+            <strong class="gp-name">{{ def.label }}</strong>
+            <span
+              class="gp-ctx"
+              [class.gp-ctx--combat]="def.context === 'combat'"
+              [class.gp-ctx--menu]="def.context === 'menu'"
+            >
+              {{ contextLabel(def) }}
+            </span>
+          </div>
+          <span class="gp-desc">{{ def.description }}</span>
+        </div>
+        <button
+          type="button"
+          class="dawn-btn gp-bind-btn"
+          [class.dawn-btn--crimson]="listeningAction() === def.id"
+          [attr.aria-label]="'Cambiar boton para ' + def.label + ' (actual: ' + buttonLabel(def.id) + ')'"
+          (click)="startCapture(def.id)"
+        >
+          {{ listeningAction() === def.id ? 'ESPERANDO...' : buttonLabel(def.id) }}
+        </button>
+      </div>
+    }
+  </div>
+</div>

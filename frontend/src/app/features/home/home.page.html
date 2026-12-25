@@ -190,6 +190,7 @@
   <div class="modal-backdrop" (click)="closeModal()">
     <section
       class="dawn-panel home-modal"
+      [class.home-modal--wide]="optionsSubView() === 'gamepad'"
       role="dialog"
       aria-modal="true"
       aria-label="Opciones"
@@ -198,13 +199,27 @@
       <div class="modal-header">
         <h2>
           <app-dawn-icon name="gear" tone="crimson" [size]="15" />
-          <span>OPCIONES</span>
+          <span>{{ optionsSubView() === 'gamepad' ? 'OPCIONES · MANDO' : 'OPCIONES' }}</span>
         </h2>
         <button type="button" class="demon-link modal-close-btn" aria-label="Cerrar opciones" (click)="closeModal()">
           <app-dawn-icon name="close" tone="crimson" [size]="13" />
           <span>CERRAR</span>
         </button>
       </div>
+
+      @if (optionsSubView() === 'gamepad') {
+        <app-gamepad-mapping-panel />
+        <div class="option-row">
+          <button
+            type="button"
+            class="demon-link"
+            (click)="openOptionsSubView('general')"
+          >
+            <app-dawn-icon name="arrow_up" tone="sage" [size]="12" />
+            <span>VOLVER A OPCIONES</span>
+          </button>
+        </div>
+      } @else {
 
       <div class="option-section">
         <div class="option-row">
@@ -307,6 +322,24 @@
 
       <div class="summary-divider"></div>
 
+      <div class="option-section">
+        <div class="option-row">
+          <span class="option-title">
+            <app-dawn-icon name="gear" tone="sage" [size]="14" />
+            MANDO / JOYSTICK
+          </span>
+          <button
+            type="button"
+            class="demon-link open-gamepad-options-btn"
+            (click)="openOptionsSubView('gamepad')"
+          >
+            MAPEAR BOTONES
+          </button>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
       <ul class="mini-rules">
         @for (rule of presenter.rulesSummary; track rule) {
           <li>
@@ -315,6 +348,7 @@
           </li>
         }
       </ul>
+      }
     </section>
   </div>
 }

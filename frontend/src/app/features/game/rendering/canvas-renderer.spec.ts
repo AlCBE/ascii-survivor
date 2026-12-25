@@ -585,4 +585,59 @@ describe('canvas-renderer (Gemas de XP)', () => {
     expect(enemyBulletVoidArcIdx).toBeGreaterThan(nightHaloIdx);
     expect(enemyBulletCrimsonArcIdx).toBeGreaterThan(enemyBulletVoidArcIdx);
   });
+
+  it('renderDawnFrame_EnModoMando_DibujaReticleSegunAimAngleYOcultaJoysticksTactiles', () => {
+    // Arrange
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng(), 'revolver');
+    const state = engine.getState();
+    state.player.aimAngle = 0; // derecha -> reticle en (400 + 105, 300) = (505, 300)
+    const { ctx, ops } = createFakeCanvasContext();
+    const touchOverlay = {
+      moveStick: {
+        active: true,
+        originX: 110,
+        originY: 480,
+        currentX: 130,
+        currentY: 480,
+        dx: 0.4,
+        dy: 0,
+        maxRadius: 50
+      },
+      aimStick: {
+        active: true,
+        originX: 690,
+        originY: 480,
+        currentX: 720,
+        currentY: 480,
+        dx: 0.6,
+        dy: 0,
+        maxRadius: 50
+      },
+      alwaysVisible: true
+    };
+
+    // Act
+    renderDawnFrame(
+      ctx,
+      {
+        width: 800,
+        height: 600,
+        mouseX: 100,
+        mouseY: 100,
+        lightRadius: 210,
+        isTouchMode: true,
+        isGamepadMode: true,
+        touchOverlay
+      },
+      state
+    );
+
+    // Assert: el reticle sigue al stick (505, 300), nunca al mouse (100, 100) ni dibuja stick virtual en (110, 480)
+    const stickArc = ops.find((o) => o.kind === 'arc' && o.x === 110 && o.y === 480);
+    const gamepadReticleArc = ops.find((o) => o.kind === 'arc' && o.x === 505 && o.y === 300 && o.r === 9);
+    const staleMouseReticleArc = ops.find((o) => o.kind === 'arc' && o.x === 100 && o.y === 100 && o.r === 9);
+    expect(stickArc).toBeUndefined();
+    expect(staleMouseReticleArc).toBeUndefined();
+    expect(gamepadReticleArc).toBeDefined();
+  });
 });

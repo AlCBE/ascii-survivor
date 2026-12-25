@@ -20,9 +20,16 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-25',
-    title: 'Balance de Ishamel y Jefes, Fuego en Suelo e Invocación Invertida',
+    title: 'Soporte de Mando, Balance de Ishamel y Jefes, y Fuego de Invocación Invertido',
     badge: 'ACTUAL',
     sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Soporte nativo de mando / joystick (Gamepad API):** compatible con Xbox, PlayStation y controles estándar por USB o Bluetooth (PC y móvil). Incluye **mapeo configurable de botones y guía visual** dentro de **Opciones** (menú principal) y **Pausa → Controles Mando** (con auto-fuego del stick derecho activable/desactivable, intercambio automático ante conflictos y persistencia local), indicador **`MANDO`** en el HUD y retícula sincronizada.'
+        ]
+      },
       {
         kind: 'improved',
         label: 'MEJORADO',
