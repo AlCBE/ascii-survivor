@@ -19,9 +19,32 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-25',
+    title: 'Balance de Ishamel y Jefes, Fuego en Suelo e Invocación Invertida',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Ishamel (camino de fuego más justo):** sus disparos dragón, la ráfaga de **`Tambor Relámpago`** y el aliento de **`Cría Dragón` / `Dragón Anciano`** ahora tienen **`35%`** de probabilidad de dejar camino de fuego en el suelo; la **Quemadura** con **`Aliento Abrasador`** aplica al **`100%`** mientras el suelo arda.',
+          '**Jefes más exigentes (`+50%` HP base):** los 4 Jefes suben de `480` a **`720` HP base** (manteniendo el escalado por minuto y nivel).',
+          '**Lectura visual de fuego y proyectiles:** el camino de fuego de invocación ahora invierte sus colores (**exterior `cream` / núcleo `crimson`**), dejando al dragón y al fuego elemental intactos; además, balas del jugador, dragón, bola de fuego y orbes enemigos suman borde oscuro **`#252130`** para no mezclarse con las llamas.'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          'El fuego del suelo (`drawFireTrailsEmissive`) ahora se renderiza **debajo** de personajes, enemigos, invocaciones, gemas, cofres y todos los proyectiles para que nadie camine ni dispare por debajo de las llamas.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.14.0',
     date: '2026-12-23',
     title: 'Aurel & Véspera, Guía Visual de Ramas en Level-Up y Pulido Móvil',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'added',

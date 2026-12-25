@@ -15,6 +15,14 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-25] Fuego del suelo tapaba personajes y proyectiles y se mezclaba con sus colores
+- **Síntoma:** Al caminar o disparar sobre el camino de fuego (`fireTrails`), los personajes y proyectiles quedaban dibujados debajo de las llamas y las balas/orbes enemigos (`crimson`/`cream`) se confundían con el fuego del suelo.
+- **Causa raíz:** `drawFireTrailsEmissive` se ejecutaba después de `drawEnemiesCached`, `drawSummons`, `drawHero`, `drawBullets`, `drawNightHaloFast` y `drawGothicNightAtmosphere`. Además, ni las balas normales ni los orbes enemigos tenían contorno `#252130` (`void`), y el fuego de invocación compartía exactamente la misma disposición `crimson` exterior / `cream` interior que el fuego elemental.
+- **Solución:**
+  - `canvas-renderer.ts`: movido `drawFireTrailsEmissive` justo después de `drawFireTrails` (debajo de entidades, gemas, cofres y todos los proyectiles); agregados 2 trazos batcheados `#252130` y recuadro `#252130` en `drawBullets`, y anillo exterior sólido `#252130` (`radius + 4`) con `globalAlpha = 1` en `drawEnemyBullets`.
+  - `hero-character-renderer.ts`: agregados respaldos oscuros `#252130` bajo `drawDragonBullet` y `drawFireballBullet`, reducida levemente la opacidad del fuego del suelo y aplicada inversión `R↔C` (`invertCrimsonCreamGrid`) exclusivamente a `GROUND_BURN_FRAMES`, `GROUND_BURN_EXTINCTION_SPRITES` y cinta/fallbacks de `fireTrails` (dragón y fuego elemental intactos).
+- **Tests de regresión:** `renderDawnFrame_ConFuegoEnSueloPersonajesYProyectiles_DibujaFuegoDebajoYProyectilesConContornoVoid` (`canvas-renderer.spec.ts`) y `invertCrimsonCreamGrid_SoloIntercambiaRYC_ConservaVSGYPunto` (`hero-character-renderer.spec.ts`).
+
 ### [FIXED-24] Aparente corte de drops de XP al llegar a `MAX_GEMS` y pérdida de `140 XP` del Jefe con suelo lleno
 - **Síntoma:** Tras acumular `95` gemas en el suelo (frecuente al moverse durante una oleada), los enemigos parecían dejar de soltar XP y los Jefes podían perder sus `140 XP` completos.
 - **Causa raíz:** `mergeOverflowGem()` solo acercaba la `superGem` si superaba `900 px` (quedando oculta fuera de pantalla entre `400–890 px`), `updateGems()` nunca recogía una `superGem` abandonada si el jugador se alejaba con Dash cuando `gems < MAX_GEMS`, y el bucle de `10` gemas del Jefe (`game-engine.ts:2760`) cortaba en `MAX_GEMS` sin llamar a `mergeOverflowGem()`.

@@ -151,6 +151,21 @@ export const MAGE_PORTRAIT_GRID: readonly string[] = [
   '................................'
 ];
 
+/** Invierte los tonos ígneos (R <-> C) del fuego de invocación manteniendo V/S/G intactos (paleta de 5 colores). */
+export function invertCrimsonCreamGrid(grid: readonly string[]): string[] {
+  return grid.map((row) =>
+    row.replace(/[RC]/g, (ch) => (ch === 'R' ? 'C' : 'R'))
+  );
+}
+
+const INVERTED_GROUND_BURN_FRAMES = GROUND_BURN_FRAMES.map(invertCrimsonCreamGrid);
+const INVERTED_GROUND_BURN_EXTINCTION = {
+  med: invertCrimsonCreamGrid(GROUND_BURN_EXTINCTION_SPRITES.med),
+  small: invertCrimsonCreamGrid(GROUND_BURN_EXTINCTION_SPRITES.small),
+  char: invertCrimsonCreamGrid(GROUND_BURN_EXTINCTION_SPRITES.char),
+  ash: invertCrimsonCreamGrid(GROUND_BURN_EXTINCTION_SPRITES.ash)
+} as const;
+
 class HeroCharacterSpriteCache {
   private readonly spriteCache = new Map<string, HTMLCanvasElement | null>();
   private readonly portraitUrlCache = new Map<HeroId, string | null>();
@@ -180,11 +195,11 @@ class HeroCharacterSpriteCache {
   }
 
   getBurnSprite(frameIndex: number): HTMLCanvasElement | null {
-    return this.getFrame('burn', GROUND_BURN_FRAMES, frameIndex, false);
+    return this.getFrame('burn_inv', INVERTED_GROUND_BURN_FRAMES, frameIndex, false);
   }
 
   getBurnExtinctionSprite(stage: 'med' | 'small' | 'char' | 'ash'): HTMLCanvasElement | null {
-    return this.getSingleSprite(`burn_ext:${stage}`, GROUND_BURN_EXTINCTION_SPRITES[stage]);
+    return this.getSingleSprite(`burn_ext_inv:${stage}`, INVERTED_GROUND_BURN_EXTINCTION[stage]);
   }
 
   getRootSprite(stage: 'sprout' | 'full' | 'wilt' | 'snare'): HTMLCanvasElement | null {
@@ -348,16 +363,16 @@ export function drawDragonBullet(
   ctx.save();
   ctx.translate(sx, sy);
 
-  // Halo ígneo discreto (paleta oficial) para que el dragón resalte sobre la oscuridad nocturna
-  ctx.globalAlpha = 0.22;
+  // Respaldo oscuro #252130 para separar el dragón de su propia estela de fuego + aura carmesí sutil
+  ctx.globalAlpha = 0.16;
   ctx.fillStyle = DAWN_PALETTE.crimson;
   ctx.beginPath();
   ctx.arc(0, 0, 20, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.26;
-  ctx.fillStyle = DAWN_PALETTE.cream;
+  ctx.globalAlpha = 0.56;
+  ctx.fillStyle = DAWN_PALETTE.void;
   ctx.beginPath();
-  ctx.arc(Math.cos(angle) * 8, Math.sin(angle) * 8, 9, 0, Math.PI * 2);
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 
@@ -491,7 +506,7 @@ export function drawFireTrails(
   ctx.restore();
 }
 
-/** Camino continuo de fuego sobre el velo nocturno: cada punto pasa de vivo → pequeño fueguito → carbón → normal. */
+/** Camino continuo de fuego sobre el suelo (debajo de entidades y proyectiles): cada punto pasa de vivo → pequeño fueguito → carbón → normal. */
 export function drawFireTrailsEmissive(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
@@ -546,16 +561,16 @@ export function drawFireTrailsEmissive(
       const rx2 = x1 + dx * u1;
       const ry2 = y1 + dy * u1;
 
-      ctx.globalAlpha = 0.54;
-      ctx.strokeStyle = DAWN_PALETTE.crimson;
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = DAWN_PALETTE.cream;
       ctx.lineWidth = Math.max(10, seg.halfWidth * 1.3);
       ctx.beginPath();
       ctx.moveTo(rx1, ry1);
       ctx.lineTo(rx2, ry2);
       ctx.stroke();
 
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = DAWN_PALETTE.cream;
+      ctx.globalAlpha = 0.36;
+      ctx.strokeStyle = DAWN_PALETTE.crimson;
       ctx.lineWidth = Math.max(4, seg.halfWidth * 0.46);
       ctx.beginPath();
       ctx.moveTo(rx1, ry1);
@@ -594,7 +609,7 @@ export function drawFireTrailsEmissive(
           } else {
             ctx.fillStyle = DAWN_PALETTE.void;
             ctx.fillRect(nx - 6, ny - 4, 12, 8);
-            ctx.fillStyle = DAWN_PALETTE.crimson;
+            ctx.fillStyle = DAWN_PALETTE.cream;
             ctx.fillRect(nx - 2, ny - 1, 4, 3);
           }
         } else {
@@ -640,9 +655,9 @@ export function drawFireTrailsEmissive(
             ((n + Math.floor(t * 4)) & 1) === 0
           );
         } else {
-          ctx.fillStyle = DAWN_PALETTE.crimson;
-          ctx.fillRect(nx - 3, ny - 5, 6, 7);
           ctx.fillStyle = DAWN_PALETTE.cream;
+          ctx.fillRect(nx - 3, ny - 5, 6, 7);
+          ctx.fillStyle = DAWN_PALETTE.crimson;
           ctx.fillRect(nx - 1, ny - 3, 2, 3);
         }
         continue;
@@ -665,9 +680,9 @@ export function drawFireTrailsEmissive(
             ((n + Math.floor(t * 6)) & 1) === 1
           );
         } else {
-          ctx.fillStyle = DAWN_PALETTE.crimson;
-          ctx.fillRect(nx - 5, ny - 8, 10, 10);
           ctx.fillStyle = DAWN_PALETTE.cream;
+          ctx.fillRect(nx - 5, ny - 8, 10, 10);
+          ctx.fillStyle = DAWN_PALETTE.crimson;
           ctx.fillRect(nx - 2, ny - 4, 4, 5);
         }
         continue;
@@ -676,7 +691,7 @@ export function drawFireTrailsEmissive(
       // Etapa D: fuego vivo y continuo (fireLife > 0.66) usando el sprite pixel-art solapado
       const burnFrame = heroCache.getBurnSprite((burnBaseIdx + n) % GROUND_BURN_FRAMES.length);
       if (burnFrame) {
-        ctx.globalAlpha = 0.72;
+        ctx.globalAlpha = 0.64;
         drawPixelSpriteFlipped(
           ctx,
           burnFrame,
@@ -689,10 +704,10 @@ export function drawFireTrailsEmissive(
           (n & 1) === 1
         );
       } else {
-        ctx.globalAlpha = 0.72;
-        ctx.fillStyle = DAWN_PALETTE.crimson;
-        ctx.fillRect(nx - 5, ny - 10, 10, 12);
+        ctx.globalAlpha = 0.64;
         ctx.fillStyle = DAWN_PALETTE.cream;
+        ctx.fillRect(nx - 5, ny - 10, 10, 12);
+        ctx.fillStyle = DAWN_PALETTE.crimson;
         ctx.fillRect(nx - 2, ny - 7, 4, 7);
       }
     }
@@ -723,6 +738,13 @@ export function drawFireballBullet(
   const angle = Math.atan2(bullet.vy, bullet.vx);
   ctx.save();
   ctx.translate(sx, sy);
+  // Contraste oscuro #252130 para destacar la bola de fuego sobre llamas del suelo
+  ctx.globalAlpha = 0.52;
+  ctx.fillStyle = DAWN_PALETTE.void;
+  ctx.beginPath();
+  ctx.arc(0, 0, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.rotate(angle);
   if (Math.cos(angle) < 0) {
     ctx.scale(1, -1);

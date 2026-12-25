@@ -501,6 +501,7 @@ export interface BulletState {
   isSplinter: boolean;
   isEmpowered?: boolean;
   isDragon?: boolean;
+  leavesFireTrail?: boolean;
   isDagger?: boolean;
   eclipseTag?: EclipseForm;
   fromEclipseTwin?: boolean;

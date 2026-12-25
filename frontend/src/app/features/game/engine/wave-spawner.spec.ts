@@ -46,4 +46,14 @@ describe('wave-spawner', () => {
     expect(bossHigh.maxHp).toBeGreaterThan(bossLow.maxHp);
     expect(lateShadow.speed).toBeLessThanOrEqual(BALANCE_LIMITS.BASE_MOVE_SPEED * 0.72 + 0.01);
   });
+
+  it('createEnemyForWave_Jefes_UsanBaseHp720TrasSubidaDe50PorCiento', () => {
+    // Arrange & Act
+    const bossMin0 = createEnemyForWave(1, 0, 0, 0, 0, GameMother.crearRng([0.5]), true);
+    const bossMin4 = createEnemyForWave(2, 240, 0, 0, 0, GameMother.crearRng([0.5]), true);
+
+    // Assert: 720 * 1.00 = 720; 720 * (1 + 0.25*4 + 0.032*16) = 720 * 2.512 = 1809
+    expect(bossMin0.maxHp).toBe(720);
+    expect(bossMin4.maxHp).toBe(1809);
+  });
 });

@@ -34,7 +34,8 @@ import {
   drawFrostZoneSprite,
   drawIshamelHeroSprite,
   drawMageElementTelegraph,
-  drawRootZones
+  drawRootZones,
+  invertCrimsonCreamGrid
 } from './hero-character-renderer';
 
 const ALLOWED_HEX = new Set<string>(Object.values(DAWN_PALETTE));
@@ -397,5 +398,16 @@ describe('hero-character-renderer', () => {
     for (const c of rec.usedColors) {
       expect(ALLOWED_HEX.has(c)).toBe(true);
     }
+  });
+
+  it('invertCrimsonCreamGrid_SoloIntercambiaRYC_ConservaVSGYPunto', () => {
+    // Arrange
+    const sample = ['.VSGRC.', 'RRCCVSG'];
+
+    // Act
+    const inverted = invertCrimsonCreamGrid(sample);
+
+    // Assert
+    expect(inverted).toEqual(['.VSGCR.', 'CCRRVSG']);
   });
 });

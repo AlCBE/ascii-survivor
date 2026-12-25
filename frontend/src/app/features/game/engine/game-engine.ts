@@ -970,6 +970,8 @@ export class GameEngine {
     const shotDamage = hasLastStandBonus ? Math.round(stats.damage * 1.65) : stats.damage;
     const isEmpoweredShot = p.weaponId === 'revolver' && p.empoweredMagShots > 0;
     const isDragonShot = p.heroId === 'ishamel';
+    const shotLeavesFireTrail =
+      isDragonShot && this.rng.next() < BALANCE_LIMITS.DRAGON_FIRE_TRAIL_CHANCE;
     const isEclipse = p.heroId === 'eclipse';
     const activeForm: EclipseForm | undefined = isEclipse ? p.eclipseForm : undefined;
     const activePierce = activeForm === 'angel' ? stats.pierce + 1 : stats.pierce;
@@ -1006,6 +1008,7 @@ export class GameEngine {
           isSplinter: false,
           isEmpowered: isEmpoweredShot,
           isDragon: isDragonShot,
+          leavesFireTrail: shotLeavesFireTrail,
           eclipseTag: activeForm,
           hitEnemyIds: []
         },
@@ -1283,6 +1286,8 @@ export class GameEngine {
           isFrostShard: false,
           isSplinter: true,
           isDragon: p.heroId === 'ishamel',
+          leavesFireTrail:
+            p.heroId === 'ishamel' && this.rng.next() < BALANCE_LIMITS.DRAGON_FIRE_TRAIL_CHANCE,
           hitEnemyIds: []
         },
         false
@@ -1430,6 +1435,7 @@ export class GameEngine {
           isFrostShard: false,
           isSplinter: false,
           isDragon: true,
+          leavesFireTrail: this.rng.next() < BALANCE_LIMITS.DRAGON_FIRE_TRAIL_CHANCE,
           hitEnemyIds: []
         },
         false
@@ -2168,7 +2174,7 @@ export class GameEngine {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
-      if (b.isDragon) {
+      if (b.isDragon && b.leavesFireTrail) {
         this.extendFireTrailSegment(b);
       }
 
@@ -2215,7 +2221,7 @@ export class GameEngine {
               const angle = Math.atan2(nextTarget.y - b.y, nextTarget.x - b.x);
               b.vx = Math.cos(angle) * speed;
               b.vy = Math.sin(angle) * speed;
-              if (b.isDragon) {
+              if (b.isDragon && b.leavesFireTrail) {
                 // Abrir una nueva línea de fuego independiente para la trayectoria del rebote
                 b.trailSegmentId = undefined;
               }

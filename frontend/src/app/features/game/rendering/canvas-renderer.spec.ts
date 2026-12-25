@@ -13,12 +13,28 @@ interface RecordedFillRect {
   h: number;
 }
 
+interface RecordedOp {
+  kind: 'fillRect' | 'stroke' | 'arc';
+  color: string;
+  lineWidth: number;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  r?: number;
+}
+
 function createFakeCanvasContext(): {
   ctx: CanvasRenderingContext2D;
   fillRects: RecordedFillRect[];
+  ops: RecordedOp[];
 } {
   const fillRects: RecordedFillRect[] = [];
+  const ops: RecordedOp[] = [];
   let currentFillStyle = '';
+  let currentStrokeStyle = '';
+  let currentLineWidth = 1;
+  let lastArc: { x: number; y: number; r: number } | null = null;
 
   const ctx = {
     get fillStyle(): string {
@@ -27,8 +43,18 @@ function createFakeCanvasContext(): {
     set fillStyle(value: string) {
       currentFillStyle = value;
     },
-    strokeStyle: '',
-    lineWidth: 1,
+    get strokeStyle(): string {
+      return currentStrokeStyle;
+    },
+    set strokeStyle(value: string) {
+      currentStrokeStyle = value;
+    },
+    get lineWidth(): number {
+      return currentLineWidth;
+    },
+    set lineWidth(value: number) {
+      currentLineWidth = value;
+    },
     lineCap: 'butt',
     globalAlpha: 1,
     font: '',
@@ -39,14 +65,30 @@ function createFakeCanvasContext(): {
     rotate: vi.fn(),
     scale: vi.fn(),
     imageSmoothingEnabled: true,
-    beginPath: vi.fn(),
+    beginPath: vi.fn(() => {
+      lastArc = null;
+    }),
     closePath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
-    arc: vi.fn(),
+    arc: vi.fn((x: number, y: number, r: number) => {
+      lastArc = { x, y, r };
+      ops.push({ kind: 'arc', color: currentFillStyle, lineWidth: currentLineWidth, x, y, r });
+    }),
     ellipse: vi.fn(),
-    fill: vi.fn(),
-    stroke: vi.fn(),
+    fill: vi.fn(() => {
+      if (lastArc) {
+        ops[ops.length - 1] = {
+          kind: 'arc',
+          color: currentFillStyle,
+          lineWidth: currentLineWidth,
+          ...lastArc
+        };
+      }
+    }),
+    stroke: vi.fn(() => {
+      ops.push({ kind: 'stroke', color: currentStrokeStyle, lineWidth: currentLineWidth });
+    }),
     strokeRect: vi.fn(),
     setLineDash: vi.fn(),
     fillText: vi.fn(),
@@ -54,10 +96,11 @@ function createFakeCanvasContext(): {
     createPattern: vi.fn(() => null),
     fillRect: vi.fn((x: number, y: number, w: number, h: number) => {
       fillRects.push({ color: currentFillStyle, x, y, w, h });
+      ops.push({ kind: 'fillRect', color: currentFillStyle, lineWidth: currentLineWidth, x, y, w, h });
     })
   } as unknown as CanvasRenderingContext2D;
 
-  return { ctx, fillRects };
+  return { ctx, fillRects, ops };
 }
 
 describe('canvas-renderer (Gemas de XP)', () => {
@@ -197,10 +240,10 @@ describe('canvas-renderer (Gemas de XP)', () => {
       state
     );
 
-    // Assert: 30 balas de 3 colores agregan exactamente 3 llamadas a stroke() en lugar de 30
+    // Assert: 30 balas agregan 5 strokes batched (2 contornos #252130 de contraste + 3 colores) en lugar de 30
     const baseStrokes = (emptyCtx.ctx.stroke as ReturnType<typeof vi.fn>).mock.calls.length;
     const withBulletsStrokes = (bulletsCtx.ctx.stroke as ReturnType<typeof vi.fn>).mock.calls.length;
-    expect(withBulletsStrokes - baseStrokes).toBe(3);
+    expect(withBulletsStrokes - baseStrokes).toBe(5);
   });
 
   it('renderDawnFrame_ConPixelSpriteStoreActivo_DibujaHeroeArmaEnemigosCofreYEspirituSinSuavizado', () => {
@@ -432,5 +475,114 @@ describe('canvas-renderer (Gemas de XP)', () => {
     expect((touchRec.ctx.arc as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(
       (desktopRec.ctx.arc as ReturnType<typeof vi.fn>).mock.calls.length
     );
+  });
+
+  it('renderDawnFrame_ConFuegoEnSueloPersonajesYProyectiles_DibujaFuegoDebajoYProyectilesConContornoVoid', () => {
+    // Arrange
+    const engine = new GameEngine(GameMother.crearConfig(), GameMother.crearRng(), 'revolver', 'ishamel');
+    const state = engine.getState() as {
+      elapsedSeconds: number;
+      fireTrails: {
+        id: number;
+        bulletId: number;
+        x1: number;
+        y1: number;
+        x2: number;
+        y2: number;
+        halfWidth: number;
+        life: number;
+        maxLife: number;
+      }[];
+      bullets: unknown[];
+      enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number }[];
+      enemies: unknown[];
+    };
+    state.elapsedSeconds = 0.5;
+    state.fireTrails.push({
+      id: 1,
+      bulletId: 1,
+      x1: -20,
+      y1: 0,
+      x2: 120,
+      y2: 0,
+      halfWidth: 11,
+      life: 2.2,
+      maxLife: 2.2
+    });
+    state.enemies.push(GameMother.crearEnemy({ id: 301, x: 60, y: 0, radius: 14 }));
+    state.bullets.push({
+      id: 401,
+      x: 40,
+      y: 0,
+      prevX: 25,
+      prevY: 0,
+      vx: 500,
+      vy: 0,
+      radius: 5,
+      damage: 18,
+      life: 1,
+      pierce: 1,
+      bouncesLeft: 0,
+      knockback: 10,
+      fromGhost: false,
+      amplifiedByLens: false,
+      isFireball: false,
+      isFrostShard: false,
+      isSplinter: false,
+      hitEnemyIds: []
+    });
+    state.enemyBullets.push({
+      id: 501,
+      x: 80,
+      y: 0,
+      vx: -140,
+      vy: 0,
+      radius: 6,
+      life: 3
+    });
+
+    const { ctx, ops } = createFakeCanvasContext();
+
+    // Act
+    renderDawnFrame(
+      ctx,
+      { width: 800, height: 600, mouseX: 460, mouseY: 300, lightRadius: 210 },
+      engine.getState()
+    );
+
+    // Assert 1: cinta de fuego de invocación invertida (exterior cream, núcleo crimson) se dibuja antes del héroe/enemigos/balas y del velo nocturno
+    const fireRibbonIdx = ops.findIndex(
+      (o) => o.kind === 'stroke' && o.color === DAWN_PALETTE.cream && o.lineWidth >= 10
+    );
+    const fireInnerRibbonIdx = ops.findIndex(
+      (o) => o.kind === 'stroke' && o.color === DAWN_PALETTE.crimson && o.lineWidth >= 4
+    );
+    const playerBulletVoidStrokeIdx = ops.findIndex(
+      (o) => o.kind === 'stroke' && o.color === DAWN_PALETTE.void && o.lineWidth === 8.5
+    );
+    const playerBulletVoidCoreIdx = ops.findIndex(
+      (o) => o.kind === 'fillRect' && o.color === DAWN_PALETTE.void && o.w === 11 && o.h === 11
+    );
+    const playerBulletCreamCoreIdx = ops.findIndex(
+      (o) => o.kind === 'fillRect' && o.color === DAWN_PALETTE.cream && o.w === 7 && o.h === 7
+    );
+    const nightHaloIdx = ops.findIndex(
+      (o) => o.kind === 'fillRect' && o.color === 'rgba(37, 33, 48, 0.86)'
+    );
+    const enemyBulletVoidArcIdx = ops.findIndex(
+      (o) => o.kind === 'arc' && o.color === DAWN_PALETTE.void && o.r === 10
+    );
+    const enemyBulletCrimsonArcIdx = ops.findIndex(
+      (o) => o.kind === 'arc' && o.color === DAWN_PALETTE.crimson && o.r === 7.8
+    );
+
+    expect(fireRibbonIdx).toBeGreaterThanOrEqual(0);
+    expect(fireInnerRibbonIdx).toBeGreaterThan(fireRibbonIdx);
+    expect(playerBulletVoidStrokeIdx).toBeGreaterThan(fireInnerRibbonIdx);
+    expect(playerBulletVoidCoreIdx).toBeGreaterThan(fireRibbonIdx);
+    expect(playerBulletCreamCoreIdx).toBeGreaterThan(playerBulletVoidCoreIdx);
+    expect(nightHaloIdx).toBeGreaterThan(fireRibbonIdx);
+    expect(enemyBulletVoidArcIdx).toBeGreaterThan(nightHaloIdx);
+    expect(enemyBulletCrimsonArcIdx).toBeGreaterThan(enemyBulletVoidArcIdx);
   });
 });

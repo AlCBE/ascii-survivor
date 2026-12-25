@@ -957,8 +957,8 @@ describe('GameEngine (Till Dawn)', () => {
   });
 
   it('step_IshamelBalaDragon_ImpactoYReboteSonDanoDeBalaYEstelaQuemaSoloConDanoDeInvocacion', () => {
-    // Arrange: Ishamel con Revólver + Rebote; comprobamos separación estricta bala vs invocación
-    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'ishamel');
+    // Arrange: Ishamel con Revólver + Rebote; semilla < 0.35 para que la bala-dragón deje camino de fuego
+    const engine = new GameEngine({}, GameMother.crearRng([0.2]), 'revolver', 'ishamel');
     const mut = engine.getState() as {
       spawnTimer: number;
       player: { upgrades: Record<string, number>; bossTomes: string[] };
@@ -1216,5 +1216,66 @@ describe('GameEngine (Till Dawn)', () => {
     expect(mobileEngine.getState().cameraX).toBe(0);
     expect(mobileEngine.getState().cameraY).toBe(0);
     expect(desktopEngine.getState().cameraX).toBeGreaterThan(25);
+  });
+
+  it('ishamelDragon_CaminoDeFuego35PorCiento_YQuemadoSiempreMientrasSueloArde', () => {
+    // Arrange: RNG < 0.35 deja camino de fuego; RNG >= 0.35 dispara dragón SIN camino; el fuego siempre quema (100%)
+    const buildEngine = (roll: number) => {
+      const engine = new GameEngine({}, GameMother.crearRng([roll]), 'revolver', 'ishamel');
+      const mut = engine.getState() as {
+        spawnTimer: number;
+        player: { upgrades: Record<string, number> };
+        enemies: ReturnType<typeof GameMother.crearEnemy>[];
+        fireTrails: {
+          id: number;
+          bulletId: number;
+          x1: number;
+          y1: number;
+          x2: number;
+          y2: number;
+          halfWidth: number;
+          life: number;
+          maxLife: number;
+        }[];
+      };
+      mut.spawnTimer = 999;
+      mut.player.upgrades = { dragon_egg: 1, scorching_breath: 1 };
+      return { engine, mut };
+    };
+
+    const withTrail = buildEngine(0.2);
+    const withoutTrail = buildEngine(0.5);
+    const walker = GameMother.crearEnemy({ id: 9, x: -30, y: 0, speed: 0, hp: 500, maxHp: 500 });
+    withoutTrail.mut.enemies.push(walker);
+    withoutTrail.mut.fireTrails.push({
+      id: 77,
+      bulletId: -1,
+      x1: -50,
+      y1: 0,
+      x2: -10,
+      y2: 0,
+      halfWidth: 11,
+      life: 2,
+      maxLife: 2
+    });
+
+    // Act
+    withTrail.engine.step(0.05, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    withTrail.engine.step(0.05, GameMother.crearInput());
+
+    withoutTrail.engine.step(0.05, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    withoutTrail.engine.step(0.05, GameMother.crearInput());
+
+    // Assert
+    expect(withTrail.engine.getState().bullets[0].isDragon).toBe(true);
+    expect(withTrail.engine.getState().bullets[0].leavesFireTrail).toBe(true);
+    expect(withTrail.engine.getState().fireTrails.length).toBeGreaterThanOrEqual(1);
+
+    // Con roll=0.5 el dragón igual sale visualmente, pero NO genera nuevo camino de fuego
+    expect(withoutTrail.engine.getState().bullets[0].isDragon).toBe(true);
+    expect(withoutTrail.engine.getState().bullets[0].leavesFireTrail).toBe(false);
+    expect(withoutTrail.engine.getState().fireTrails.length).toBe(1);
+    // Y el suelo que YA tenía fuego sí aplica Quemadura al 100% (incluso con roll=0.5)
+    expect(walker.burnTimer).toBeGreaterThan(0);
   });
 });

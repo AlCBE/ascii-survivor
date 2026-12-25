@@ -242,6 +242,7 @@ export function renderDawnFrame(
   drawGothicGround(ctx, width, height, camX, camY, state.elapsedSeconds);
   drawRootZones(ctx, state, camX, camY, width, height);
   drawFireTrails(ctx, state, camX, camY, width, height);
+  drawFireTrailsEmissive(ctx, state, camX, camY, width, height);
   drawFrostZones(ctx, state, camX, camY);
   drawVortices(ctx, state, camX, camY, width, height);
   drawShockwaves(ctx, state, camX, camY);
@@ -269,7 +270,6 @@ export function renderDawnFrame(
   );
 
   drawGothicNightAtmosphere(ctx, state, camX, camY, width, height);
-  drawFireTrailsEmissive(ctx, state, camX, camY, width, height);
   drawEmissiveDragonBullets(ctx, state, camX, camY, width, height);
   drawXpGemNightGlints(ctx, state, camX, camY, width, height);
   drawGlowingEnemyEyesAndTelegraphs(ctx, state, camX, camY, width, height);
@@ -1089,11 +1089,24 @@ function drawBullets(
   const bullets = state.bullets;
   if (bullets.length === 0) return;
 
-  // Batcheo por color (máx. 3 strokes + 2 pasadas de núcleos en lugar de 1 draw call por bala)
+  // Batcheo por color: 2 contornos #252130 para separar balas del fuego/luz + 3 trazos de color + 2 pasadas de núcleos
   ctx.lineCap = 'round';
+  strokeBulletCasingBatch(ctx, bullets, camX, camY, width, height, false);
+  strokeBulletCasingBatch(ctx, bullets, camX, camY, width, height, true);
   strokeBulletBatch(ctx, bullets, camX, camY, width, height, 'cream');
   strokeBulletBatch(ctx, bullets, camX, camY, width, height, 'sage');
   strokeBulletBatch(ctx, bullets, camX, camY, width, height, 'crimson');
+
+  ctx.fillStyle = DAWN_PALETTE.void;
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (b.isFireball || b.isEmpowered || b.isDragon) continue;
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
+    const outer = b.radius * 1.4 + 4;
+    ctx.fillRect(sx - outer * 0.5, sy - outer * 0.5, outer, outer);
+  }
 
   ctx.fillStyle = DAWN_PALETTE.cream;
   for (let i = 0; i < bullets.length; i++) {
@@ -1144,6 +1157,37 @@ function drawEmissiveDragonBullets(
     const sy = b.y - camY;
     if (sx < -48 || sx > width + 48 || sy < -48 || sy > height + 48) continue;
     drawDragonBullet(ctx, b, camX, camY, state.elapsedSeconds);
+  }
+}
+
+function strokeBulletCasingBatch(
+  ctx: CanvasRenderingContext2D,
+  bullets: readonly GameState['bullets'][number][],
+  camX: number,
+  camY: number,
+  width: number,
+  height: number,
+  isFireballGroup: boolean
+): void {
+  let hasAny = false;
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (b.isEmpowered || b.isDragon) continue;
+    if (Boolean(b.isFireball) !== isFireballGroup) continue;
+    const sx = b.x - camX;
+    const sy = b.y - camY;
+    if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
+    if (!hasAny) {
+      hasAny = true;
+      ctx.strokeStyle = DAWN_PALETTE.void;
+      ctx.lineWidth = isFireballGroup ? 13 : 8.5;
+      ctx.beginPath();
+    }
+    ctx.moveTo(b.prevX - camX, b.prevY - camY);
+    ctx.lineTo(sx, sy);
+  }
+  if (hasAny) {
+    ctx.stroke();
   }
 }
 
@@ -1339,13 +1383,19 @@ function drawEnemyBullets(
   camY: number
 ): void {
   const list = state.enemyBullets;
+  ctx.globalAlpha = 1;
   for (let i = 0; i < list.length; i++) {
     const b = list[i];
     const sx = b.x - camX;
     const sy = b.y - camY;
+    // Borde oscuro #252130 para que los orbes enemigos nunca se confundan con el fuego del suelo
+    ctx.fillStyle = DAWN_PALETTE.void;
+    ctx.beginPath();
+    ctx.arc(sx, sy, b.radius + 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = DAWN_PALETTE.crimson;
     ctx.beginPath();
-    ctx.arc(sx, sy, b.radius + 1.5, 0, Math.PI * 2);
+    ctx.arc(sx, sy, b.radius + 1.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = DAWN_PALETTE.cream;
     ctx.fillRect(sx - 2, sy - 2, 4, 4);

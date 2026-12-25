@@ -29,7 +29,7 @@ export const HERO_CATALOG: Record<HeroId, HeroDefinition> = {
     description: 'Comandante pelirroja que convierte sus disparos en dragones ígneos.',
     passiveName: 'Aliento Dracónico',
     passiveDescription:
-      'Sus balas-dragón infligen 100% daño de bala (incluyendo rebotes). Toda la línea de fuego dejada al volar y rebotar quema con 100% Daño de Invocación.',
+      'Sus balas-dragón infligen 100% daño de bala (incluyendo rebotes) y tienen 35% de dejar un camino de fuego en el suelo (100% Daño de Invocación; aplica quemado mientras arde).',
     accent: 'crimson'
   },
   eclipse: {

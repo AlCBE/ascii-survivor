@@ -50,7 +50,7 @@ const BLUEPRINTS: Record<EnemyKind, EnemyBlueprint> = {
   },
   boss: {
     kind: 'boss',
-    baseHp: 480,
+    baseHp: 720,
     speed: 74,
     radius: 30,
     xpValue: 65,
