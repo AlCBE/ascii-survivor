@@ -155,10 +155,18 @@ describe('HomePage (Integration)', () => {
     expect(localStorage.getItem('ascii_survivor_last_loadout_v1')).toContain('ishamel');
     expect(localStorage.getItem('ascii_survivor_last_loadout_v1')).toContain('shotgun');
 
-    // Act 3: Volver y reabrir con Jugar (Enter desde vista de título)
-    el.querySelector<HTMLButtonElement>('.back-btn')?.click();
-    fixture.detectChanges();
-    expect(el.querySelector('.title-play-btn')).not.toBeNull();
+    // Act 3: Volver (anima salida 300ms antes de mostrar el título) y reabrir con Enter
+    vi.useFakeTimers();
+    try {
+      el.querySelector<HTMLButtonElement>('.back-btn')?.click();
+      fixture.detectChanges();
+      expect(el.querySelector('.dawn-selector--leaving')).not.toBeNull();
+      vi.advanceTimersByTime(320);
+      fixture.detectChanges();
+      expect(el.querySelector('.title-play-btn')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     fixture.detectChanges();
@@ -255,6 +263,101 @@ describe('HomePage (Integration)', () => {
       value: origFullscreen
     });
     Object.defineProperty(screen, 'orientation', { configurable: true, value: origOrientation });
+    httpMock.verify();
+  });
+
+  it('simulacroFlujoCompleto_MenusSelectorYTodasLasCombinaciones_TransicionaSinErrores', () => {
+    // Arrange
+    TestBed.configureTestingModule({
+      imports: [HomePage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/health').flush(HomeMother.crearHealthStatus());
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Act 1: Recorrer modales estandarizados desde Título (Notas, Opciones -> Mando -> Opciones, Ramas)
+    el.querySelector<HTMLButtonElement>('.notes-open-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-patch-notes-modal')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('.patch-close-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-patch-notes-modal')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('.options-open-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.modal-close-btn')?.classList.contains('patch-close-btn')).toBe(true);
+    el.querySelector<HTMLButtonElement>('.open-gamepad-options-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-gamepad-mapping-panel')).not.toBeNull();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => b.textContent?.includes('VOLVER A OPCIONES'))
+      ?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-gamepad-mapping-panel')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.modal-close-btn')?.click();
+    fixture.detectChanges();
+
+    el.querySelector<HTMLButtonElement>('.codex-open-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.modal-close-btn')?.classList.contains('patch-close-btn')).toBe(true);
+    expect(el.querySelector('app-build-codex-panel')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('.modal-close-btn')?.click();
+    fixture.detectChanges();
+
+    // Act 2: Abrir selector y validar grilla 12+12 y todas las combinaciones de héroes/armas
+    el.querySelector<HTMLButtonElement>('.title-play-btn')?.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.hero-pick-card').length).toBe(3);
+    expect(el.querySelectorAll('.weapon-pick-card').length).toBe(4);
+    expect(el.querySelectorAll('.tablet-slot--empty').length).toBe(17);
+    expect(el.textContent).toContain('3/12');
+    expect(el.textContent).toContain('4/12');
+
+    const heroCards = Array.from(el.querySelectorAll<HTMLButtonElement>('.hero-pick-card'));
+    const weaponCards = Array.from(el.querySelectorAll<HTMLButtonElement>('.weapon-pick-card'));
+    for (const hCard of heroCards) {
+      hCard.click();
+      fixture.detectChanges();
+      for (const wCard of weaponCards) {
+        wCard.click();
+        fixture.detectChanges();
+        const summary = el.querySelector('.loadout-summary')?.textContent ?? '';
+        expect(summary).toContain(fixture.componentInstance.currentHero().name);
+        expect(summary).toContain(fixture.componentInstance.currentWeapon().name);
+      }
+    }
+
+    // Act 3: Volver con Escape ejecuta animación de salida y regresa a Título; reabrir y entrar a /play
+    vi.useFakeTimers();
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(el.querySelector('.dawn-selector--leaving')).not.toBeNull();
+      vi.advanceTimersByTime(320);
+      fixture.detectChanges();
+      expect(el.querySelector('.title-play-btn')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    el.querySelector<HTMLButtonElement>('.title-play-btn')?.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.enter-night-btn')?.click();
+    fixture.detectChanges();
+
+    // Assert
+    expect(navigateSpy).toHaveBeenCalledWith(['/play'], {
+      queryParams: {
+        hero: fixture.componentInstance.selectedHero(),
+        weapon: fixture.componentInstance.selectedWeapon()
+      }
+    });
     httpMock.verify();
   });
 });

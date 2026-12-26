@@ -19,9 +19,33 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-26',
+    title: 'Portada Gótica, Estatuas con Señal Roja y Tablilla Unificada 12+12',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Título gótico pixel-art (`ASCII SURVIVOR`)** en la paleta estricta de 5 colores (`title-ascii.svg` y `title-survivor.svg`).',
+          '**Laterales simétricos de estatuas de monstruos reales** (`boss`, `eyebat`, `shadow`, `cultist` y `brute`) extraídos de `dawn-entities.png`, con una capa independiente de **reflejo rojo `#F2506E` que pulsa lentamente como una señal**.',
+          '**Selector de tablilla de piedra preparado para el futuro (`12+12`):** grillas fijas **`6×2`** para **12 personajes** (`3/12` activos + 9 nichos reservados) y **12 armas** (`4/12` activas + 8 nichos reservados), adaptables a `4×3` en móvil vertical.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Interfaz unificada de tablilla cincelada:** `Notas de Parche`, `Opciones`, `Opciones · Mando`, `Ramas y Mejoras`, `Pausa` (y todos sus submenús), `Tomo de Jefe` y `Fin de Partida / Victoria` comparten el mismo lenguaje visual (`border-radius: 0`, bisel triple `#252130` / `#57705D` / `#252130`, esquineras pixel-art y botones `dawn-btn`).',
+          '**Animaciones fluidas y medidas fijas:** entrada coreografiada al tocar **`JUGAR`**, velo de sello carmesí sobre la estela del héroe, salida animada al tocar **`VOLVER`** (`300ms`), cero saltos de tamaño entre textos largos o armas y transiciones suaves de hover/salida.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.14.1',
     date: '2026-12-25',
     title: 'Soporte de Mando, Balance de Ishamel y Jefes, y Fuego de Invocación Invertido',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'added',

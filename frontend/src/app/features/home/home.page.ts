@@ -65,13 +65,22 @@ export class HomePage implements OnInit {
 
   private readonly initialLoadout = this.loadLastLoadout();
   readonly view = signal<HomeScreenView>('title');
+  readonly leavingLoadout = signal(false);
   readonly activeModal = signal<HomeModalKind>('none');
+  private loadoutExitTimer: ReturnType<typeof setTimeout> | null = null;
   readonly optionsSubView = signal<HomeOptionsSubView>('general');
   readonly selectedHero = signal<HeroId>(this.initialLoadout.hero);
   readonly selectedWeapon = signal<PrimaryWeaponId>(this.initialLoadout.weapon);
 
   readonly heroes = ALL_HERO_IDS.map((id) => HERO_CATALOG[id]);
   readonly weapons = ALL_WEAPON_IDS.map((id) => WEAPON_CATALOG[id]);
+  readonly maxRosterSlots = 12;
+  readonly emptyHeroSlots = Array.from({
+    length: Math.max(0, this.maxRosterSlots - this.heroes.length)
+  });
+  readonly emptyWeaponSlots = Array.from({
+    length: Math.max(0, this.maxRosterSlots - this.weapons.length)
+  });
   readonly currentHero = computed(() => HERO_CATALOG[this.selectedHero()]);
   readonly currentWeapon = computed(() => WEAPON_CATALOG[this.selectedWeapon()]);
   readonly volumePercent = computed(() => Math.round(this.sound.volume() * 100));
@@ -87,12 +96,11 @@ export class HomePage implements OnInit {
     return getHeroPortraitDataUrl(heroId);
   }
 
-  heroSpriteStyle(heroId: HeroId): Record<string, string> | null {
+  heroSpriteStyle(heroId: HeroId, scale = 2): Record<string, string> | null {
     if (heroId !== 'mage') {
       return null;
     }
     const frame = DAWN_SPRITE_ATLAS.hero_0;
-    const scale = 2;
     return {
       width: `${frame.w * scale}px`,
       height: `${frame.h * scale}px`,
@@ -114,6 +122,8 @@ export class HomePage implements OnInit {
   }
 
   openLoadout(): void {
+    this.clearLoadoutExitTimer();
+    this.leavingLoadout.set(false);
     this.music.unlock();
     this.requestMobileLandscapeFullscreen();
     this.view.set('loadout');
@@ -121,8 +131,24 @@ export class HomePage implements OnInit {
   }
 
   backToTitle(): void {
-    this.view.set('title');
+    if (this.view() !== 'loadout' || this.leavingLoadout()) {
+      return;
+    }
     this.activeModal.set('none');
+    this.leavingLoadout.set(true);
+    this.clearLoadoutExitTimer();
+    this.loadoutExitTimer = setTimeout(() => {
+      this.loadoutExitTimer = null;
+      this.view.set('title');
+      this.leavingLoadout.set(false);
+    }, 300);
+  }
+
+  private clearLoadoutExitTimer(): void {
+    if (this.loadoutExitTimer !== null) {
+      clearTimeout(this.loadoutExitTimer);
+      this.loadoutExitTimer = null;
+    }
   }
 
   selectHero(heroId: HeroId): void {
@@ -189,6 +215,7 @@ export class HomePage implements OnInit {
       window.addEventListener('pointerdown', onFirstGesture, { passive: true });
       window.addEventListener('keydown', onFirstGesture, { passive: true });
       this.destroyRef.onDestroy(() => {
+        this.clearLoadoutExitTimer();
         window.removeEventListener('keydown', onKey);
         window.removeEventListener('pointerdown', onFirstGesture);
         window.removeEventListener('keydown', onFirstGesture);

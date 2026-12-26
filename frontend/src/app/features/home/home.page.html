@@ -1,14 +1,16 @@
 <main class="home-shell" [class.home-shell--loadout]="view() === 'loadout'">
   <app-home-map-backdrop />
 
+  <!-- Estatuas simétricas de monstruos reales con reflejo rojo parpadeando lentamente como una señal -->
+  <div class="spell-frame-layer" aria-hidden="true">
+    <img class="horde-edge horde-edge--left" src="/ui/horde-edge-left.png" alt="" draggable="false" />
+    <img class="horde-edge horde-edge--left horde-edge--rim" src="/ui/horde-rim-left.png" alt="" draggable="false" />
+    <img class="horde-edge horde-edge--right" src="/ui/horde-edge-right.png" alt="" draggable="false" />
+    <img class="horde-edge horde-edge--right horde-edge--rim" src="/ui/horde-rim-right.png" alt="" draggable="false" />
+  </div>
+
   <header class="home-topbar">
     <div class="topbar-left">
-      @if (view() === 'loadout') {
-        <button type="button" class="demon-link back-btn" (click)="backToTitle()">
-          <app-dawn-icon name="chevron_right" tone="crimson" [size]="12" class="icon-flip-x" />
-          <span>VOLVER</span>
-        </button>
-      }
       <span class="topbar-sigil topbar-sigil--crimson">TILL DAWN EDITION</span>
     </div>
 
@@ -31,7 +33,11 @@
     <section class="title-stage" aria-label="Inicio de ASCII SURVIVOR">
       <div class="title-hero">
         <p class="title-kicker">SOBREVIVÍ HASTA EL AMANECER</p>
-        <h1 class="title-logo">ASCII<br class="logo-break" /> SURVIVOR</h1>
+        <h1 class="title-logo title-logo--gothic">
+          <span class="sr-only">ASCII SURVIVOR</span>
+          <img class="gothic-word gothic-word--ascii" src="/ui/title-ascii.svg" alt="" draggable="false" />
+          <img class="gothic-word gothic-word--survivor" src="/ui/title-survivor.svg" alt="" draggable="false" />
+        </h1>
         <p class="title-meta">20:00 · 4 JEFES · {{ presenter.branchCount }} RAMAS · {{ presenter.synergyCount }} SINERGIAS</p>
       </div>
 
@@ -56,120 +62,153 @@
       </nav>
     </section>
   } @else {
-    <section class="loadout-stage dawn-panel" aria-label="Selección de personaje y arma">
-      <div class="loadout-heading">
-        <h2>[ PREPARAR LA NOCHE ]</h2>
-        <span class="loadout-hint">ELIGE PERSONAJE + ARMA PARA ENTRAR</span>
-      </div>
-
-      <div class="loadout-layout">
-        <div class="loadout-selectors">
-          <div class="selector-group">
-            <span class="group-label">PERSONAJE</span>
-            <div class="hero-pick-grid" role="radiogroup" aria-label="Personaje">
-              @for (hero of heroes; track hero.id) {
-                <button
-                  type="button"
-                  class="pick-card hero-pick-card"
-                  [class.pick-card--active]="selectedHero() === hero.id"
-                  [attr.aria-pressed]="selectedHero() === hero.id"
-                  (click)="selectHero(hero.id)"
-                >
-                  <div class="sprite-socket sprite-socket--hero" aria-hidden="true">
-                    @if (heroSpriteStyle(hero.id); as spriteStyle) {
-                      <span class="pixel-sprite" [style]="spriteStyle"></span>
-                    } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
-                      <img class="hero-sprite-img" [src]="portraitSrc" [alt]="hero.name" />
-                    } @else {
-                      <span>{{ hero.tag }}</span>
-                    }
-                  </div>
-                  <div class="pick-copy">
-                    <div class="pick-head">
-                      <span class="item-tag" [class.item-tag--crimson]="hero.accent === 'crimson'">{{ hero.tag }}</span>
-                      <strong>{{ hero.name }}</strong>
-                    </div>
-                    <span class="pick-sub">{{ hero.title }}</span>
-                  </div>
-                </button>
-              }
-            </div>
-          </div>
-
-          <div class="selector-group">
-            <span class="group-label">ARMA PRINCIPAL</span>
-            <div class="weapon-pick-grid" role="radiogroup" aria-label="Arma principal">
-              @for (weapon of weapons; track weapon.id) {
-                <button
-                  type="button"
-                  class="pick-card weapon-pick-card"
-                  [class.pick-card--active]="selectedWeapon() === weapon.id"
-                  [attr.aria-pressed]="selectedWeapon() === weapon.id"
-                  (click)="selectWeapon(weapon.id)"
-                >
-                  <div class="sprite-socket sprite-socket--weapon" aria-hidden="true">
-                    <span class="pixel-sprite weapon-pixel-sprite" [style]="weaponSpriteStyle(weapon.id, 2)"></span>
-                  </div>
-                  <div class="pick-head">
-                    <span class="item-tag">{{ weapon.tag }}</span>
-                    <strong>{{ weapon.name }}</strong>
-                  </div>
-                  <span class="pick-sub">DMG {{ weapon.damage }} · CARG {{ weapon.magazineSize }}</span>
-                </button>
-              }
-            </div>
-          </div>
-        </div>
-
-        <aside class="loadout-summary" aria-label="Resumen de la combinación elegida">
-          <div class="summary-block">
-            <div class="summary-head">
-              <span class="summary-kicker">PERSONAJE</span>
-              <span class="item-tag" [class.item-tag--crimson]="currentHero().accent === 'crimson'">
+    <section
+      class="loadout-stage dawn-selector"
+      [class.dawn-selector--leaving]="leavingLoadout()"
+      aria-label="Selección de personaje y arma"
+    >
+      <div class="selector-grid">
+        <div class="dawn-tablet">
+          <div class="selector-hero-info tablet-inscription">
+            <div class="selector-title-row">
+              <h2 class="selector-hero-name">{{ currentHero().name }}</h2>
+              <span class="tablet-chip" [class.tablet-chip--crimson]="currentHero().accent === 'crimson'">
                 {{ currentHero().tag }}
               </span>
             </div>
-            <strong class="summary-title">{{ currentHero().name }}</strong>
-            <p class="summary-desc">{{ currentHero().description }}</p>
-            <div class="passive-box">
-              <span class="passive-title">
-                <app-dawn-icon name="soul" tone="crimson" [size]="11" />
-                {{ currentHero().passiveName }}
-              </span>
-              <span class="passive-desc">{{ currentHero().passiveDescription }}</span>
+            <div class="selector-meta-line">
+              <span>{{ currentHero().title }}</span>
+              <span>/</span>
+              <strong>{{ currentHero().passiveName }}</strong>
+            </div>
+            <p class="selector-hero-desc">{{ currentHero().passiveDescription }}</p>
+          </div>
+
+          <div class="tablet-divider" aria-hidden="true"></div>
+
+          <div class="tablet-grid-block">
+            <div class="tablet-section-head">
+              <span class="selector-section-label">PERSONAJES</span>
+              <span class="tablet-counter">{{ heroes.length }}/{{ maxRosterSlots }}</span>
+            </div>
+            <div class="tablet-slot-grid" role="radiogroup" aria-label="Personaje">
+              @for (hero of heroes; track hero.id) {
+                <button
+                  type="button"
+                  class="tablet-slot hero-pick-card"
+                  [class.tablet-slot--active]="selectedHero() === hero.id"
+                  [attr.aria-pressed]="selectedHero() === hero.id"
+                  [attr.aria-label]="hero.name"
+                  [attr.title]="hero.name + ' · ' + hero.title"
+                  (click)="selectHero(hero.id)"
+                >
+                  @if (heroSpriteStyle(hero.id, 2); as spriteStyle) {
+                    <span class="tablet-slot-sprite tablet-slot-sprite--fit" [style]="spriteStyle"></span>
+                  } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
+                    <img class="tablet-slot-img" [src]="portraitSrc" alt="" draggable="false" />
+                  } @else {
+                    <span>{{ hero.tag }}</span>
+                  }
+                  <span class="sr-only">{{ hero.name }}</span>
+                </button>
+              }
+              @for (_ of emptyHeroSlots; track $index) {
+                <div class="tablet-slot tablet-slot--empty" aria-hidden="true"></div>
+              }
             </div>
           </div>
 
-          <div class="summary-divider"></div>
-
-          <div class="summary-block">
-            <div class="summary-head">
-              <span class="summary-kicker">ARMA</span>
-              <span class="item-tag">{{ currentWeapon().tag }}</span>
+          <div class="tablet-grid-block">
+            <div class="tablet-section-head">
+              <span class="selector-section-label">ARMAS</span>
+              <span class="tablet-counter">{{ weapons.length }}/{{ maxRosterSlots }}</span>
             </div>
-            <strong class="summary-title">{{ currentWeapon().name }}</strong>
-            <p class="summary-desc">{{ currentWeapon().description }}</p>
-            <div class="passive-box">
-              <span class="passive-title">
-                <app-dawn-icon name="star" tone="crimson" [size]="11" />
-                {{ currentWeapon().passiveName }}
-              </span>
-              <span class="passive-desc">{{ currentWeapon().passiveDescription }}</span>
-            </div>
-            <div class="stats-grid">
-              <div class="stat-cell"><span>DMG</span><strong>{{ currentWeapon().damage }}</strong></div>
-              <div class="stat-cell"><span>CARG</span><strong>{{ currentWeapon().magazineSize }}</strong></div>
-              <div class="stat-cell"><span>CAD</span><strong>{{ currentWeapon().fireRate }}/s</strong></div>
-              <div class="stat-cell"><span>PROY</span><strong>{{ currentWeapon().projectilesPerShot }}</strong></div>
+            <div class="tablet-slot-grid" role="radiogroup" aria-label="Arma principal">
+              @for (weapon of weapons; track weapon.id) {
+                <button
+                  type="button"
+                  class="tablet-slot weapon-pick-card"
+                  [class.tablet-slot--active]="selectedWeapon() === weapon.id"
+                  [attr.aria-pressed]="selectedWeapon() === weapon.id"
+                  [attr.aria-label]="weapon.name"
+                  [attr.title]="weapon.name + ' · DMG ' + weapon.damage"
+                  (click)="selectWeapon(weapon.id)"
+                >
+                  <span class="tablet-slot-sprite weapon-pixel-sprite" [style]="weaponSpriteStyle(weapon.id, 1)"></span>
+                  <span class="sr-only">{{ weapon.name }}</span>
+                </button>
+              }
+              @for (_ of emptyWeaponSlots; track $index) {
+                <div class="tablet-slot tablet-slot--empty" aria-hidden="true"></div>
+              }
             </div>
           </div>
 
-          <button type="button" class="demon-cta demon-cta--sm enter-night-btn" (click)="play()">
-            <span class="sigil-wing sigil-wing--left" aria-hidden="true"></span>
-            <span class="demon-cta-text">ENTRAR A LA NOCHE</span>
-            <span class="sigil-wing sigil-wing--right" aria-hidden="true"></span>
-          </button>
-        </aside>
+          <div class="tablet-divider" aria-hidden="true"></div>
+
+          <aside class="loadout-summary tablet-readout" aria-label="Resumen de la combinación elegida">
+            <div class="summary-line-head">
+              <strong>{{ currentWeapon().name }}</strong>
+              <span class="tablet-chip">{{ currentWeapon().tag }}</span>
+              <span class="summary-combo-echo">{{ currentHero().name }}</span>
+            </div>
+            <div class="summary-passive-line">
+              <app-dawn-icon name="star" tone="crimson" [size]="11" />
+              <span>
+                <strong>{{ currentWeapon().passiveName }}:</strong>
+                {{ currentWeapon().passiveDescription }}
+              </span>
+            </div>
+            <div class="selector-stats-strip">
+              <span class="selector-stat-box"><span>DMG</span><strong>{{ currentWeapon().damage }}</strong></span>
+              <span class="selector-stat-box"><span>CARG</span><strong>{{ currentWeapon().magazineSize }}</strong></span>
+              <span class="selector-stat-box"><span>CAD</span><strong>{{ currentWeapon().fireRate }}/s</strong></span>
+              <span class="selector-stat-box"><span>PROY</span><strong>{{ currentWeapon().projectilesPerShot }}</strong></span>
+            </div>
+          </aside>
+        </div>
+
+        <div class="selector-showcase" aria-hidden="true">
+          <div class="showcase-stele">
+            <div class="showcase-stele-frame">
+              @if (heroSpriteStyle(selectedHero(), 6); as bigSpriteStyle) {
+                <span class="showcase-hero-sprite" [style]="bigSpriteStyle"></span>
+              } @else if (heroPortraitUrl(selectedHero()); as bigPortraitSrc) {
+                <img class="showcase-hero-img" [src]="bigPortraitSrc" alt="" draggable="false" />
+              }
+            </div>
+
+            <div class="showcase-stele-plate">
+              <span class="tablet-chip" [class.tablet-chip--crimson]="currentHero().accent === 'crimson'">
+                {{ currentHero().tag }}
+              </span>
+              <strong>{{ currentHero().name }}</strong>
+            </div>
+          </div>
+
+          <div class="showcase-weapon-slab">
+            <span class="showcase-weapon-box">
+              <span class="showcase-weapon-sprite" [style]="weaponSpriteStyle(selectedWeapon(), 2)"></span>
+            </span>
+            <div class="showcase-weapon-caption">
+              <span>ARMA EQUIPADA</span>
+              <strong>{{ currentWeapon().name }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="selector-footer-bar">
+        <button type="button" class="demon-link back-btn dawn-back-bar" (click)="backToTitle()">
+          <app-dawn-icon name="chevron_right" tone="crimson" [size]="12" class="icon-flip-x" />
+          <span>VOLVER</span>
+        </button>
+
+        <button type="button" class="demon-cta demon-cta--sm enter-night-btn" (click)="play()">
+          <span class="sigil-wing sigil-wing--left" aria-hidden="true"></span>
+          <span class="demon-cta-text">ENTRAR A LA NOCHE</span>
+          <span class="sigil-wing sigil-wing--right" aria-hidden="true"></span>
+        </button>
       </div>
     </section>
   }
@@ -198,11 +237,11 @@
     >
       <div class="modal-header">
         <h2>
-          <app-dawn-icon name="gear" tone="crimson" [size]="15" />
+          <app-dawn-icon name="gear" tone="crimson" [size]="18" />
           <span>{{ optionsSubView() === 'gamepad' ? 'OPCIONES · MANDO' : 'OPCIONES' }}</span>
         </h2>
-        <button type="button" class="demon-link modal-close-btn" aria-label="Cerrar opciones" (click)="closeModal()">
-          <app-dawn-icon name="close" tone="crimson" [size]="13" />
+        <button type="button" class="dawn-btn patch-close-btn modal-close-btn" aria-label="Cerrar opciones" (click)="closeModal()">
+          <app-dawn-icon name="close" [size]="12" />
           <span>CERRAR</span>
         </button>
       </div>
@@ -212,7 +251,7 @@
         <div class="option-row">
           <button
             type="button"
-            class="demon-link"
+            class="dawn-btn option-btn"
             (click)="openOptionsSubView('general')"
           >
             <app-dawn-icon name="arrow_up" tone="sage" [size]="12" />
@@ -229,8 +268,8 @@
           </span>
           <button
             type="button"
-            class="demon-link mute-toggle-btn"
-            [class.demon-link--active]="!sound.muted()"
+            class="dawn-btn option-btn mute-toggle-btn"
+            [class.dawn-btn--crimson]="!sound.muted()"
             (click)="sound.toggleMute()"
           >
             {{ sound.muted() ? 'SILENCIADO' : 'ACTIVO' }}
@@ -250,7 +289,7 @@
             (input)="onVolumeChange($event)"
           />
           <strong class="volume-value">{{ volumePercent() }}%</strong>
-          <button type="button" class="demon-link" (click)="testSound()">PROBAR</button>
+          <button type="button" class="dawn-btn option-btn" (click)="testSound()">PROBAR</button>
         </label>
 
         <div class="option-row">
@@ -260,8 +299,8 @@
           </span>
           <button
             type="button"
-            class="demon-link music-mute-btn"
-            [class.demon-link--active]="!music.muted() && !sound.muted()"
+            class="dawn-btn option-btn music-mute-btn"
+            [class.dawn-btn--sage]="!music.muted() && !sound.muted()"
             (click)="toggleMusicMute()"
           >
             {{ music.muted() ? 'SILENCIADA' : 'ACTIVA' }}
@@ -284,8 +323,6 @@
         </label>
       </div>
 
-      <div class="summary-divider"></div>
-
       <div class="option-section">
         <span class="option-title">
           <app-dawn-icon name="move" tone="sage" [size]="14" />
@@ -295,8 +332,8 @@
           @for (mode of touchModes; track mode.id) {
             <button
               type="button"
-              class="demon-link mode-btn"
-              [class.demon-link--active]="touchSettings.settings().mode === mode.id"
+              class="dawn-btn option-btn mode-btn"
+              [class.dawn-btn--crimson]="touchSettings.settings().mode === mode.id"
               (click)="touchSettings.setMode(mode.id)"
             >
               {{ mode.label }}
@@ -306,21 +343,19 @@
         <div class="option-row">
           <button
             type="button"
-            class="demon-link swap-touch-btn"
-            [class.demon-link--active]="touchSettings.settings().swapped"
+            class="dawn-btn option-btn swap-touch-btn"
+            [class.dawn-btn--sage]="touchSettings.settings().swapped"
             (click)="touchSettings.toggleSwapped()"
           >
             <app-dawn-icon name="swap" tone="crimson" [size]="13" />
             <span>{{ touchSettings.settings().swapped ? 'JOYSTICKS INVERTIDOS' : 'INVERTIR JOYSTICKS' }}</span>
           </button>
-          <button type="button" class="demon-link" (click)="resetTouchControls()">
+          <button type="button" class="dawn-btn option-btn" (click)="resetTouchControls()">
             <app-dawn-icon name="refresh" tone="sage" [size]="12" />
             <span>RESTABLECER</span>
           </button>
         </div>
       </div>
-
-      <div class="summary-divider"></div>
 
       <div class="option-section">
         <div class="option-row">
@@ -330,7 +365,7 @@
           </span>
           <button
             type="button"
-            class="demon-link open-gamepad-options-btn"
+            class="dawn-btn dawn-btn--sage option-btn open-gamepad-options-btn"
             (click)="openOptionsSubView('gamepad')"
           >
             MAPEAR BOTONES
@@ -338,16 +373,16 @@
         </div>
       </div>
 
-      <div class="summary-divider"></div>
-
-      <ul class="mini-rules">
-        @for (rule of presenter.rulesSummary; track rule) {
-          <li>
-            <app-dawn-icon name="chevron_right" tone="crimson" [size]="11" />
-            <span>{{ rule }}</span>
-          </li>
-        }
-      </ul>
+      <div class="option-section">
+        <ul class="mini-rules">
+          @for (rule of presenter.rulesSummary; track rule) {
+            <li>
+              <app-dawn-icon name="chevron_right" tone="crimson" [size]="11" />
+              <span>{{ rule }}</span>
+            </li>
+          }
+        </ul>
+      </div>
       }
     </section>
   </div>
@@ -364,11 +399,11 @@
     >
       <div class="modal-header">
         <h2>
-          <app-dawn-icon name="book" tone="crimson" [size]="15" />
+          <app-dawn-icon name="book" tone="crimson" [size]="18" />
           <span>{{ presenter.branchCount }} RAMAS · {{ presenter.synergyCount }} SINERGIAS</span>
         </h2>
-        <button type="button" class="demon-link modal-close-btn" aria-label="Cerrar ramas y mejoras" (click)="closeModal()">
-          <app-dawn-icon name="close" tone="crimson" [size]="13" />
+        <button type="button" class="dawn-btn patch-close-btn modal-close-btn" aria-label="Cerrar ramas y mejoras" (click)="closeModal()">
+          <app-dawn-icon name="close" [size]="12" />
           <span>CERRAR</span>
         </button>
       </div>

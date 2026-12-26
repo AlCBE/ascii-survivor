@@ -332,4 +332,60 @@ describe('GamePage (Integration)', () => {
 
     fixture.destroy();
   });
+
+  it('simulacroFlujoPausa_RecorreTodosLosSubmenusYReanuda_MantieneEstadoSinErrores', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const findBtn = (text: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+        b.textContent?.includes(text)
+      );
+
+    // Act 1: abrir Pausa
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presenter.phase()).toBe('paused');
+    expect(fixture.componentInstance.presenter.pauseSubView()).toBe('menu');
+
+    // Act 2: Mi Build y Ramas -> volver a Pausa
+    findBtn('MI BUILD Y RAMAS')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-build-codex-panel')).not.toBeNull();
+    findBtn('← PAUSA')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presenter.pauseSubView()).toBe('menu');
+
+    // Act 3: Controles Táctiles -> volver a Pausa
+    findBtn('CONTROLES TÁCTILES')?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('CONFIGURACIÓN MÓVIL');
+    findBtn('← VOLVER A PAUSA')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presenter.pauseSubView()).toBe('menu');
+
+    // Act 4: Controles Mando -> volver a Pausa
+    findBtn('CONTROLES MANDO')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-gamepad-mapping-panel')).not.toBeNull();
+    findBtn('← VOLVER A PAUSA')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presenter.pauseSubView()).toBe('menu');
+
+    // Act 5: Notas de Parche -> cerrar -> Reanudar
+    findBtn('NOTAS DE PARCHE')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-patch-notes-modal')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('.patch-close-btn')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.presenter.pauseSubView()).toBe('menu');
+
+    findBtn('REANUDAR')?.click();
+    fixture.detectChanges();
+
+    // Assert
+    expect(fixture.componentInstance.presenter.phase()).toBe('playing');
+    fixture.destroy();
+  });
 });
