@@ -21,7 +21,7 @@ import {
   BOSS_SCHEDULE,
   updateUniqueBossAI
 } from './boss-patterns';
-import { applyBossTomeOption, generateBossChestOptions } from './boss-tome-system';
+import { applyBossTomeOption } from './boss-tome-system';
 import { SYNERGY_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from './catalog';
 import {
   BALANCE_LIMITS,
@@ -29,6 +29,41 @@ import {
   calculateXpToNextLevel,
   resolveChillSpeedFactor
 } from './combat-balance';
+import {
+  addEclipseVow as addEclipseVowState,
+  applyEclipseBulletEffects as applyEclipseBulletEffectsState,
+  handleEclipseDash as handleEclipseDashState,
+  tickEclipseTimers as tickEclipseTimersState
+} from './eclipse-hero-system';
+import {
+  addShake as addShakeState,
+  clearEnemyBulletsInRadius as clearEnemyBulletsInRadiusState,
+  compactFloatingTexts,
+  compactLightningArcs,
+  compactParticles,
+  compactShockwaves,
+  distSqPointToSegment,
+  findNearestEnemy as findNearestEnemyState,
+  pushPlayerBullet as pushPlayerBulletState,
+  spawnFloatingText as spawnFloatingTextState,
+  spawnParticles as spawnParticlesState
+} from './engine-effects';
+import {
+  computeLightningDamage as computeLightningDamageState,
+  countLightningNodes as countLightningNodesState,
+  triggerChainLightning as triggerChainLightningState,
+  triggerLightningBurst as triggerLightningBurstState,
+  updatePassiveStorm as updatePassiveStormState
+} from './lightning-system';
+import {
+  mergeOverflowGem as mergeOverflowGemState,
+  updateChests as updateChestsState,
+  updateGems as updateGemsState
+} from './loot-system';
+import {
+  spawnHomingDagger as spawnHomingDaggerState,
+  updateSummons as updateSummonsState
+} from './summons-system';
 import { calculateCombatStats } from './stats-calculator';
 import { applyUpgradeOption, generateUpgradeOptions } from './upgrade-system';
 import { createEnemyForWave, getSpawnIntervalSeconds, isRangedEnemyKind } from './wave-spawner';
@@ -495,145 +530,19 @@ export class GameEngine {
   }
 
   private tickEclipseTimers(dt: number): void {
-    const p = this.state.player;
-    if (p.heroId !== 'eclipse') return;
-
-    if (p.eclipseIntroTimer > 0) {
-      p.eclipseIntroTimer = Math.max(0, p.eclipseIntroTimer - dt);
-    }
-    if (p.eclipseSwapWindowTimer > 0) {
-      p.eclipseSwapWindowTimer = Math.max(0, p.eclipseSwapWindowTimer - dt);
-    }
-    if (p.eclipseCrossProcCooldown > 0) {
-      p.eclipseCrossProcCooldown = Math.max(0, p.eclipseCrossProcCooldown - dt);
-    }
-    if (p.eclipseUnionCooldown > 0) {
-      p.eclipseUnionCooldown = Math.max(0, p.eclipseUnionCooldown - dt);
-    }
-
-    if (p.eclipseUnionTimer > 0) {
-      p.eclipseUnionTimer = Math.max(0, p.eclipseUnionTimer - dt);
-      if (p.eclipseUnionTimer === 0) {
-        p.eclipseUnionCooldown = BALANCE_LIMITS.ECLIPSE_UNION_COOLDOWN;
-        // Queda al frente quien descansó más tiempo para sostener el ritmo de relevo
-        p.eclipseForm = p.eclipseAngelTime > p.eclipseDemonTime ? 'demon' : 'angel';
-        p.eclipseStanceTime = 0;
-        p.eclipseSwapWindowTimer = BALANCE_LIMITS.ECLIPSE_SWAP_WINDOW_SECONDS;
-        p.eclipseSwapRewardClaimed = true;
-        this.state.shockwaves.push({
-          x: p.x,
-          y: p.y,
-          radius: 10,
-          maxRadius: 48,
-          color: DAWN_PALETTE.cream,
-          life: 0.24,
-          maxLife: 0.24
-        });
-      }
-      return;
-    }
-
-    p.eclipseStanceTime += dt;
-    if (p.eclipseForm === 'angel') {
-      p.eclipseAngelTime += dt;
-    } else {
-      p.eclipseDemonTime += dt;
-    }
+    tickEclipseTimersState(this.state, dt);
   }
 
   private handleEclipseDash(): void {
-    const p = this.state.player;
-    if (p.eclipseUnionTimer > 0) {
-      return;
-    }
-
-    if (p.eclipseVowArmed) {
-      p.eclipseVowArmed = false;
-      p.eclipseVow = 0;
-      p.eclipseUnionTimer = BALANCE_LIMITS.ECLIPSE_UNION_DURATION;
-      p.eclipseStanceTime = 0;
-      this.clearEnemyBulletsInRadius(p.x, p.y, BALANCE_LIMITS.ECLIPSE_UNION_CLEAR_RADIUS);
-      this.state.shockwaves.push(
-        {
-          x: p.x,
-          y: p.y,
-          radius: 10,
-          maxRadius: BALANCE_LIMITS.ECLIPSE_UNION_CLEAR_RADIUS,
-          color: DAWN_PALETTE.cream,
-          life: 0.34,
-          maxLife: 0.34
-        },
-        {
-          x: p.x,
-          y: p.y,
-          radius: 10,
-          maxRadius: 68,
-          color: DAWN_PALETTE.crimson,
-          life: 0.28,
-          maxLife: 0.28
-        }
-      );
-      this.state.lastSynergyBanner = 'VOTO: ESPALDA CON ESPALDA';
-      this.state.synergyBannerTimer = 2.4;
-      this.spawnFloatingText(p.x, p.y - 30, 'UNIÓN', DAWN_PALETTE.cream);
-      return;
-    }
-
-    p.eclipseForm = p.eclipseForm === 'angel' ? 'demon' : 'angel';
-    p.eclipseStanceTime = 0;
-    p.eclipseSwapWindowTimer = BALANCE_LIMITS.ECLIPSE_SWAP_WINDOW_SECONDS;
-    p.eclipseSwapRewardClaimed = false;
-    this.spawnFloatingText(
-      p.x,
-      p.y - 28,
-      p.eclipseForm === 'angel' ? 'AUREL' : 'VÉSPERA',
-      p.eclipseForm === 'angel' ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream
-    );
+    handleEclipseDashState(this.state);
   }
 
   private addEclipseVow(amount: number): void {
-    const p = this.state.player;
-    if (
-      p.heroId !== 'eclipse' ||
-      p.eclipseUnionTimer > 0 ||
-      p.eclipseUnionCooldown > 0 ||
-      p.eclipseVowArmed
-    ) {
-      return;
-    }
-    p.eclipseVow = Math.min(100, p.eclipseVow + amount);
-    if (p.eclipseVow >= 100) {
-      p.eclipseVowArmed = true;
-      this.spawnFloatingText(p.x, p.y - 36, 'VOTO LISTO', DAWN_PALETTE.crimson);
-    }
-  }
-
-  private resolveEclipseStaminaFactor(): number {
-    const p = this.state.player;
-    if (p.heroId !== 'eclipse' || p.eclipseUnionTimer > 0) {
-      return 1;
-    }
-    const over = p.eclipseStanceTime - BALANCE_LIMITS.ECLIPSE_FATIGUE_START_SECONDS;
-    if (over <= 0) {
-      return 1;
-    }
-    const drop = Math.min(1 - BALANCE_LIMITS.ECLIPSE_FATIGUE_MIN_FACTOR, over * 0.0875);
-    return Math.max(BALANCE_LIMITS.ECLIPSE_FATIGUE_MIN_FACTOR, 1 - drop);
+    addEclipseVowState(this.state, amount);
   }
 
   private clearEnemyBulletsInRadius(x: number, y: number, radius: number): void {
-    const rSq = radius * radius;
-    const bullets = this.state.enemyBullets;
-    let writeIdx = 0;
-    for (let i = 0; i < bullets.length; i++) {
-      const b = bullets[i];
-      const dx = b.x - x;
-      const dy = b.y - y;
-      if (dx * dx + dy * dy > rSq) {
-        bullets[writeIdx++] = b;
-      }
-    }
-    bullets.length = writeIdx;
+    clearEnemyBulletsInRadiusState(this.state, x, y, radius);
   }
 
   private registerPerfectDashDodge(): void {
@@ -1139,55 +1048,16 @@ export class GameEngine {
     stats: EffectiveCombatStats,
     sounds: GameSoundEvent[]
   ): void {
-    const p = this.state.player;
-    const stamina = this.resolveEclipseStaminaFactor();
-
-    if (p.eclipseSwapWindowTimer > 0 && !p.eclipseSwapRewardClaimed) {
-      p.eclipseSwapRewardClaimed = true;
-      this.addEclipseVow(BALANCE_LIMITS.ECLIPSE_VOW_SWAP_HIT);
-    }
-
-    if (tag === 'angel') {
-      enemy.angelMarkTimer = BALANCE_LIMITS.ECLIPSE_ANGEL_MARK_DURATION;
-      if (enemy.demonMarkTimer > 0 && p.eclipseCrossProcCooldown <= 0) {
-        p.eclipseCrossProcCooldown = BALANCE_LIMITS.ECLIPSE_CROSS_PROC_COOLDOWN;
-        enemy.demonMarkTimer = 0;
-        const burst = Math.round(22 * stats.elementalDamageMultiplier * stamina);
-        enemy.hp -= burst;
-        this.addEclipseVow(BALANCE_LIMITS.ECLIPSE_VOW_CROSS_MARK);
-        this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 10, `+${burst}`, DAWN_PALETTE.cream);
-        this.triggerDeathExplosion(enemy, 56, Math.round(burst * 0.75), DAWN_PALETTE.cream, false, stats, sounds);
-      }
-      return;
-    }
-
-    // Demonio sereno (Véspera): micro-estallido cercano + marca Ceniza + burn suave
-    enemy.demonMarkTimer = BALANCE_LIMITS.ECLIPSE_DEMON_MARK_DURATION;
-    enemy.burnTimer = Math.max(enemy.burnTimer, 1.8);
-    enemy.burnStacks = Math.max(1, enemy.burnStacks);
-
-    const splashDmg = Math.max(2, Math.round(appliedDamage * BALANCE_LIMITS.ECLIPSE_DEMON_SPLASH_FACTOR * stamina));
-    const splashRSq = BALANCE_LIMITS.ECLIPSE_DEMON_SPLASH_RADIUS * BALANCE_LIMITS.ECLIPSE_DEMON_SPLASH_RADIUS;
-    for (let k = 0; k < this.state.enemies.length; k++) {
-      const other = this.state.enemies[k];
-      if (other.id === enemy.id || other.hp <= 0) continue;
-      const dx = other.x - enemy.x;
-      const dy = other.y - enemy.y;
-      if (dx * dx + dy * dy <= splashRSq) {
-        other.hp -= splashDmg;
-        other.hitFlashTimer = 0.06;
-      }
-    }
-
-    if (enemy.angelMarkTimer > 0 && p.eclipseCrossProcCooldown <= 0) {
-      p.eclipseCrossProcCooldown = BALANCE_LIMITS.ECLIPSE_CROSS_PROC_COOLDOWN;
-      enemy.angelMarkTimer = 0;
-      const burst = Math.round(24 * stats.elementalDamageMultiplier * stamina);
-      enemy.hp -= burst;
-      this.addEclipseVow(BALANCE_LIMITS.ECLIPSE_VOW_CROSS_MARK);
-      this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 10, `*${burst}`, DAWN_PALETTE.crimson);
-      this.triggerDeathExplosion(enemy, 62, Math.round(burst * 0.75), DAWN_PALETTE.crimson, false, stats, sounds);
-    }
+    applyEclipseBulletEffectsState(
+      this.state,
+      enemy,
+      tag,
+      appliedDamage,
+      stats,
+      sounds,
+      (origin, radius, damage, color, applyFrost, s, snd) =>
+        this.triggerDeathExplosion(origin, radius, damage, color, applyFrost, s, snd)
+    );
   }
 
   private fireFireball(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
@@ -1301,19 +1171,15 @@ export class GameEngine {
     stats: EffectiveCombatStats,
     sounds: GameSoundEvent[]
   ): void {
-    if (!this.hasUpgrade('passive_storm') || this.state.enemies.length === 0) {
-      return;
-    }
-    const p = this.state.player;
-    p.passiveStormTimer -= dt;
-    if (p.passiveStormTimer > 0) {
-      return;
-    }
-    p.passiveStormTimer = Math.max(
-      0.85,
-      BALANCE_LIMITS.PASSIVE_STORM_INTERVAL * stats.cooldownMultiplier
+    updatePassiveStormState(
+      this.state,
+      this.rng,
+      dt,
+      stats,
+      sounds,
+      (origin, radius, damage, color, applyFrost, s, snd) =>
+        this.triggerDeathExplosion(origin, radius, damage, color, applyFrost, s, snd)
     );
-    this.triggerChainLightning(p.x, p.y, stats, 0.7, sounds);
   }
 
   private updateSummons(
@@ -1321,155 +1187,10 @@ export class GameEngine {
     stats: EffectiveCombatStats,
     sounds: GameSoundEvent[]
   ): void {
-    const p = this.state.player;
-
-    if (stats.hasMagicLens) {
-      p.lensAngle += dt * 1.15;
-    }
-
-    if (stats.hasScythes) {
-      p.scytheAngle += dt * 3.1 * stats.summonFireRateMultiplier;
-      this.applyOrbitalScytheHits(stats, sounds);
-    }
-
-    if (stats.hasBabyDragon) {
-      this.updateBabyDragonSummon(dt, stats, sounds);
-    }
-
-    if (stats.hasDaggers) {
-      this.updateErrantDaggersSummon(dt, stats, sounds);
-    }
-
-    if (!stats.hasGhost) {
-      return;
-    }
-
-    p.ghostAngle += dt * 2.4;
-    p.ghostCooldown -= dt;
-    if (p.ghostCooldown > 0 || this.state.enemies.length === 0) {
-      return;
-    }
-
-    const gx = p.x + Math.cos(p.ghostAngle) * 52;
-    const gy = p.y + Math.sin(p.ghostAngle) * 52;
-    const target = this.findSummonTarget(gx, gy, 380);
-    if (!target) {
-      return;
-    }
-
-    const angle = Math.atan2(target.y - gy, target.x - gx);
-    const ghostDmg = Math.round(16 * stats.summonDamageMultiplier);
-
-    this.pushPlayerBullet(
-      {
-        id: this.state.nextEntityId++,
-        x: gx,
-        y: gy,
-        prevX: gx,
-        prevY: gy,
-        vx: Math.cos(angle) * 520,
-        vy: Math.sin(angle) * 520,
-        radius: 4.5,
-        damage: ghostDmg,
-        life: 0.9,
-        pierce: 1,
-        bouncesLeft: 0,
-        knockback: 8,
-        fromGhost: true,
-        amplifiedByLens: false,
-        isFireball: false,
-        isFrostShard: false,
-        isSplinter: false,
-        hitEnemyIds: []
-      },
-      false
-    );
-
-    p.ghostCooldown = Math.max(0.24, 0.65 / stats.summonFireRateMultiplier);
-    sounds.push('shoot');
-  }
-
-  private updateBabyDragonSummon(
-    dt: number,
-    stats: EffectiveCombatStats,
-    sounds: GameSoundEvent[]
-  ): void {
-    const p = this.state.player;
-    p.babyDragonAngle += dt * 1.9;
-    p.babyDragonCooldown -= dt;
-    if (p.babyDragonCooldown > 0 || this.state.enemies.length === 0) {
-      return;
-    }
-
-    const dx = p.x + Math.cos(p.babyDragonAngle) * 44;
-    const dy = p.y + Math.sin(p.babyDragonAngle) * 44;
-    const target = this.findSummonTarget(dx, dy, 410);
-    if (!target) {
-      return;
-    }
-
-    const isElder = this.hasUpgrade('elder_dragon');
-    const baseAngle = Math.atan2(target.y - dy, target.x - dx);
-    const breathDmg = Math.round(BALANCE_LIMITS.BABY_DRAGON_BASE_DAMAGE * stats.summonDamageMultiplier);
-    const offsets = isElder ? [-0.12, 0.12] : [0];
-    for (const off of offsets) {
-      const a = baseAngle + off;
-      this.pushPlayerBullet(
-        {
-          id: this.state.nextEntityId++,
-          x: dx,
-          y: dy,
-          prevX: dx,
-          prevY: dy,
-          vx: Math.cos(a) * 510,
-          vy: Math.sin(a) * 510,
-          radius: isElder ? 7 : 5.5,
-          damage: breathDmg,
-          life: 1.0,
-          pierce: isElder ? 2 : 1,
-          bouncesLeft: 0,
-          knockback: 10,
-          fromGhost: true,
-          amplifiedByLens: false,
-          isFireball: false,
-          isFrostShard: false,
-          isSplinter: false,
-          isDragon: true,
-          leavesFireTrail: this.rng.next() < BALANCE_LIMITS.DRAGON_FIRE_TRAIL_CHANCE,
-          hitEnemyIds: []
-        },
-        false
-      );
-    }
-    p.babyDragonCooldown = Math.max(0.32, BALANCE_LIMITS.BABY_DRAGON_COOLDOWN / stats.summonFireRateMultiplier);
-    if (!sounds.includes('shoot')) sounds.push('shoot');
-  }
-
-  private updateErrantDaggersSummon(
-    dt: number,
-    stats: EffectiveCombatStats,
-    sounds: GameSoundEvent[]
-  ): void {
-    const p = this.state.player;
-    p.daggerAngle += dt * 2.8;
-    p.daggerCooldown -= dt;
-    if (p.daggerCooldown > 0 || this.state.enemies.length === 0) {
-      return;
-    }
-
-    const daggerCount = this.hasUpgrade('soul_choir') ? 4 : 2;
-    const hitIds: number[] = [];
-    for (let i = 0; i < daggerCount; i++) {
-      const target =
-        this.findSummonTarget(p.x, p.y, 440, hitIds) ?? this.findSummonTarget(p.x, p.y, 440);
-      if (!target) break;
-      hitIds.push(target.id);
-      const ox = p.x + Math.cos(p.daggerAngle + (i * Math.PI * 2) / daggerCount) * 34;
-      const oy = p.y + Math.sin(p.daggerAngle + (i * Math.PI * 2) / daggerCount) * 34;
-      this.spawnHomingDagger(ox, oy, target, stats);
-    }
-    p.daggerCooldown = Math.max(0.28, BALANCE_LIMITS.DAGGER_COOLDOWN / stats.summonFireRateMultiplier);
-    if (!sounds.includes('shoot')) sounds.push('shoot');
+    updateSummonsState(this.state, this.rng, dt, stats, sounds, {
+      applyBurn: (enemy) => this.applyBurn(enemy),
+      applyChill: (enemy, s) => this.applyChill(enemy, s)
+    });
   }
 
   private spawnHomingDagger(
@@ -1478,33 +1199,7 @@ export class GameEngine {
     target: EnemyState,
     stats: EffectiveCombatStats
   ): void {
-    const angle = Math.atan2(target.y - oy, target.x - ox);
-    const dmg = Math.round(BALANCE_LIMITS.DAGGER_BASE_DAMAGE * stats.summonDamageMultiplier);
-    this.pushPlayerBullet(
-      {
-        id: this.state.nextEntityId++,
-        x: ox,
-        y: oy,
-        prevX: ox,
-        prevY: oy,
-        vx: Math.cos(angle) * 610,
-        vy: Math.sin(angle) * 610,
-        radius: 4.5,
-        damage: dmg,
-        life: 0.9,
-        pierce: 1,
-        bouncesLeft: 0,
-        knockback: 9,
-        fromGhost: true,
-        amplifiedByLens: false,
-        isFireball: false,
-        isFrostShard: false,
-        isSplinter: false,
-        isDagger: true,
-        hitEnemyIds: []
-      },
-      false
-    );
+    spawnHomingDaggerState(this.state, ox, oy, target, stats);
   }
 
   private applyVenom(enemy: EnemyState): void {
@@ -1523,45 +1218,6 @@ export class GameEngine {
       life: BALANCE_LIMITS.ROOT_ZONE_DURATION,
       maxLife: BALANCE_LIMITS.ROOT_ZONE_DURATION
     });
-  }
-
-  private applyOrbitalScytheHits(stats: EffectiveCombatStats, sounds: GameSoundEvent[]): void {
-    const p = this.state.player;
-    const orbitRadius = 68;
-    const scytheDmg = Math.round(18 * stats.summonDamageMultiplier);
-    const inheritsElements = this.hasUpgrade('spectral_bond');
-
-    for (let s = 0; s < 2; s++) {
-      const angle = p.scytheAngle + s * Math.PI;
-      const sx = p.x + Math.cos(angle) * orbitRadius;
-      const sy = p.y + Math.sin(angle) * orbitRadius;
-
-      for (const enemy of this.state.enemies) {
-        if (enemy.hp <= 0 || enemy.scytheHitCooldown > 0) continue;
-        const dx = enemy.x - sx;
-        const dy = enemy.y - sy;
-        const hitDist = enemy.radius + 15;
-        if (dx * dx + dy * dy <= hitDist * hitDist) {
-          enemy.hp -= scytheDmg;
-          enemy.hitFlashTimer = 0.08;
-          enemy.scytheHitCooldown = BALANCE_LIMITS.SCYTHE_HIT_COOLDOWN;
-
-          const pushDx = enemy.x - p.x;
-          const pushDy = enemy.y - p.y;
-          const pushDist = Math.hypot(pushDx, pushDy) || 1;
-          const push = enemy.isBoss ? 6 : 24;
-          enemy.x += (pushDx / pushDist) * push;
-          enemy.y += (pushDy / pushDist) * push;
-
-          if (inheritsElements) {
-            if (stats.hasFire) this.applyBurn(enemy);
-            if (stats.hasFrost) this.applyChill(enemy, stats);
-          }
-
-          if (!sounds.includes('hit')) sounds.push('hit');
-        }
-      }
-    }
   }
 
   private updateVortexAndFrostZones(dt: number, stats: EffectiveCombatStats): void {
@@ -3152,49 +2808,7 @@ export class GameEngine {
   }
 
   private mergeOverflowGem(xpValue: number, dropX: number, dropY: number): void {
-    const p = this.state.player;
-    const gems = this.state.gems;
-    let target = gems.find((g) => g.superGem && !g.magnetized);
-
-    if (!target) {
-      let bestDistSq = Infinity;
-      for (let i = 0; i < gems.length; i++) {
-        const g = gems[i];
-        if (g.magnetized) continue;
-        const dx = g.x - p.x;
-        const dy = g.y - p.y;
-        const dSq = dx * dx + dy * dy;
-        if (dSq < bestDistSq) {
-          bestDistSq = dSq;
-          target = g;
-        }
-      }
-    }
-
-    if (!target) {
-      target = gems[0];
-    }
-
-    if (target) {
-      target.value += xpValue;
-      target.large = true;
-      target.superGem = true;
-      // Si la Super-Gema quedó fuera del área visible (> 380 px), traerla cerca de la baja (tope 300 px)
-      const dx = target.x - p.x;
-      const dy = target.y - p.y;
-      if (dx * dx + dy * dy > 380 * 380) {
-        const kx = dropX - p.x;
-        const ky = dropY - p.y;
-        const kDist = Math.hypot(kx, ky);
-        if (kDist > 300) {
-          target.x = p.x + (kx / kDist) * 300;
-          target.y = p.y + (ky / kDist) * 300;
-        } else {
-          target.x = dropX;
-          target.y = dropY;
-        }
-      }
-    }
+    mergeOverflowGemState(this.state, xpValue, dropX, dropY);
   }
 
   private spawnSplinters(enemy: EnemyState, stats: EffectiveCombatStats): void {
@@ -3268,18 +2882,11 @@ export class GameEngine {
   }
 
   private countLightningNodes(): number {
-    let count = 0;
-    const ids: UpgradeId[] = ['chain_lightning', 'energized', 'passive_storm', 'electro_mastery'];
-    for (const id of ids) {
-      if (this.hasUpgrade(id)) count += 1;
-    }
-    return count;
+    return countLightningNodesState(this.state);
   }
 
   private computeLightningDamage(stats: EffectiveCombatStats, multiplier: number): number {
-    const base = 20 + (this.hasUpgrade('electro_mastery') ? 18 : 0);
-    const raw = calculateElementalDamage(base, stats.totalShotDamage, 0.2, 28);
-    return Math.round(raw * multiplier * stats.elementalDamageMultiplier);
+    return computeLightningDamageState(this.state, stats, multiplier);
   }
 
   private triggerChainLightning(
@@ -3290,9 +2897,18 @@ export class GameEngine {
     sounds: GameSoundEvent[],
     preferredFirstTarget?: EnemyState
   ): void {
-    const jumps = 2 + (this.hasUpgrade('electro_mastery') ? 1 : 0);
-    const dmg = this.computeLightningDamage(stats, damageMultiplier);
-    this.triggerLightningBurst(originX, originY, jumps, dmg, stats, sounds, preferredFirstTarget);
+    triggerChainLightningState(
+      this.state,
+      this.rng,
+      originX,
+      originY,
+      stats,
+      damageMultiplier,
+      sounds,
+      (origin, radius, damage, color, applyFrost, s, snd) =>
+        this.triggerDeathExplosion(origin, radius, damage, color, applyFrost, s, snd),
+      preferredFirstTarget
+    );
   }
 
   private triggerLightningBurst(
@@ -3305,99 +2921,20 @@ export class GameEngine {
     preferredFirstTarget?: EnemyState,
     isMageStorm = false
   ): void {
-    const p = this.state.player;
-    const hitIds: number[] = [];
-    let fromX = originX;
-    let fromY = originY;
-    const hasMastery = this.hasUpgrade('electro_mastery');
-    const hasOverload = p.synergies.includes('overload');
-
-    for (let i = 0; i < bolts; i++) {
-      const target =
-        i === 0 && preferredFirstTarget && preferredFirstTarget.hp > 0
-          ? preferredFirstTarget
-          : this.findNearestEnemy(fromX, fromY, 340, hitIds);
-      if (!target) break;
-
-      hitIds.push(target.id);
-      const rootBoost =
-        target.rootTimer > 0 &&
-        (this.hasUpgrade('dry_brambles') || p.synergies.includes('night_conductor'))
-          ? 1.25
-          : 1;
-      const hitDmg = Math.round(damage * rootBoost);
-      target.hp -= hitDmg;
-      target.hitFlashTimer = 0.1;
-      this.spawnFloatingText(target.x, target.y - target.radius - 6, `!${hitDmg}`, DAWN_PALETTE.cream);
-      if (
-        target.rootTimer > 0 &&
-        p.synergies.includes('night_conductor') &&
-        i === bolts - 1 &&
-        bolts < 6
-      ) {
-        bolts += 1;
-      }
-      if (this.state.lightningArcs.length >= 24) {
-        this.state.lightningArcs.shift();
-      }
-      const isDivineStrike = i === 0 && !isMageStorm;
-      const isStormStrike = i === 0 && isMageStorm;
-      const arcLife = isDivineStrike || isStormStrike ? 0.28 : 0.22;
-      this.state.lightningArcs.push({
-        x1: fromX,
-        y1: fromY,
-        x2: target.x,
-        y2: target.y,
-        life: arcLife,
-        maxLife: arcLife,
-        isDivineStrike,
-        isMageStorm: isStormStrike
-      });
-
-      // Energizado (T2a Rayo): 22% chance de recargar 2 balas (CD 0.45s)
-      if (this.hasUpgrade('energized') && p.energizedCooldown <= 0 && this.rng.next() < 0.22) {
-        p.energizedCooldown = BALANCE_LIMITS.ENERGIZED_COOLDOWN;
-        p.ammo = Math.min(p.maxAmmo, p.ammo + 2);
-        if (p.synergies.includes('reload_storm')) {
-          p.generatorTimer = 2.0;
-        }
-      }
-
-      // Maestría Eléctrica (T3): onda eléctrica en área
-      if (hasMastery) {
-        this.triggerDeathExplosion(
-          target,
-          56,
-          Math.round(damage * 0.45),
-          DAWN_PALETTE.cream,
-          false,
-          stats,
-          sounds
-        );
-      }
-
-      // Sinergia Sobrecarga: Rayo sobre enemigo quemándose detona daño en área
-      if (hasOverload && target.burnTimer > 0) {
-        const overloadDmg = Math.round(36 * stats.elementalDamageMultiplier);
-        this.triggerDeathExplosion(
-          target,
-          78,
-          overloadDmg,
-          DAWN_PALETTE.crimson,
-          false,
-          stats,
-          sounds
-        );
-      }
-
-      fromX = target.x;
-      fromY = target.y;
-    }
-
-    if (hitIds.length > 0) {
-      this.addShake(2.2);
-      if (!sounds.includes('lightning')) sounds.push('lightning');
-    }
+    triggerLightningBurstState(
+      this.state,
+      this.rng,
+      originX,
+      originY,
+      bolts,
+      damage,
+      stats,
+      sounds,
+      (origin, radius, dmg, color, applyFrost, s, snd) =>
+        this.triggerDeathExplosion(origin, radius, dmg, color, applyFrost, s, snd),
+      preferredFirstTarget,
+      isMageStorm
+    );
   }
 
   private updateGems(
@@ -3405,79 +2942,11 @@ export class GameEngine {
     stats: EffectiveCombatStats,
     sounds: GameSoundEvent[]
   ): void {
-    const p = this.state.player;
-    const gems = this.state.gems;
-    const magnetSq = stats.magnetRadius * stats.magnetRadius;
-    const pickupSq =
-      (BALANCE_LIMITS.PLAYER_VISUAL_RADIUS + 10) * (BALANCE_LIMITS.PLAYER_VISUAL_RADIUS + 10);
-    let writeIdx = 0;
-
-    for (let i = 0; i < gems.length; i++) {
-      const gem = gems[i];
-      const dx = p.x - gem.x;
-      const dy = p.y - gem.y;
-      const dSq = dx * dx + dy * dy;
-
-      if (dSq <= magnetSq) {
-        gem.magnetized = true;
-      }
-
-      // Nunca dejar abandonada una Super-Gema (> 520 px) fuera de pantalla al correr/hacer dash
-      if (gem.superGem && !gem.magnetized && dSq > 520 * 520) {
-        const d = Math.sqrt(dSq) || 1;
-        gem.x = p.x - (dx / d) * 300;
-        gem.y = p.y - (dy / d) * 300;
-      }
-
-      if (gem.magnetized) {
-        const d = Math.sqrt(dSq) || 1;
-        gem.x += (dx / d) * 420 * dt;
-        gem.y += (dy / d) * 420 * dt;
-      }
-
-      if (dSq <= pickupSq) {
-        p.xp += Math.max(1, Math.round(gem.value * stats.xpGainMultiplier));
-        if (!sounds.includes('gem')) sounds.push('gem');
-        continue;
-      }
-
-      gems[writeIdx++] = gem;
-    }
-
-    gems.length = writeIdx;
-
-    if (p.xp >= p.xpToNext && this.state.phase === 'playing') {
-      p.xp -= p.xpToNext;
-      p.level += 1;
-      p.xpToNext = calculateXpToNextLevel(p.level);
-      this.state.pendingUpgrades = generateUpgradeOptions(p, this.rng, stats.levelUpOptionCount);
-      this.state.phase = 'level_up';
-      sounds.push('level_up');
-    }
+    updateGemsState(this.state, this.rng, dt, stats, sounds);
   }
 
   private updateChests(sounds: GameSoundEvent[]): void {
-    if (this.state.phase !== 'playing') return;
-
-    const p = this.state.player;
-    const chests = this.state.chests;
-    let writeIdx = 0;
-
-    for (let i = 0; i < chests.length; i++) {
-      const c = chests[i];
-      const dx = p.x - c.x;
-      const dy = p.y - c.y;
-      if (dx * dx + dy * dy <= 34 * 34 && this.state.phase === 'playing') {
-        this.state.pendingChestOptions = generateBossChestOptions(p, this.rng);
-        this.state.lastChestReward = null;
-        this.state.phase = 'chest';
-        sounds.push('chest');
-        continue;
-      }
-      chests[writeIdx++] = c;
-    }
-
-    chests.length = writeIdx;
+    updateChestsState(this.state, this.rng, sounds);
   }
 
   private updateCameraAndEffects(dt: number, disableLookAhead = false): void {
@@ -3500,83 +2969,10 @@ export class GameEngine {
       }
     }
 
-    this.compactParticles(dt);
-    this.compactFloatingTexts(dt);
-    this.compactLightningArcs(dt);
-    this.compactShockwaves(dt);
-  }
-
-  private compactParticles(dt: number): void {
-    const arr = this.state.particles;
-    let w = 0;
-    for (let i = 0; i < arr.length; i++) {
-      const pt = arr[i];
-      pt.life -= dt;
-      if (pt.life <= 0) continue;
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.vx *= 0.94;
-      pt.vy *= 0.94;
-      arr[w++] = pt;
-    }
-    arr.length = w;
-  }
-
-  private compactFloatingTexts(dt: number): void {
-    const arr = this.state.floatingTexts;
-    let w = 0;
-    for (let i = 0; i < arr.length; i++) {
-      const t = arr[i];
-      t.life -= dt;
-      if (t.life <= 0) continue;
-      t.y -= 32 * dt;
-      arr[w++] = t;
-    }
-    arr.length = w;
-  }
-
-  private compactLightningArcs(dt: number): void {
-    const arr = this.state.lightningArcs;
-    let w = 0;
-    for (let i = 0; i < arr.length; i++) {
-      const arc = arr[i];
-      arc.life -= dt;
-      if (arc.life > 0) arr[w++] = arc;
-    }
-    arr.length = w;
-  }
-
-  private compactShockwaves(dt: number): void {
-    const arr = this.state.shockwaves;
-    let w = 0;
-    for (let i = 0; i < arr.length; i++) {
-      const sw = arr[i];
-      sw.life -= dt;
-      if (sw.life <= 0) continue;
-      const progress = 1 - sw.life / sw.maxLife;
-      sw.radius = sw.maxRadius * progress;
-      arr[w++] = sw;
-    }
-    arr.length = w;
-  }
-
-  private findSummonTarget(
-    x: number,
-    y: number,
-    maxRange: number,
-    excludeIds: readonly number[] = []
-  ): EnemyState | null {
-    const rangeSq = maxRange * maxRange;
-    for (let i = 0; i < this.state.enemies.length; i++) {
-      const e = this.state.enemies[i];
-      if (!e.isBoss || e.hp <= 0 || excludeIds.includes(e.id)) continue;
-      const dx = e.x - x;
-      const dy = e.y - y;
-      if (dx * dx + dy * dy <= rangeSq) {
-        return e;
-      }
-    }
-    return this.findNearestEnemy(x, y, maxRange, excludeIds);
+    compactParticles(this.state, dt);
+    compactFloatingTexts(this.state, dt);
+    compactLightningArcs(this.state, dt);
+    compactShockwaves(this.state, dt);
   }
 
   private findNearestEnemy(
@@ -3585,91 +2981,24 @@ export class GameEngine {
     maxRange: number,
     excludeIds: readonly number[] = []
   ): EnemyState | null {
-    let best: EnemyState | null = null;
-    let bestDistSq = maxRange * maxRange;
-
-    for (let i = 0; i < this.state.enemies.length; i++) {
-      const e = this.state.enemies[i];
-      if (e.hp <= 0 || excludeIds.includes(e.id)) continue;
-      const dx = e.x - x;
-      const dy = e.y - y;
-      const dSq = dx * dx + dy * dy;
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq;
-        best = e;
-      }
-    }
-
-    return best;
+    return findNearestEnemyState(this.state, x, y, maxRange, excludeIds);
   }
 
   private spawnParticles(x: number, y: number, color: string, count: number, maxSpeed: number): void {
-    for (let i = 0; i < count; i++) {
-      if (this.state.particles.length >= BALANCE_LIMITS.MAX_PARTICLES) break;
-      const angle = this.rng.next() * Math.PI * 2;
-      const speed = 35 + this.rng.next() * maxSpeed;
-      const life = 0.2 + this.rng.next() * 0.22;
-      this.state.particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        color,
-        size: 2.5 + this.rng.next() * 2.5,
-        life,
-        maxLife: life
-      });
-    }
+    spawnParticlesState(this.state, this.rng, x, y, color, count, maxSpeed);
   }
 
   private pushPlayerBullet(bullet: BulletState, isPrimary: boolean): void {
-    const bullets = this.state.bullets;
-    if (bullets.length < BALANCE_LIMITS.MAX_PLAYER_BULLETS) {
-      bullets.push(bullet);
-      return;
-    }
-    if (!isPrimary) {
-      return;
-    }
-    // El disparo principal siempre entra: reemplaza la esquirla más vieja si el pool está lleno
-    const splinterIdx = bullets.findIndex((b) => b.isSplinter);
-    bullets[splinterIdx >= 0 ? splinterIdx : 0] = bullet;
+    pushPlayerBulletState(this.state, bullet, isPrimary);
   }
 
   private spawnFloatingText(x: number, y: number, text: string, color: string): void {
-    if (this.state.floatingTexts.length >= BALANCE_LIMITS.MAX_FLOATING_TEXTS) {
-      this.state.floatingTexts.shift();
-    }
-    this.state.floatingTexts.push({ x, y, text, color, life: 0.42, maxLife: 0.42 });
+    spawnFloatingTextState(this.state, x, y, text, color);
   }
 
   private addShake(amount: number): void {
-    this.state.shakeIntensity = Math.min(10, Math.max(this.state.shakeIntensity, amount));
+    addShakeState(this.state, amount);
   }
-}
-
-function distSqPointToSegment(
-  px: number,
-  py: number,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number
-): number {
-  const vx = x2 - x1;
-  const vy = y2 - y1;
-  const lenSq = vx * vx + vy * vy;
-  if (lenSq <= 0.0001) {
-    const dx = px - x1;
-    const dy = py - y1;
-    return dx * dx + dy * dy;
-  }
-  const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
-  const projX = x1 + t * vx;
-  const projY = y1 + t * vy;
-  const dx = px - projX;
-  const dy = py - projY;
-  return dx * dx + dy * dy;
 }
 
 export function getUpgradeDefinition(id: UpgradeId) {
