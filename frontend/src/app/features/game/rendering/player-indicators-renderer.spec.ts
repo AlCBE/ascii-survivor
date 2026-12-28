@@ -63,7 +63,7 @@ function createFakeCtx(withGradients = true): {
   };
 
   if (withGradients) {
-    ctx['createLinearGradient'] = vi.fn(() => ({
+    ctx['createRadialGradient'] = vi.fn(() => ({
       addColorStop: vi.fn((offset: number, color: string) => {
         gradientStops.push({ offset, color });
       })
@@ -160,12 +160,12 @@ describe('player-indicators-renderer', () => {
     // Assert
     expect(mageAlpha).toBe(0);
     expect(freshAlpha).toBe(0);
-    expect(tiredAlpha).toBeGreaterThanOrEqual(0.11);
-    expect(tiredAlpha).toBeLessThanOrEqual(0.2);
+    expect(tiredAlpha).toBeGreaterThanOrEqual(0.13);
+    expect(tiredAlpha).toBeLessThanOrEqual(0.22);
     expect(unionAlpha).toBe(0);
   });
 
-  it('drawEclipseFatigueVignette_Cansado_DibujaCuatroBordesEnColorCreamNuncaRojo', () => {
+  it('drawEclipseFatigueVignette_Cansado_DibujaVinetaCircularCreamSinRojo', () => {
     // Arrange
     const engine = new GameEngine({}, GameMother.crearRng(), 'revolver', 'eclipse');
     const state = engine.getState() as GameState;
@@ -177,9 +177,10 @@ describe('player-indicators-renderer', () => {
     drawEclipseFatigueVignette(fake.ctx, 960, 540, state);
     drawEclipseFatigueVignette(noGrad.ctx, 960, 540, state);
 
-    // Assert: 4 bordes con color crema claro (243, 215, 191) y cero carmesí (196, 60, 74)
-    expect(fake.fills.length).toBe(4);
-    expect(fake.gradientStops.length).toBe(8);
+    // Assert: 1 sola pasada radial circular en crema claro (243, 215, 191) y cero carmesí (196, 60, 74)
+    expect(fake.fills).toEqual([{ x: 0, y: 0, w: 960, h: 540 }]);
+    expect(fake.gradientStops.length).toBe(4);
+    expect(fake.gradientStops[0].color).toBe('rgba(243, 215, 191, 0)');
     expect(fake.gradientStops.every((s) => s.color.includes('243, 215, 191'))).toBe(true);
     expect(fake.gradientStops.some((s) => s.color.includes('196, 60, 74'))).toBe(false);
     expect(noGrad.fills.length).toBe(0);

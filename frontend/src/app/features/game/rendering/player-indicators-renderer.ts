@@ -14,8 +14,8 @@ const DASH_ARC_START = Math.PI * 0.24;
 const DASH_ARC_END = Math.PI * 0.76;
 const DASH_ARC_GAP = 0.14;
 const FATIGUE_RAMP_SECONDS = 1.0;
-const FATIGUE_MIN_ALPHA = 0.11;
-const FATIGUE_MAX_ALPHA = 0.2;
+const FATIGUE_MIN_ALPHA = 0.13;
+const FATIGUE_MAX_ALPHA = 0.22;
 
 export function computeDashIndicatorState(
   player: Pick<PlayerState, 'dashCharges' | 'dashMaxCharges' | 'dashCooldown'>,
@@ -106,8 +106,8 @@ export function computeEclipseFatigueVignetteAlpha(state: Readonly<GameState>): 
 }
 
 /**
- * Resplandor periférico sutil en color crema claro (#F3D7BF) cuando Aurel o Véspera
- * entra en modo cansado, para no confundirlo nunca con daño/poca vida (carmesí).
+ * Viñeta radial circular sutil en color crema claro (#F3D7BF) cuando Aurel o Véspera
+ * entra en modo cansado, sin esquinas marcadas y sin confundirla con daño (carmesí).
  */
 export function drawEclipseFatigueVignette(
   ctx: CanvasRenderingContext2D,
@@ -119,39 +119,23 @@ export function drawEclipseFatigueVignette(
   if (alpha <= 0.005 || width <= 0 || height <= 0) {
     return;
   }
-  if (typeof ctx.createLinearGradient !== 'function') {
+  if (typeof ctx.createRadialGradient !== 'function') {
     return;
   }
 
-  const edge = Math.max(36, Math.min(110, Math.min(width, height) * 0.16));
-  const outer = `rgba(${CREAM_RGB}, ${alpha.toFixed(3)})`;
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+  const innerR = Math.min(cx, cy) * 0.78;
+  const outerR = Math.max(innerR + 1, Math.hypot(cx, cy));
   const clear = `rgba(${CREAM_RGB}, 0)`;
 
   ctx.save();
-
-  const topGrad = ctx.createLinearGradient(0, 0, 0, edge);
-  topGrad.addColorStop(0, outer);
-  topGrad.addColorStop(1, clear);
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, width, edge);
-
-  const bottomGrad = ctx.createLinearGradient(0, height, 0, height - edge);
-  bottomGrad.addColorStop(0, outer);
-  bottomGrad.addColorStop(1, clear);
-  ctx.fillStyle = bottomGrad;
-  ctx.fillRect(0, height - edge, width, edge);
-
-  const leftGrad = ctx.createLinearGradient(0, 0, edge, 0);
-  leftGrad.addColorStop(0, outer);
-  leftGrad.addColorStop(1, clear);
-  ctx.fillStyle = leftGrad;
-  ctx.fillRect(0, 0, edge, height);
-
-  const rightGrad = ctx.createLinearGradient(width, 0, width - edge, 0);
-  rightGrad.addColorStop(0, outer);
-  rightGrad.addColorStop(1, clear);
-  ctx.fillStyle = rightGrad;
-  ctx.fillRect(width - edge, 0, edge, height);
-
+  const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+  grad.addColorStop(0, clear);
+  grad.addColorStop(0.45, `rgba(${CREAM_RGB}, ${(alpha * 0.22).toFixed(3)})`);
+  grad.addColorStop(0.78, `rgba(${CREAM_RGB}, ${(alpha * 0.68).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${CREAM_RGB}, ${alpha.toFixed(3)})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
   ctx.restore();
 }
