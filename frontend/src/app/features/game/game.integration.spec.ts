@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { APP_VERSION } from '../../core/app-version';
 import { GamePage } from './game.page';
 
@@ -386,6 +386,45 @@ describe('GamePage (Integration)', () => {
 
     // Assert
     expect(fixture.componentInstance.presenter.phase()).toBe('playing');
+    fixture.destroy();
+  });
+
+  it('GamePage_EditorDeControlesRestartYGoHome_EjecutaArrastreYAccionesDeNavegacion', () => {
+    // Arrange
+    const fixture = TestBed.createComponent(GamePage);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const moveSpy = vi.spyOn(component.presenter, 'moveCustomControlFromClientPoint');
+    const restartSpy = vi.spyOn(component.presenter, 'restart');
+    fixture.detectChanges();
+
+    const fakeEvent = {
+      pointerId: 1,
+      clientX: 120,
+      clientY: 260,
+      currentTarget: document.createElement('button'),
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn()
+    } as unknown as PointerEvent;
+
+    // Act 1: arrastrar control personalizado y moverlo (y sin target activo no dispara movimiento)
+    component.onEditorPointerMove(fakeEvent);
+    expect(moveSpy).not.toHaveBeenCalled();
+
+    component.startDraggingControl('moveStick', fakeEvent);
+    component.onEditorPointerMove(fakeEvent);
+    component.stopDraggingControl();
+
+    // Act 2: reiniciar y volver al inicio
+    component.restart();
+    component.goHome();
+
+    // Assert
+    expect(moveSpy).toHaveBeenCalledTimes(2);
+    expect(component.draggingTarget()).toBeNull();
+    expect(restartSpy).toHaveBeenCalledTimes(1);
+    expect(navSpy).toHaveBeenCalledWith(['/']);
     fixture.destroy();
   });
 });
