@@ -1319,7 +1319,8 @@ export class GamePresenter {
         isTouchMode: this.isTouchMode(),
         isGamepadMode: this.isGamepadMode(),
         touchOverlay: this.touchController.getOverlayState(),
-        aimSpreadRad: stats.spreadRad
+        aimSpreadRad: stats.spreadRad,
+        dashMaxCooldown: stats.dashCooldown
       },
       this.engine.getState()
     );
