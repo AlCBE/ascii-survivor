@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { formatGamepadButtonName } from '../../features/game/models/gamepad-config.models';
+import { formatGamepadButtonName } from './gamepad-config.models';
 import { GamepadSettingsService } from './gamepad-settings.service';
 
 const STORAGE_KEY = 'ascii_survivor_gamepad_controls_v1';

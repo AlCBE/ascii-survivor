@@ -2,9 +2,9 @@ name: CI — Build, Tests & Coverage
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, dev ]
 
 jobs:
   backend:
@@ -49,4 +49,16 @@ jobs:
         run: npm run build
 
       - name: Run Unit & Integration Tests with Coverage
-        run: npm test -- --no-watch --coverage
+        run: npm test -- --watch=false --coverage
+
+      - name: Verify Coverage Threshold (>= 80% statements)
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const xml = fs.readFileSync("coverage/ascii-survivor-web/clover.xml", "utf8");
+            const m = xml.match(/<project[^>]*>[\s\S]*?<metrics\s+statements="(\d+)"\s+coveredstatements="(\d+)"/);
+            if (!m) { console.error("No <metrics> found in clover.xml"); process.exit(1); }
+            const pct = (Number(m[2]) / Math.max(1, Number(m[1]))) * 100;
+            console.log(`Frontend statement coverage: ${pct.toFixed(2)}% (${m[2]}/${m[1]})`);
+            if (pct < 80) { console.error("Coverage below 80% threshold"); process.exit(1); }
+          '

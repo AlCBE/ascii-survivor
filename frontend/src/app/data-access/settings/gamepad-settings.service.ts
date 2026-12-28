@@ -4,10 +4,11 @@ import {
   GamepadActionId,
   GamepadBindings,
   GamepadSettings,
+  MAX_GAMEPAD_BUTTON_INDEX,
   assignGamepadBinding,
   createDefaultGamepadBindings,
   createDefaultGamepadSettings
-} from '../../features/game/models/gamepad-config.models';
+} from './gamepad-config.models';
 
 const STORAGE_KEY = 'ascii_survivor_gamepad_controls_v1';
 
@@ -35,9 +36,7 @@ export class GamepadSettingsService {
   }
 
   resetAll(): void {
-    const defaults = createDefaultGamepadSettings();
-    this._settings.set(defaults);
-    this.saveToStorage(defaults);
+    this.updateAndPersist(() => createDefaultGamepadSettings());
   }
 
   private updateAndPersist(updater: (current: GamepadSettings) => GamepadSettings): void {
@@ -64,6 +63,7 @@ export class GamepadSettingsService {
       const bindings = this.sanitizeBindings(parsed.bindings);
       return { bindings, stickAutoFire };
     } catch {
+      // JSON corrupto o storage restringido: volver a valores por defecto seguros
       return defaults;
     }
   }
@@ -76,7 +76,12 @@ export class GamepadSettingsService {
     const sanitized: GamepadBindings = { ...defaults };
     for (const def of GAMEPAD_ACTION_DEFINITIONS) {
       const value = raw[def.id];
-      if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 31) {
+      if (
+        typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value <= MAX_GAMEPAD_BUTTON_INDEX
+      ) {
         sanitized[def.id] = value;
       }
     }

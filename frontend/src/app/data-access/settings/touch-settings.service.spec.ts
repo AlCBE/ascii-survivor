@@ -3,7 +3,7 @@ import {
   DEFAULT_LANDSCAPE_LAYOUT,
   resolveCustomStorageWrite,
   resolveEffectiveLayout
-} from '../../features/game/models/touch-config.models';
+} from './touch-config.models';
 import { TouchSettingsService } from './touch-settings.service';
 
 describe('TouchSettingsService', () => {

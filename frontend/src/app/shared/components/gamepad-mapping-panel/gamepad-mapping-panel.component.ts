@@ -9,13 +9,13 @@ import {
   signal
 } from '@angular/core';
 import { GamepadSettingsService } from '../../../data-access/settings/gamepad-settings.service';
-import { findFirstPressedGamepadButton } from '../../../features/game/engine/gamepad-controller';
 import {
   GAMEPAD_ACTION_DEFINITIONS,
   GamepadActionDefinition,
   GamepadActionId,
+  findFirstPressedGamepadButton,
   formatGamepadButtonName
-} from '../../../features/game/models/gamepad-config.models';
+} from '../../../data-access/settings/gamepad-config.models';
 import { DawnIconComponent } from '../dawn-icon/dawn-icon.component';
 
 @Component({
