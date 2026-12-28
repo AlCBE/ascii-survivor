@@ -1,0 +1,377 @@
+================================================================================
+ASCII SURVIVOR — TILL DAWN EDITION
+CATÁLOGO DE REFERENCIAS Y EXPANSIÓN (20 HÉROES · 20 ARMAS · 10 RAMAS / 40 MEJORAS)
+================================================================================
+Fecha: 2026-12-28
+Propósito: Banco curado de ideas listas para elegir e implementar en futuros
+sprints, inspirado en referentes del género roguelite / horde-survivor /
+twin-stick, respetando la identidad de ASCII SURVIVOR:
+  - Combate Twin-Stick 360° con cargador, recarga manual/auto y Dash con i-frames.
+  - Partidas de 20:00 hasta el amanecer con corazones discretos y jefes por fase.
+  - Paleta estricta de 5 colores (#252130, #2B3346, #57705D, #F3D7BF, #C43C4A/cream).
+  - Pixel art 2x nítido (sin escalas decimales) y límites de performance 60-120 FPS.
+
+NOTA — CONTENIDO YA EXISTENTE (NO DUPLICADO EN ESTE CATÁLOGO):
+  - Héroes actuales (3): Mago Errante, Ishamel, Aurel & Véspera (Voto del Eclipse).
+  - Armas actuales (4): Revólver del Errante, Escopeta Ceniza, Ballesta del Vacío,
+    Subfusiles Tormenta.
+  - Ramas actuales (13): ballistics, multishot, reload, lightning, fire, frost,
+    summons, survival, glass_pact, overdrive, nature, draconic, void_spears.
+
+
+================================================================================
+1. REFERENCIAS DE GÉNERO ANALIZADAS (QUÉ TOMAR Y QUÉ EVITAR)
+================================================================================
+
+1) 20 Minutes Till Dawn (Base principal)
+   - Tomar: pasivas de personaje ligadas a recarga/disparo/estados, munición
+     pequeña con recompensa en la última bala, sinergias fuertes entre 2 ramas,
+     evoluciones de arma a mitad de run.
+   - Evitar: exceso de texto en tarjetas y efectos visuales que tapen balas enemigas.
+
+2) Vampire Survivors (Ritmo, hordas y progresión)
+   - Tomar: arquetipos de alto contraste (tanque, imán/codicia, látigo direccional,
+     místico de tiempo, invocador puro), evoluciones/uniones de ítems, cofre celebratorio.
+   - Evitar: disparo 100% pasivo que anule el valor del apuntado y la recarga.
+
+3) Brotato (Riesgo/recompensa y economía)
+   - Tomar: personajes con trade-offs marcados (ej. 1 HP pero enorme daño, no se
+     mueve pero multiplica torretas, no tiene robo de vida pero sí explosiones),
+     stats claras de economía/riesgo.
+   - Evitar: sobrecargar el HUD con 20 estadísticas numéricas simultáneas.
+
+4) Disfigure (Atmósfera oscura y luz como mecánica)
+   - Tomar: armas cuerpo a cuerpo con arco amplio, radio de luz como recurso
+     táctico (más luz = mejor detección, o menos luz = más daño en penumbra),
+     combos de visión/empalar/desangrar.
+   - Evitar: oscuridad tan densa que oculte telegrafiados de proyectiles.
+
+5) Halls of Torment / Soulstone Survivors / Nordic Ashes (Fantasía oscura)
+   - Tomar: sangrado/marcas de ejecución, santuarios/tótems fijos, habilidades
+     atadas al Dash, estados acumulables con detonación (Maldición / Condena / Ruptura).
+   - Evitar: spam de partículas multicolores opacas que rompan la paleta de 5 tonos.
+
+6) Hades / Enter the Gungeon / Nuclear Throne (Game feel Twin-Stick)
+   - Tomar: recarga activa (sweet spot), Dash ofensivo (estela/proyectil/parry),
+     armas con cadencia única (carga, ráfaga, láser, sierra, búmeran), telemetría
+     clara y silenciosa alrededor del personaje.
+   - Evitar: mecánicas que dependan de reflejos extremos en móvil sin alternativa.
+
+
+================================================================================
+2. LISTA DE 20 POSIBLES HÉROES NUEVOS
+================================================================================
+Formato: [N°] NOMBRE (Inspiración) — Rol | Pasiva Única | Hook de Motor | Silueta 2x
+
+[01] SORA, LA CENIZA (20MTD Scarlett + VS Imelda)
+     Rol: Pirómana de control | Pasiva "Ascua Viva": cada 3s incendiando enemigos
+     su próximo cargador aplica doble quemadura y +15% cadencia por stack activo.
+     Hook: reutiliza burnStacks + fireCooldown. Silueta: capa desgarrada con brasa.
+
+[02] VEYRA, LA ESCARCHA (20MTD Yuki + HoT Archer)
+     Rol: Control glacial | Pasiva "Aliento Polar": al hacer Dash deja una ráfaga
+     de cristales que congela en cono; enemigos congelados reciben +20% crítico.
+     Hook: frostZones + dashDirX/Y. Silueta: capucha puntiaguda y halo de escarcha.
+
+[03] KAEL, EL PARARRAYOS (20MTD Spark + Hades Zeus)
+     Rol: Cadencia eléctrica | Pasiva "Bobina Humana": cada 10 balas disparadas
+     libera un pulso eléctrico circular; al recargar gana +20% velocidad de ataque 1.5s.
+     Hook: triggerLightningBurst + shotsFired. Silueta: gabardina con antenas rúnicas.
+
+[04] NOCTIS, LA TEJEDORA (20MTD Lilith + VS Mortaccio)
+     Rol: Invocadora pura | Pasiva "Legión del Ocaso": por cada baja con invocación
+     suma 1 carga (máx 10) que aumenta tamaño/cadencia de todas sus invocaciones.
+     Hook: bullet.fromGhost + summons-system. Silueta: corona de espinas y velo largo.
+
+[05] ALBA, LA INQUISIDORA (20MTD Shana + VS Antonio)
+     Rol: Especialista en build | Pasiva "Veredicto": empieza con +2 rerolls y cada
+     15 bajas con la última bala duplica la próxima tarjeta de mejora elegida (1x/jefe).
+     Hook: rerollsLeft + lastBullet. Silueta: sombrero inquisidor ancho y estola.
+
+[06] MARA, LA SOMBRA CORTANTE (20MTD Hina + Hades Zagreus)
+     Rol: Dasher agresiva | Pasiva "Estela Fantasma": su Dash atraviesa enemigos
+     infligiendo daño cuerpo a cuerpo y reduciendo el cooldown de Dash 0.4s por baja.
+     Hook: dashTimer + dashCooldown. Silueta: bufanda larga en movimiento constante.
+
+[07] THORNE, EL SEPULTURERO (Brotato Engineer + VS Clerici)
+     Rol: Ingeniero / zona | Pasiva "Linterna de Guardia": al recargar planta una
+     lápida-torreta (máx 2, dura 6s) que dispara pulsos lentos y ilumina un área.
+     Hook: nuevo array turret[] + lightRadius. Silueta: farol pesado y pala gótica.
+
+[08] SERAPH, EL PENITENTE (Brotato Demon + Soulstone Paladin)
+     Rol: Glass cannon extremo | Pasiva "Pacto de Sangre": empieza con solo 2 corazones
+     (tope 3) pero +45% daño base y +1 de perforación; cada cofre de jefe da +15% daño.
+     Hook: maxHearts + stats-calculator. Silueta: armadura rota con grietas carmesí.
+
+[09] LIRA, LA CRONOMANTE (VS Giovanna + Disfigure)
+     Rol: Manipulación temporal | Pasiva "Péndulo": cada 12s ralentiza proyectiles y
+     enemigos comunes al 50% durante 2.2s; el Dash extiende el efecto 0.5s si esquiva.
+     Hook: factor dt en enemyBullets/enemies. Silueta: aureola de reloj sin agujas.
+
+[10] ORIN, EL FAROLERO (Disfigure + Darkest Dungeon)
+     Rol: Maestro de penumbra | Pasiva "Luz Mortal": su linterna es 25% más chica,
+     pero los enemigos en el borde de la luz reciben +35% daño y se marcan 2s.
+     Hook: stats.lightRadius + dist al jugador. Silueta: abrigo alto con lámpara al brazo.
+
+[11] BRAM, EL HERRERO DE HIERRO (Halls of Torment Shieldmaiden + Brotato Brawler)
+     Rol: Tanque / empuje | Pasiva "Yunque": no pierde velocidad al disparar y cada
+     12s genera un pulso de choque que empuja hordas y destruye 3 balas cercanas.
+     Hook: firingMoveFactor = 1 + clearEnemyBulletsInRadius. Silueta: hombreras anchas.
+
+[12] NYX, LA LADRONA DE ALMAS (VS Christine + Nuclear Throne Melting)
+     Rol: Cosecha y explosión | Pasiva "Cadáver Volátil": los enemigos que mueren con
+     <20% de su vida restante por DoT o estado estallan en un pequeño charco de almas.
+     Hook: handleEnemyKilled + shockwaves. Silueta: capa corta con capucha de cuervo.
+
+[13] GARETH, EL ARTILLERO (20MTD Abby + Gunfire Reborn Ao Bai)
+     Rol: Salva giratoria | Pasiva "Trance de Gatillo": al vaciar un cargador sin
+     soltar disparo libera 6 tiros aleatorios 360° que no consumen munición.
+     Hook: updateWeaponAndReload al llegar ammo=0. Silueta: bandolera y gafas redondas.
+
+[14] ISOLDE, LA BOTICARIA (Soulstone Plague + VS Poppea)
+     Rol: DoT / veneno | Pasiva "Miasma": los enemigos envenenados propagan 1 stack
+     al morir en radio 65 px; el daño de veneno acumula hasta 6 stacks (en vez de 3).
+     Hook: applyVenom + tickEnemyStatuses. Silueta: máscara de médico de plaga.
+
+[15] CAELUM, EL ASTRÓLOGO (VS Pugnala + 20MTD Luna)
+     Rol: Control orbital | Pasiva "Órbita Sideral": 2 lunas pequeñas orbitan siempre
+     alrededor y amplifican +25% cualquier bala propia que las atraviese (tipo lente).
+     Hook: reutiliza lógica hasMagicLens en bullet-collision-system. Silueta: túnica estrellada.
+
+[16] REINA, LA SOBERANA DEL ORO (VS Queen Sigma / Brotato Entrepreneur)
+     Rol: Economía / escala | Pasiva "Tributo": +100% ganancia de almas/oro y por cada
+     100 de oro acumulado gana +4% daño global (tope +40%); imán +25%.
+     Hook: player.gold + stats-calculator. Silueta: corona dentada y manto real.
+
+[17] VEX, EL GLITCH / ERROR (ASCII original + Enter the Gungeon Robot)
+     Rol: Impredecible / hack | Pasiva "Corrupción": cada recarga aplica 1 efecto al
+     azar durante 3s (balas dobles, perforación +3, rayo en cada baja o recarga instantánea).
+     Hook: timer + flag en stats. Silueta: silueta cuadrada con borde quebrado/estático.
+
+[18] FENRIS, EL CAZADOR DE BESTIAS (Nordic Ashes + HoT Norseman)
+     Rol: Cazador de élites/jefes | Pasiva "Presa Marcada": siempre hay 1 enemigo
+     marcado (prioriza Jefe/Bruto); matarlo cura recarga y otorga +1 carga de Dash.
+     Hook: bossArchetype/kind + handleEnemyKilled. Silueta: piel de lobo y colmillos crema.
+
+[19] TULIPA, LA BAILARINA DE CUCHILLAS (20MTD Raven + Hades Artemis)
+     Rol: Críticos y precisión | Pasiva "Cadencia Perfecta": si recarga manualmente
+     al quedar ≤25% de balas dispara 2 dagas críticas hacia el enemigo más cercano.
+     Hook: input.reloadRequested + spawnHomingDagger. Silueta: silueta esbelta con chales.
+
+[20] EL HERALDO MUDO (Nuclear Throne Horror + Disfigure)
+     Rol: Riesgo por inmovilidad | Pasiva "Estatua del Juicio": al quedarse quieto
+     más de 0.7s duplica cadencia y daño elemental, pero al moverse vuelve al 100%.
+     Hook: Math.hypot(p.vx, p.vy) < 10. Silueta: monje alto con rostro en blanco y halo.
+
+
+================================================================================
+3. LISTA DE 20 POSIBLES ARMAS NUEVAS
+================================================================================
+Formato: [N°] NOMBRE (Inspiración) — Perfil | Pasiva desde seg 0 | Evolución Nvl 15
+
+[01] LANZAGRANADAS DE CENIZA (20MTD Grenade Launcher + NT Grenade)
+     Cargador 3 · Lento · Explosivo AoE | Pasiva "Rebote Ígneo": la granada rebota
+     1 vez antes de explotar en radio 76 px. | Evo: "Mortero Infernal" (fragmenta en 3).
+
+[02] GRIMORIO DE MURCIÉLAGOS (20MTD Batgun + VS Peachone)
+     Cargador 5 · Cadencia media | Pasiva "Enjambre": dispara murciélagos guiados
+     que cuentan como proyectil E invocación. | Evo: "Catedral Nocturna" (mordida curativa).
+
+[03] ARCO DE ESCARCHA (HoT Bow + 20MTD Yuki)
+     Cargador 1 · Carga breve | Pasiva "Tensión Glacial": mantener disparo hasta 0.45s
+     duplica daño, perfora 4 y congela en línea. | Evo: "Cero Absoluto" (estallido en ruta).
+
+[04] GUADAÑA DE SANGRE (Disfigure Scythe + VS Whip)
+     Cargador 4 · Arco melee 140° | Pasiva "Cosecha Roja": barre proyectiles enemigos
+     dentro del arco cada 2° golpe. | Evo: "Segadora de Eclipse" (onda luna llena 180°).
+
+[05] PISTOLAS GEMELAS (VS Pugnala + Hades Rail)
+     Cargador 12 · Rápido | Pasiva "Fuego Cruzado": cada disparo alterna ángulo
+     frontal y diagonal (±14°) cubriendo flancos. | Evo: "Valquiria" (ráfaga en X 4 lados).
+
+[06] CAÑÓN DE RIEL GÓTICO (NT Laser + Soulstone Beam)
+     Cargador 2 · Penetración infinita | Pasiva "Haz Perforante": atraviesa toda la
+     línea de enemigos al instante y deja marca. | Evo: "Cisma" (deja grieta eléctrica 1.2s).
+
+[07] DAGA BÚMERAN / CHAKRAM (VS Cross + Hades Shield)
+     Cargador 2 · Retorno | Pasiva "Vuelta Filosa": regresa hacia el jugador dañando
+     otra vez y al atraparla recarga 1 bala. | Evo: "Eclipse Giratorio" (órbita 1.5s antes).
+
+[08] LANZALLAMAS DE BREA (Brotato Flamethrower + NT Flame Cannon)
+     Cargador 24 · Corto alcance | Pasiva "Alquitrán": rocío continuo que ralentiza
+     y prende suelo (usa fireTrails existente). | Evo: "Pira Negra" (quemadura +2 stacks).
+
+[09] CETRO DE RELÁMPAGOS (VS Lightning Ring + HoT Mage)
+     Cargador 4 · Hitscan en cadena | Pasiva "Descarga Directa": salta entre 3 enemigos
+     sin viajar como bala física. | Evo: "Juicio Celeste" (invoca pilar en el 1° objetivo).
+
+[10] ESPADA LÁTIGO / CADENA (VS Whip + Castlevania)
+     Cargador 3 · Alcance medio | Pasiva "Azote Gemelo": golpea adelante y luego
+     atrás con mayor knockback. | Evo: "Flagelo de Ceniza" (360° en el último golpe).
+
+[11] FUSIL DE ESTACAS (Painkiller + Disfigure Spear)
+     Cargador 6 · Alto knockback | Pasiva "Empalamiento": clava enemigos comunes en
+     el último golpe y los empuja atravesando otros. | Evo: "Estaca Santa" (crucifica 1s).
+
+[12] ORBE DE GRAVEDAD (ETG Black Hole Gun)
+     Cargador 2 · Muy lento | Pasiva "Colapso Lento": proyectil lento que arrastra
+     enemigos a su paso antes de implosionar. | Evo: "Singularidad" (crea 2 mini-vórtices).
+
+[13] ESCOPETA RECARGADA DE SAL (Brotato Shredder + Doom)
+     Cargador 1 · Recarga rápida | Pasiva "Doble Cañón": cono ancho que aplica
+     vulnerabilidad (+15% daño) 2s a quemarropa. | Evo: "Bramido Carmesí" (ignora 50% escudo).
+
+[14] FLAUTA DE PLAGA / AGUJAS (Brotato SMG/Needler)
+     Cargador 10 · Ráfaga | Pasiva "Dardo Detonante": cada 3 dardos en el mismo
+     blanco detonan causando daño en área. | Evo: "Coro Ponzoñoso" (propaga veneno).
+
+[15] MARTILLO DE ONDA (Hades Aspect of Arthur + VS Bible)
+     Cargador 3 · Lento pesado | Pasiva "Fisura": golpea el suelo creando una onda
+     cónica hacia la mira que aturde comunes 0.6s. | Evo: "Terremoto" (onda secundaria atrás).
+
+[16] ARPONES DEL ABISMO (NT Seeker Pistol + Soulstone)
+     Cargador 4 · Arrastre | Pasiva "Ancla": devuelve el primer golpe en un hilo
+     que agrupa enemigos al centro para AoE. | Evo: "Marea Alta" (2 arpones en V).
+
+[17] BARAJA MALDITA (Slay the Spire / Persona / Gambit)
+     Cargador 8 · Medio | Pasiva "Palo del Destino": cada carta alterna efecto:
+     Pica (perfora), Corazón (marca), Trébol (rebote), Diamante (crítico). | Evo: "Escalera Real".
+
+[18] SIERRA CIRCULAR (Disfigure Saw + Half-Life)
+     Cargador 2 · Disco lento | Pasiva "Corte Sostenido": se queda girando sobre
+     jefes/brutos golpeando 4 veces por segundo. | Evo: "Molinillo" (parte en 2 al expirar).
+
+[19] INCENSARIO SAGRADO (VS Garlic + HoT Cleric)
+     Cargador 3 · Aura proyectada | Pasiva "Humareda": lanza nube que daña y
+     debilita balas enemigas un 20% al tocarlas. | Evo: "Purgatorio" (evapora balas comunes).
+
+[20] RIFT / RIFLE DE FRANCOTIRADOR (NT Crossbow + Gunfire Sniper)
+     Cargador 3 · Muy rápido | Pasiva "Mira Letal": el primer enemigo atravesado
+     recibe +100% daño crítico si estaba a >240 px. | Evo: "Ojo del Amanecer" (eco 50%).
+
+
+================================================================================
+4. 10 NUEVAS RAMAS DE MEJORAS (40 MEJORAS EN FORMATO T1 -> T2a / T2b -> T3)
+================================================================================
+Todas complementan las 13 ramas existentes (ballistics, multishot, reload,
+lightning, fire, frost, summons, survival, glass_pact, overdrive, nature,
+draconic, void_spears) sin solaparse.
+
+--------------------------------------------------------------------------------
+RAMA 1: SANGRADO / HEMOMANCIA ('bleed')
+--------------------------------------------------------------------------------
+  T1  — "Filo Dentado": los impactos aplican Sangrado (DoT 4s, acumula hasta 4).
+  T2a — "Hemorragia": enemigos con 4 stacks pierden 10% más HP por Tick y se ven carmesí.
+  T2b — "Sed Carmesí": cada 35 bajas sangrando restaura 1 corazón (CD 30s).
+  T3  — "Ruptura Vital": al morir sangrando explota en esquirlas de sangre que marcan.
+
+--------------------------------------------------------------------------------
+RAMA 2: MALDICIÓN / CONDENA ('curse')
+--------------------------------------------------------------------------------
+  T1  — "Sello del Juicio": los tiros aplican Condena; a los 2.5s detona daño fijo.
+  T2a — "Sentencia Rápida": la Condena detona en 1.2s con +20% radio.
+  T2b — "Propagación Oscura": al detonar, la Condena salta al enemigo más cercano.
+  T3  — "Réquiem": enemigos condenados reciben +25% daño de todas las fuentes.
+
+--------------------------------------------------------------------------------
+RAMA 3: DASH / SOMBRA ('shadow_dash')
+--------------------------------------------------------------------------------
+  T1  — "Paso Veloz": -15% cooldown de Dash y +15% distancia recorrida.
+  T2a — "Estela Cortante": hacer Dash deja una grieta que daña y ralentiza enemigos.
+  T2b — "Reflejo de Sombra": esquivar en Dash dispara 2 proyectiles hacia el atacante.
+  T3  — "Doble Parpadeo": +1 carga máxima de Dash (compatible con Paso Espectral: tope 3).
+
+--------------------------------------------------------------------------------
+RAMA 4: TIEMPO / CRONOMANCIA ('chrono')
+--------------------------------------------------------------------------------
+  T1  — "Arena Lenta": proyectiles enemigos dentro de 130 px viajan 20% más lentos.
+  T2a — "Bucle de Recarga": cada 20s tu próxima recarga ocurre de forma instantánea.
+  T2b — "Dilatación": los estados (burn/chill/root/bleed) duran +35%.
+  T3  — "Detener el Ocaso": al recibir daño el tiempo enemigo se frena 60% durante 2s.
+
+--------------------------------------------------------------------------------
+RAMA 5: LUZ / PENUMBRA ('lantern')
+--------------------------------------------------------------------------------
+  T1  — "Mecha Brillante": +25% radio de luz y +10% daño a enemigos iluminados.
+  T2a — "Fogonazo": al recargar emite un destello que aturde comunes cercanos 0.5s.
+  T2b — "Eclipse Interior": -15% radio de luz a cambio de +30% daño elemental.
+  T3  — "Faro Sagrado": enemigos dentro del anillo interior pierden 20% resistencia/HP.
+
+--------------------------------------------------------------------------------
+RAMA 6: GRAVEDAD / VACÍO ('gravity')
+--------------------------------------------------------------------------------
+  T1  — "Peso Abisal": las balas ralentizan un 15% momentáneamente y empujan más.
+  T2a — "Implosión": cada 8° disparo genera un mini-tirón que junta enemigos en 70 px.
+  T2b — "Horizonte": enemigos en vórtices reciben +25% daño de bala y elemento.
+  T3  — "Agujero Hambriento": al matar dentro de un vórtice extiende su duración +0.4s.
+
+--------------------------------------------------------------------------------
+RAMA 7: INGENIERÍA / TORRETAS ('turrets')
+--------------------------------------------------------------------------------
+  T1  — "Centinela": despliega 1 mini-torreta fija cada 18s (dura 10s, escala con invocación).
+  T2a — "Calibre Pesado (T)": las torretas ganan +1 perforación y +30% alcance.
+  T2b — "Autodestrucción": al expirar o recibir contacto, la torreta explota en área.
+  T3  — "Bastión": tope de 3 torretas activas; se recargan 30% más rápido al recargar arma.
+
+--------------------------------------------------------------------------------
+RAMA 8: ECONOMÍA / CODICIA ('greed')
+--------------------------------------------------------------------------------
+  T1  — "Bolsa Maldita": +40% almas/oro y +20% radio de imán de gemas.
+  T2a — "Interés Compuesto": cada 100 almas otorga +5% daño global (tope +35%).
+  T2b — "Saqueo de Sangre": +15% chance de que un bruto suelte una Super-Gema doble.
+  T3  — "Tributo Real": los cofres de jefe otorgan además +2 rerolls y +40% XP por 20s.
+
+--------------------------------------------------------------------------------
+RAMA 9: CRÍTICO / PRECISIÓN ('precision')
+--------------------------------------------------------------------------------
+  T1  — "Ojo Certero": +12% probabilidad de golpe crítico (x1.75 daño).
+  T2a — "Punto Débil": los críticos siempre perforan +1 objetivo y hacen +25% empuje.
+  T2b — "Inercia Letal": cada crítico seguido aumenta el multiplicador +0.1x (tope x2.5).
+  T3  — "Ejecución Implacable": enemigos con estado activo reciben +15% prob. crítica.
+
+--------------------------------------------------------------------------------
+RAMA 10: AURA / GUARDIA ('ward')
+--------------------------------------------------------------------------------
+  T1  — "Círculo de Sal": aura de 85 px que hace tick de daño cada 0.8s y empuja leves.
+  T2a — "Incienso Protector": mientras no te mueves el aura crece 35% y frena proyectiles.
+  T2b — "Represalia": al absorber un golpe con Escudo o perder corazón, el aura estalla.
+  T3  — "Santuario Viviente": proyectiles comunes que entren al aura se debilitan o borran (CD).
+
+--------------------------------------------------------------------------------
+IDEAS DE 10 SINERGIAS CRUZADAS (CON LAS 13 RAMAS EXISTENTES)
+--------------------------------------------------------------------------------
+  1. [bleed + fire]         "Sangre Hirviente"   — Sangrado acelera ticks de Quemadura +35%.
+  2. [curse + lightning]    "Juicio Eléctrico"   — Detonar Condena dispara 2 rayos.
+  3. [shadow_dash + frost]  "Paso Invernal"      — La estela del Dash congela enemigos.
+  4. [chrono + reload]      "Recarga Parada"     — Bucle de Recarga también da Cargador Fresco.
+  5. [lantern + survival]   "Vigilia"            — Escudo listo duplica el bono de luz.
+  6. [gravity + void_spears]"Lanza Orbital"      — Vórtices invocan 1 daga errante al expirar.
+  7. [turrets + draconic]   "Batería de Fuego"   — Torretas disparan aliento dracónico corto.
+  8. [greed + glass_pact]   "Subasta Vital"      — Más almas/oro a cambio de daño extremo.
+  9. [precision + ballistics]"Bala de Plata"     — Crítico sobre <20% HP ejecuta comunes.
+ 10. [ward + nature]        "Jardín de Espinas"  — Enemigos que tocan el aura brotan raíces.
+
+
+================================================================================
+5. ORDEN SUGERIDO DE IMPLEMENTACIÓN (MÁXIMO IMPACTO, MÍNIMO COSTO)
+================================================================================
+Si querés ir de a poco y ahorrar créditos, este orden aprovecha el 90% de la
+arquitectura modular que ya dejamos lista en `engine/`:
+
+  Paso 1 (Rápido — reutiliza código existente):
+    - Ramas: 'bleed' (clon de applyVenom/tickEnemyStatuses) + 'shadow_dash'
+      (engancha directo en dashTimer/dashCooldown/player-indicators-renderer).
+    - Héroes: [02] Veyra, [03] Kael o [06] Mara.
+
+  Paso 2 (Alto impacto en gameplay):
+    - Armas: [01] Lanzagranadas, [02] Grimorio de Murciélagos, [04] Guadaña.
+    - Ramas: 'precision' (críticos) y 'curse' (detonación retrasada).
+
+  Paso 3 (Variedad de build y meta):
+    - Ramas: 'gravity', 'chrono', 'lantern', 'turrets', 'greed', 'ward'.
+    - Evoluciones de arma en Nivel 15 (elige 1 de 2 formas del arma).
+
+  Recordatorio visual (PIXEL_ART_STYLE_GUIDE.md §10):
+    - Mantener SIEMPRE scale = 2 entero en sprites y generar arte orgánico con
+      Nano Banana 1:1 (nunca improvisar sprites complejos por código si hay 429).
+================================================================================
