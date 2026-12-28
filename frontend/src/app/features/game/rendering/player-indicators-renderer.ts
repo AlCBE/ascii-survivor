@@ -7,15 +7,72 @@ export interface DashIndicatorState {
   readonly rechargeProgress: number;
 }
 
-const CREAM_RGB = '243, 215, 191';
+const CREAM_R = 243;
+const CREAM_G = 215;
+const CREAM_B = 191;
+const CREAM_RGB = `${CREAM_R}, ${CREAM_G}, ${CREAM_B}`;
 const DASH_ARC_RADIUS = 19;
 const DASH_ARC_OFFSET_Y = 16;
 const DASH_ARC_START = Math.PI * 0.24;
 const DASH_ARC_END = Math.PI * 0.76;
 const DASH_ARC_GAP = 0.14;
 const FATIGUE_RAMP_SECONDS = 1.0;
-const FATIGUE_MIN_ALPHA = 0.11;
-const FATIGUE_MAX_ALPHA = 0.2;
+const FATIGUE_MIN_ALPHA = 0.13;
+const FATIGUE_MAX_ALPHA = 0.22;
+const VIGNETTE_TEXTURE_SIZE = 512;
+const VIGNETTE_INNER_STOP = 0.36;
+
+let cachedVignetteCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Interleaved Gradient Noise determinista en [-0.5, 0.5] para eliminar
+ * banding de 8 bits en gradientes suaves de baja opacidad sin grano visible.
+ */
+export function interleavedGradientNoise(x: number, y: number): number {
+  const frac = (0.06711056 * x + 0.00583715 * y) % 1;
+  return ((52.9829189 * frac) % 1) - 0.5;
+}
+
+export function smoothstep01(t: number): number {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+}
+
+function getDitheredVignetteTexture(): HTMLCanvasElement | null {
+  if (cachedVignetteCanvas) return cachedVignetteCanvas;
+  if (typeof document === 'undefined') return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = VIGNETTE_TEXTURE_SIZE;
+  canvas.height = VIGNETTE_TEXTURE_SIZE;
+  const vctx = canvas.getContext('2d');
+  if (!vctx || typeof vctx.createImageData !== 'function') return null;
+
+  const img = vctx.createImageData(VIGNETTE_TEXTURE_SIZE, VIGNETTE_TEXTURE_SIZE);
+  const data = img.data;
+  const half = (VIGNETTE_TEXTURE_SIZE - 1) * 0.5;
+  const invSpan = 1 / (1 - VIGNETTE_INNER_STOP);
+
+  for (let y = 0; y < VIGNETTE_TEXTURE_SIZE; y++) {
+    const dy = (y - half) / half;
+    for (let x = 0; x < VIGNETTE_TEXTURE_SIZE; x++) {
+      const dx = (x - half) / half;
+      const dist = Math.hypot(dx, dy);
+      const s = smoothstep01((dist - VIGNETTE_INNER_STOP) * invSpan);
+      const dither = interleavedGradientNoise(x, y) * 1.15;
+      const a = Math.max(0, Math.min(255, Math.round(s * FATIGUE_MAX_ALPHA * 255 + dither)));
+      const idx = (y * VIGNETTE_TEXTURE_SIZE + x) * 4;
+      data[idx] = CREAM_R;
+      data[idx + 1] = CREAM_G;
+      data[idx + 2] = CREAM_B;
+      data[idx + 3] = a;
+    }
+  }
+
+  vctx.putImageData(img, 0, 0);
+  cachedVignetteCanvas = canvas;
+  return canvas;
+}
 
 export function computeDashIndicatorState(
   player: Pick<PlayerState, 'dashCharges' | 'dashMaxCharges' | 'dashCooldown'>,
@@ -106,8 +163,8 @@ export function computeEclipseFatigueVignetteAlpha(state: Readonly<GameState>): 
 }
 
 /**
- * Resplandor periférico sutil en color crema claro (#F3D7BF) cuando Aurel o Véspera
- * entra en modo cansado, para no confundirlo nunca con daño/poca vida (carmesí).
+ * Viñeta radial circular con curva smoothstep y micro-dithering IGN (cero bandas de 8 bits)
+ * en color crema claro (#F3D7BF) cuando Aurel o Véspera entra en modo cansado.
  */
 export function drawEclipseFatigueVignette(
   ctx: CanvasRenderingContext2D,
@@ -119,39 +176,35 @@ export function drawEclipseFatigueVignette(
   if (alpha <= 0.005 || width <= 0 || height <= 0) {
     return;
   }
-  if (typeof ctx.createLinearGradient !== 'function') {
+
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+  const outerR = Math.hypot(cx, cy);
+  const texture = getDitheredVignetteTexture();
+
+  if (texture) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha / FATIGUE_MAX_ALPHA));
+    ctx.drawImage(texture, cx - outerR, cy - outerR, outerR * 2, outerR * 2);
+    ctx.restore();
     return;
   }
 
-  const edge = Math.max(36, Math.min(110, Math.min(width, height) * 0.16));
-  const outer = `rgba(${CREAM_RGB}, ${alpha.toFixed(3)})`;
+  if (typeof ctx.createRadialGradient !== 'function') {
+    return;
+  }
+
+  const innerR = outerR * VIGNETTE_INNER_STOP;
   const clear = `rgba(${CREAM_RGB}, 0)`;
 
   ctx.save();
-
-  const topGrad = ctx.createLinearGradient(0, 0, 0, edge);
-  topGrad.addColorStop(0, outer);
-  topGrad.addColorStop(1, clear);
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, width, edge);
-
-  const bottomGrad = ctx.createLinearGradient(0, height, 0, height - edge);
-  bottomGrad.addColorStop(0, outer);
-  bottomGrad.addColorStop(1, clear);
-  ctx.fillStyle = bottomGrad;
-  ctx.fillRect(0, height - edge, width, edge);
-
-  const leftGrad = ctx.createLinearGradient(0, 0, edge, 0);
-  leftGrad.addColorStop(0, outer);
-  leftGrad.addColorStop(1, clear);
-  ctx.fillStyle = leftGrad;
-  ctx.fillRect(0, 0, edge, height);
-
-  const rightGrad = ctx.createLinearGradient(width, 0, width - edge, 0);
-  rightGrad.addColorStop(0, outer);
-  rightGrad.addColorStop(1, clear);
-  ctx.fillStyle = rightGrad;
-  ctx.fillRect(width - edge, 0, edge, height);
-
+  const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, Math.max(innerR + 1, outerR));
+  grad.addColorStop(0, clear);
+  grad.addColorStop(0.35, `rgba(${CREAM_RGB}, ${(alpha * smoothstep01(0.35)).toFixed(3)})`);
+  grad.addColorStop(0.68, `rgba(${CREAM_RGB}, ${(alpha * smoothstep01(0.68)).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${CREAM_RGB}, ${alpha.toFixed(3)})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
   ctx.restore();
 }
