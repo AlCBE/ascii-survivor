@@ -68,6 +68,34 @@ export function getSpawnIntervalSeconds(elapsedSeconds: number): number {
   return Math.max(0.2, 1.05 - minutes * 0.08);
 }
 
+interface WaveStage {
+  maxElapsedSeconds: number;
+  rangedMinRoll: number;
+  cultistMinRoll: number;
+  bruteMinRoll: number;
+}
+
+const WAVE_STAGES: readonly WaveStage[] = [
+  {
+    maxElapsedSeconds: 40,
+    rangedMinRoll: 0.82,
+    cultistMinRoll: Number.POSITIVE_INFINITY,
+    bruteMinRoll: Number.POSITIVE_INFINITY
+  },
+  {
+    maxElapsedSeconds: 110,
+    rangedMinRoll: 0.78,
+    cultistMinRoll: 0.9,
+    bruteMinRoll: Number.POSITIVE_INFINITY
+  },
+  {
+    maxElapsedSeconds: Number.POSITIVE_INFINITY,
+    rangedMinRoll: 0.76,
+    cultistMinRoll: 0.88,
+    bruteMinRoll: 0.56
+  }
+];
+
 /**
  * Mantiene la proporción de tiradores acotada (<= 25% de la oleada y <= 12 vivos)
  * para evitar saturación de proyectiles ("sopa de balas" — GAME_BALANCE_GUIDE §2.2.1).
@@ -77,27 +105,16 @@ export function chooseWaveEnemyKind(
   rng: Rng,
   activeRangedCount = 0
 ): EnemyKind {
+  const stage =
+    WAVE_STAGES.find((entry) => elapsedSeconds < entry.maxElapsedSeconds) ??
+    WAVE_STAGES[WAVE_STAGES.length - 1];
   const roll = rng.next();
   const canSpawnRanged = activeRangedCount < BALANCE_LIMITS.MAX_COMMON_RANGED_ENEMIES;
 
-  if (elapsedSeconds < 40) {
-    if (canSpawnRanged && roll >= 0.82) {
-      return 'eyebat';
-    }
-    return 'shadow';
+  if (canSpawnRanged && roll >= stage.rangedMinRoll) {
+    return roll >= stage.cultistMinRoll ? 'cultist' : 'eyebat';
   }
-
-  if (elapsedSeconds < 110) {
-    if (canSpawnRanged && roll >= 0.78) {
-      return roll >= 0.9 ? 'cultist' : 'eyebat';
-    }
-    return 'shadow';
-  }
-
-  if (canSpawnRanged && roll >= 0.76) {
-    return roll >= 0.88 ? 'cultist' : 'eyebat';
-  }
-  return roll >= 0.56 ? 'brute' : 'shadow';
+  return roll >= stage.bruteMinRoll ? 'brute' : 'shadow';
 }
 
 export function createEnemyForWave(

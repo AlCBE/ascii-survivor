@@ -2,11 +2,11 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
-  OnDestroy,
-  ViewChild,
   inject,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
@@ -36,17 +36,21 @@ import { GamePresenter } from './presenter/game.presenter';
   templateUrl: './game.page.html',
   styleUrl: './game.page.scss'
 })
-export class GamePage implements AfterViewInit, OnDestroy {
+export class GamePage implements AfterViewInit {
   readonly presenter = inject(GamePresenter);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
-  @ViewChild('gameCanvas', { static: true })
-  private readonly canvasRef!: ElementRef<HTMLCanvasElement>;
+  private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('gameCanvas');
 
   private startingWeapon: PrimaryWeaponId = 'revolver';
   private startingHero: HeroId = 'mage';
   readonly draggingTarget = signal<TouchControlTarget | null>(null);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.presenter.stop());
+  }
 
   ngAfterViewInit(): void {
     const paramWeapon = this.route.snapshot.queryParamMap.get('weapon') as PrimaryWeaponId | null;
@@ -58,11 +62,7 @@ export class GamePage implements AfterViewInit, OnDestroy {
       this.startingHero = paramHero;
     }
 
-    this.presenter.start(this.canvasRef.nativeElement, this.startingWeapon, this.startingHero);
-  }
-
-  ngOnDestroy(): void {
-    this.presenter.stop();
+    this.presenter.start(this.canvasRef().nativeElement, this.startingWeapon, this.startingHero);
   }
 
   startDraggingControl(target: TouchControlTarget, event: PointerEvent): void {
