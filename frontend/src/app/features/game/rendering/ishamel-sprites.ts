@@ -6,45 +6,9 @@
  * Ojos/cejas de Ishamel bloqueados al frame 0 (y=9..13) para evitar parpadeo lateral al caminar.
  */
 
-export const ISHAMEL_SPRITE_0: readonly string[] = [
-  '..............................',
-  '.............VVVVVVV..........',
-  '...........VVRRRRRRSVV........',
-  '..........VSRRRSSSSSSVV.......',
-  '..........VRRRSSSRRRRRVV......',
-  '.........VRRRSSRRRRRSRRV......',
-  '.........VRRSSRCRRRRSRCRV.....',
-  '........VRRRVSRRRSRSCSRRV.....',
-  '........VRRRVRRRSCSCCCSRV.....',
-  '.......VRRRSSRSVVVCCVVVRV.....',
-  '.....VVRRRRVCRSCVCCCVCVV......',
-  '..VVVRRSRRSVCRSCSCCCSCVV......',
-  '...VRVVRRRSSVRSCCCCCCCVRV.....',
-  '....VRRRRSSSVVVCCCCCCVVRV.....',
-  '...VRRRRRSSSVSSVSCCCVVSV......',
-  '..VRRSSRSSVVVVSCVVVVCVV.......',
-  '..VRSSRRSVVCCCVSVVCSVCCV......',
-  '..VRVSRSSVCCCVSSCVVSSVCV......',
-  '...V.VSSSSVVVSVSSCCCCVV.......',
-  '.....VSVSVSSSVVSCSSVSVV.......',
-  '.....VSVSSSSVVSSSCCCCVSV......',
-  '......V.VVSSVSVSVSSVVVSV......',
-  '........VCCCVVSSGSGGVVCCV.....',
-  '........VSSSVGGGSGGSCVVSV.....',
-  '........VCCCVSSCVVVVCVVCV.....',
-  '........VCCVSSCSSSSSVCVCV.....',
-  '.........VVVSSCVSVVSVCVV......',
-  '........VSSSSCVSSVSSSVCV......',
-  '........VSSSSCVSVVSSVVCV......',
-  '.......VSSSSCVVVVVVVVVCV......',
-  '........VCSSCVSVVVSSSVCV......',
-  '.........VCCVVVV.VVVVVV.......',
-  '...........VVSV..VSSV.........',
-  '...........VSSS..VSSV.........',
-  '..........VSSVV..VSSSV........',
-  '..........VSSSV..VVVVV........',
-  '..............................'
-];
+import { ISHAMEL_SPRITE_0 } from './hero-portraits';
+
+export { ISHAMEL_SPRITE_0 };
 
 export const ISHAMEL_SPRITE_1: readonly string[] = [
   '..............................',

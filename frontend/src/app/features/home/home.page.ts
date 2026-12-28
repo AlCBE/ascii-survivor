@@ -18,7 +18,7 @@ import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/b
 import { ALL_HERO_IDS, ALL_WEAPON_IDS, HERO_CATALOG, WEAPON_CATALOG } from '../game/engine/catalog';
 import { HeroId, PrimaryWeaponId } from '../game/models/game.models';
 import { TouchStickMode } from '../game/models/touch-config.models';
-import { getHeroPortraitDataUrl } from '../game/rendering/hero-character-renderer';
+import { getHeroPortraitDataUrl } from '../game/rendering/hero-portraits';
 import {
   DAWN_SPRITE_ATLAS,
   DAWN_SPRITE_SHEET_HEIGHT,
