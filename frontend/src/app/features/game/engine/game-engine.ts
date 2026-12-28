@@ -8,19 +8,30 @@ import {
   GameConfig,
   GameSoundEvent,
   GameState,
-  GravityVortexState,
   HeroId,
   InputState,
-  MageElement,
   PrimaryWeaponId,
   Rng,
   UpgradeId
 } from '../models/game.models';
 import {
   BOSS_DEFINITIONS_BY_ID,
-  BOSS_SCHEDULE,
-  updateUniqueBossAI
+  BOSS_SCHEDULE
 } from './boss-patterns';
+import {
+  extendFireTrailSegment as extendFireTrailSegmentState,
+  updateActiveFireHurricanes as updateActiveFireHurricanesState,
+  updateFireTrailsAndRootZones as updateFireTrailsAndRootZonesState,
+  updateVortexAndFrostZones as updateVortexAndFrostZonesState
+} from './arena-zones-system';
+import {
+  relocateFarEnemy as relocateFarEnemyState,
+  resolvePredatorEchoMultiplier as resolvePredatorEchoMultiplierState,
+  tickEnemyStatuses as tickEnemyStatusesState,
+  updateBossBehavior as updateBossBehaviorState,
+  updateFairRangedEnemyAttack as updateFairRangedEnemyAttackState,
+  updateHazardZones as updateHazardZonesState
+} from './enemy-ai-system';
 import { applyBossTomeOption } from './boss-tome-system';
 import { SYNERGY_CATALOG, UPGRADE_CATALOG, WEAPON_CATALOG } from './catalog';
 import {
@@ -42,7 +53,6 @@ import {
   compactLightningArcs,
   compactParticles,
   compactShockwaves,
-  distSqPointToSegment,
   findNearestEnemy as findNearestEnemyState,
   pushPlayerBullet as pushPlayerBulletState,
   spawnFloatingText as spawnFloatingTextState,
@@ -60,6 +70,7 @@ import {
   updateChests as updateChestsState,
   updateGems as updateGemsState
 } from './loot-system';
+import { updateMageElementalCycle as updateMageElementalCycleState } from './mage-elemental-system';
 import {
   spawnHomingDagger as spawnHomingDaggerState,
   updateSummons as updateSummonsState
@@ -1221,153 +1232,13 @@ export class GameEngine {
   }
 
   private updateVortexAndFrostZones(dt: number, stats: EffectiveCombatStats): void {
-    const vortices = this.state.vortices;
-    if (vortices.length > 0) {
-      let vWrite = 0;
-      for (let i = 0; i < vortices.length; i++) {
-        const vortex = vortices[i];
-        vortex.life -= dt;
-        if (vortex.life <= 0) {
-          this.state.shockwaves.push({
-            x: vortex.x,
-            y: vortex.y,
-            radius: 4,
-            maxRadius: 32,
-            color: DAWN_PALETTE.cream,
-            life: 0.24,
-            maxLife: 0.24,
-            kind: 'vortex_collapse'
-          });
-          continue;
-        }
-        vortices[vWrite++] = vortex;
-      }
-      vortices.length = vWrite;
-
-      if (vortices.length > 0) {
-        this.applyVorticesToEnemies(dt, vortices);
-      }
-    }
-
-    const zones = this.state.frostZones;
-    let writeIdx = 0;
-    for (let i = 0; i < zones.length; i++) {
-      const z = zones[i];
-      z.life -= dt;
-      if (z.life <= 0) continue;
-
-      const rSq = z.radius * z.radius;
-      for (const enemy of this.state.enemies) {
-        if (enemy.hp <= 0) continue;
-        const dx = enemy.x - z.x;
-        const dy = enemy.y - z.y;
-        if (dx * dx + dy * dy <= rSq) {
-          this.applyChill(enemy, stats);
-        }
-      }
-      zones[writeIdx++] = z;
-    }
-    zones.length = writeIdx;
-  }
-
-  private applyVorticesToEnemies(dt: number, vortices: GravityVortexState[]): void {
-    for (const enemy of this.state.enemies) {
-      if (enemy.hp <= 0) continue;
-
-      let pullVx = 0;
-      let pullVy = 0;
-      let insideAnyVortex = false;
-
-      for (let v = 0; v < vortices.length; v++) {
-        const vortex = vortices[v];
-        const dx = vortex.x - enemy.x;
-        const dy = vortex.y - enemy.y;
-        const dSq = dx * dx + dy * dy;
-        const rSq = vortex.radius * vortex.radius;
-        if (dSq > rSq) continue;
-
-        insideAnyVortex = true;
-        if (dSq <= 16) continue;
-
-        const d = Math.sqrt(dSq);
-        const prox = Math.max(0, 1 - d / vortex.radius);
-        const singlePull = enemy.isBoss
-          ? BALANCE_LIMITS.VORTEX_BOSS_PULL_SPEED
-          : BALANCE_LIMITS.VORTEX_PULL_MIN_SPEED +
-            (BALANCE_LIMITS.VORTEX_PULL_SPEED - BALANCE_LIMITS.VORTEX_PULL_MIN_SPEED) * prox;
-        pullVx += (dx / d) * singlePull;
-        pullVy += (dy / d) * singlePull;
-      }
-
-      if (!insideAnyVortex) {
-        if (enemy.vortexExposureTimer > 0) {
-          enemy.vortexExposureTimer = Math.max(
-            0,
-            enemy.vortexExposureTimer - dt * BALANCE_LIMITS.VORTEX_FATIGUE_DECAY_FACTOR
-          );
-        }
-        continue;
-      }
-
-      // Fatiga Gravitatoria (anti-bucle): tras 1.5s atrapado rompe la órbita con 70% menos tracción
-      if (enemy.vortexResistTimer <= 0) {
-        enemy.vortexExposureTimer += dt;
-        if (enemy.vortexExposureTimer >= BALANCE_LIMITS.VORTEX_FATIGUE_EXPOSURE_SECONDS) {
-          enemy.vortexExposureTimer = 0;
-          enemy.vortexResistTimer = BALANCE_LIMITS.VORTEX_RESIST_DURATION_SECONDS;
-          this.spawnParticles(enemy.x, enemy.y, DAWN_PALETTE.cream, 2, 70);
-        }
-      }
-
-      if (pullVx === 0 && pullVy === 0) continue;
-
-      const maxPull = enemy.isBoss
-        ? BALANCE_LIMITS.VORTEX_BOSS_MAX_TOTAL_PULL_SPEED
-        : BALANCE_LIMITS.VORTEX_MAX_TOTAL_PULL_SPEED;
-      const mag = Math.hypot(pullVx, pullVy);
-      if (mag > maxPull) {
-        pullVx = (pullVx / mag) * maxPull;
-        pullVy = (pullVy / mag) * maxPull;
-      }
-
-      const resistFactor =
-        enemy.vortexResistTimer > 0 ? BALANCE_LIMITS.VORTEX_RESIST_PULL_FACTOR : 1;
-      enemy.x += pullVx * resistFactor * dt;
-      enemy.y += pullVy * resistFactor * dt;
-    }
+    updateVortexAndFrostZonesState(this.state, this.rng, dt, stats, (enemy, s) =>
+      this.applyChill(enemy, s)
+    );
   }
 
   private updateActiveFireHurricanes(dt: number): void {
-    const waves = this.state.shockwaves;
-    for (let i = 0; i < waves.length; i++) {
-      const sw = waves[i];
-      if (
-        sw.kind !== 'fire_hurricane' ||
-        sw.life <= BALANCE_LIMITS.SHOTGUN_HURRICANE_ACTIVE_MIN_LIFE
-      ) {
-        continue;
-      }
-
-      for (const enemy of this.state.enemies) {
-        if (enemy.hp <= 0) continue;
-        const dx = enemy.x - sw.x;
-        const dy = enemy.y - sw.y;
-        const hitRadius = sw.maxRadius + enemy.radius;
-        const dSq = dx * dx + dy * dy;
-        if (dSq > hitRadius * hitRadius) continue;
-
-        const d = Math.sqrt(dSq) || 1;
-        const pushSpeed = enemy.isBoss
-          ? BALANCE_LIMITS.SHOTGUN_HURRICANE_BOSS_PUSH_SPEED
-          : BALANCE_LIMITS.SHOTGUN_HURRICANE_PUSH_SPEED;
-        enemy.x += (dx / d) * pushSpeed * dt;
-        enemy.y += (dy / d) * pushSpeed * dt;
-
-        if (enemy.burnTimer <= 0) {
-          this.applyBurn(enemy);
-        }
-      }
-    }
+    updateActiveFireHurricanesState(this.state, dt, (enemy) => this.applyBurn(enemy));
   }
 
   private updateMageElementalCycle(
@@ -1375,338 +1246,23 @@ export class GameEngine {
     stats: EffectiveCombatStats,
     sounds: GameSoundEvent[]
   ): void {
-    const p = this.state.player;
-    if (p.heroId !== 'mage') {
-      return;
-    }
-
-    p.mageElementTimer -= dt;
-    if (
-      p.pendingMageElement === null &&
-      p.mageElementTimer <= BALANCE_LIMITS.MAGE_ELEMENT_TELEGRAPH_SECONDS
-    ) {
-      const pool: MageElement[] = (['fire', 'frost', 'lightning', 'nature'] as MageElement[]).filter(
-        (el) => el !== p.lastMageElement
-      );
-      const idx = Math.min(pool.length - 1, Math.floor(this.rng.next() * pool.length));
-      p.pendingMageElement = pool[idx];
-    }
-
-    if (p.mageElementTimer > 0) {
-      return;
-    }
-
-    const element = p.pendingMageElement ?? 'fire';
-    p.lastMageElement = element;
-    p.pendingMageElement = null;
-    p.mageElementTimer = Math.max(2.0, BALANCE_LIMITS.MAGE_ELEMENT_INTERVAL * stats.cooldownMultiplier);
-    this.castMageElement(element, stats, sounds);
-  }
-
-  private castMageElement(
-    element: MageElement,
-    stats: EffectiveCombatStats,
-    sounds: GameSoundEvent[]
-  ): void {
-    const p = this.state.player;
-    const nearest = this.findNearestEnemy(p.x, p.y, 440);
-    const baseAngle = nearest ? Math.atan2(nearest.y - p.y, nearest.x - p.x) : p.aimAngle;
-
-    if (element === 'fire') {
-      const flareDmg = Math.round(
-        calculateElementalDamage(26, stats.totalShotDamage, 0.18, 22) *
-          stats.elementalDamageMultiplier
-      );
-      for (const offset of [-0.22, 0, 0.22]) {
-        const angle = baseAngle + offset;
-        this.pushPlayerBullet(
-          {
-            id: this.state.nextEntityId++,
-            x: p.x + Math.cos(angle) * 20,
-            y: p.y + Math.sin(angle) * 20,
-            prevX: p.x,
-            prevY: p.y,
-            vx: Math.cos(angle) * 420,
-            vy: Math.sin(angle) * 420,
-            radius: 8,
-            damage: flareDmg,
-            life: 1.05,
-            pierce: 2,
-            bouncesLeft: 0,
-            knockback: 18,
-            fromGhost: false,
-            amplifiedByLens: false,
-            isFireball: true,
-            isFrostShard: false,
-            isSplinter: false,
-            hitEnemyIds: []
-          },
-          false
-        );
-      }
-      this.spawnFloatingText(p.x, p.y - 30, 'LLAMARADA', DAWN_PALETTE.crimson);
-      this.pushMageCastBurst(DAWN_PALETTE.crimson);
-      sounds.push('blast');
-      return;
-    }
-
-    if (element === 'frost') {
-      const chipDmg = Math.round(
-        calculateElementalDamage(12, stats.totalShotDamage, 0.12, 14) *
-          stats.elementalDamageMultiplier
-      );
-      const targets = this.pickScatteredEnemyPositions(3, 155, baseAngle);
-      for (let i = 0; i < targets.length; i++) {
-        const pt = targets[i];
-        if (this.state.frostZones.length >= BALANCE_LIMITS.MAX_FROST_ZONES) {
-          this.state.frostZones.shift();
-        }
-        this.state.frostZones.push({
-          x: pt.x,
-          y: pt.y,
-          radius: 62,
-          life: 2.2,
-          maxLife: 2.2
-        });
-        this.state.shockwaves.push({
-          x: pt.x,
-          y: pt.y,
-          radius: 10,
-          maxRadius: 62,
-          color: DAWN_PALETTE.cream,
-          life: 0.24,
-          maxLife: 0.24
-        });
-        for (const enemy of this.state.enemies) {
-          if (enemy.hp <= 0) continue;
-          const dx = enemy.x - pt.x;
-          const dy = enemy.y - pt.y;
-          if (dx * dx + dy * dy <= 62 * 62) {
-            enemy.hp -= chipDmg;
-            enemy.hitFlashTimer = 0.08;
-            this.applyChill(enemy, stats);
-          }
-        }
-      }
-      this.spawnFloatingText(p.x, p.y - 30, 'ESCARCHA', DAWN_PALETTE.cream);
-      this.pushMageCastBurst(DAWN_PALETTE.cream);
-      if (!sounds.includes('blast')) sounds.push('blast');
-      return;
-    }
-
-    if (element === 'lightning') {
-      const dmg = this.computeLightningDamage(stats, 0.9);
-      this.triggerLightningBurst(p.x, p.y, 3, dmg, stats, sounds, nearest ?? undefined, true);
-      this.spawnFloatingText(p.x, p.y - 30, 'TORMENTA', DAWN_PALETTE.cream);
-      this.pushMageCastBurst(DAWN_PALETTE.cream);
-      return;
-    }
-
-    // Naturaleza: Raíces del Pantano que inmovilizan comunes y ralentizan Jefes
-    const roots = this.pickScatteredEnemyPositions(2, 145, baseAngle);
-    for (let i = 0; i < roots.length; i++) {
-      const pt = roots[i];
-      if (this.state.rootZones.length >= BALANCE_LIMITS.MAX_ROOT_ZONES) {
-        this.state.rootZones.shift();
-      }
-      this.state.rootZones.push({
-        x: pt.x,
-        y: pt.y,
-        radius: BALANCE_LIMITS.ROOT_ZONE_RADIUS,
-        life: BALANCE_LIMITS.ROOT_ZONE_DURATION,
-        maxLife: BALANCE_LIMITS.ROOT_ZONE_DURATION
-      });
-    }
-    this.spawnFloatingText(p.x, p.y - 30, 'RAÍCES', DAWN_PALETTE.sage);
-    this.pushMageCastBurst(DAWN_PALETTE.sage);
-    if (!sounds.includes('blast')) sounds.push('blast');
-  }
-
-  private pushMageCastBurst(color: string): void {
-    const p = this.state.player;
-    const facingLeft = Math.cos(p.aimAngle) < 0;
-    this.state.shockwaves.push({
-      x: p.x + (facingLeft ? 28 : -28),
-      y: p.y - 26,
-      radius: 10,
-      maxRadius: 46,
-      color,
-      life: 0.24,
-      maxLife: 0.24
+    updateMageElementalCycleState(this.state, this.rng, dt, stats, sounds, {
+      applyChill: (enemy, s) => this.applyChill(enemy, s),
+      triggerExplosion: (origin, radius, damage, color, applyFrost, s, snd) =>
+        this.triggerDeathExplosion(origin, radius, damage, color, applyFrost, s, snd)
     });
-  }
-
-  private pickScatteredEnemyPositions(
-    count: number,
-    fallbackDist: number,
-    fallbackAngle: number
-  ): { x: number; y: number }[] {
-    const p = this.state.player;
-    const chosen: { x: number; y: number }[] = [];
-    const alive = this.state.enemies
-      .filter((e) => e.hp > 0)
-      .sort(
-        (a, b) =>
-          (a.x - p.x) * (a.x - p.x) +
-          (a.y - p.y) * (a.y - p.y) -
-          ((b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y))
-      );
-
-    for (let i = 0; i < alive.length && chosen.length < count; i++) {
-      const e = alive[i];
-      const tooClose = chosen.some(
-        (c) => (c.x - e.x) * (c.x - e.x) + (c.y - e.y) * (c.y - e.y) < 76 * 76
-      );
-      if (!tooClose) {
-        chosen.push({ x: e.x, y: e.y });
-      }
-    }
-
-    while (chosen.length < count) {
-      const step = chosen.length;
-      const spreadAngle = fallbackAngle + (step === 0 ? 0 : step % 2 === 1 ? 0.55 : -0.55);
-      chosen.push({
-        x: p.x + Math.cos(spreadAngle) * (fallbackDist + step * 24),
-        y: p.y + Math.sin(spreadAngle) * (fallbackDist + step * 24)
-      });
-    }
-    return chosen;
   }
 
   private extendFireTrailSegment(bullet: BulletState): void {
-    const trails = this.state.fireTrails;
-    if (bullet.trailSegmentId !== undefined) {
-      for (let i = trails.length - 1; i >= 0; i--) {
-        const seg = trails[i];
-        if (seg.id === bullet.trailSegmentId) {
-          seg.x2 = bullet.x;
-          seg.y2 = bullet.y;
-          return;
-        }
-      }
-    }
-
-    if (trails.length >= BALANCE_LIMITS.MAX_FIRE_TRAIL_SEGMENTS) {
-      trails.shift();
-    }
-    const id = this.state.nextEntityId++;
-    bullet.trailSegmentId = id;
-    trails.push({
-      id,
-      bulletId: bullet.id,
-      x1: bullet.prevX,
-      y1: bullet.prevY,
-      x2: bullet.x,
-      y2: bullet.y,
-      halfWidth: BALANCE_LIMITS.FIRE_TRAIL_HALF_WIDTH,
-      life: BALANCE_LIMITS.FIRE_TRAIL_DURATION,
-      maxLife: BALANCE_LIMITS.FIRE_TRAIL_DURATION
-    });
+    extendFireTrailSegmentState(this.state, bullet);
   }
 
   private updateFireTrailsAndRootZones(dt: number, stats: EffectiveCombatStats): void {
-    // 1. Estelas de fuego de Ishamel — escalan 100% con Daño de Invocación (cero double-dip de bala)
-    const trails = this.state.fireTrails;
-    if (trails.length > 0) {
-      let tWrite = 0;
-      for (let i = 0; i < trails.length; i++) {
-        const seg = trails[i];
-        seg.life -= dt;
-        if (seg.life > 0) {
-          trails[tWrite++] = seg;
-        }
-      }
-      trails.length = tWrite;
-
-      if (trails.length > 0) {
-        const elderBonus = this.hasUpgrade('elder_dragon') ? 1.2 : 1;
-        const trailDmg = Math.max(
-          1,
-          Math.round(BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * stats.summonDamageMultiplier * elderBonus)
-        );
-        const trailBurns = this.hasUpgrade('scorching_breath');
-        const hasPyre = this.state.player.synergies.includes('draconic_pyre');
-        for (let eIdx = 0; eIdx < this.state.enemies.length; eIdx++) {
-          const enemy = this.state.enemies[eIdx];
-          if (enemy.hp <= 0 || enemy.dragonTrailCooldown > 0) continue;
-
-          for (let sIdx = 0; sIdx < trails.length; sIdx++) {
-            const seg = trails[sIdx];
-            const hitR = enemy.radius + seg.halfWidth;
-            if (distSqPointToSegment(enemy.x, enemy.y, seg.x1, seg.y1, seg.x2, seg.y2) <= hitR * hitR) {
-              const predatorMult = this.resolvePredatorEchoMultiplier(enemy);
-              const finalTrailDmg = Math.round(trailDmg * predatorMult);
-              enemy.hp -= finalTrailDmg;
-              enemy.hitFlashTimer = 0.08;
-              enemy.dragonTrailCooldown = BALANCE_LIMITS.FIRE_TRAIL_HIT_COOLDOWN;
-              if (trailBurns) this.applyBurn(enemy);
-              if (hasPyre && enemy.burnTimer > 0) {
-                enemy.hp -= Math.round(14 * stats.elementalDamageMultiplier);
-              }
-              this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 4, `${finalTrailDmg}`, DAWN_PALETTE.crimson);
-              this.spawnParticles(enemy.x, enemy.y, DAWN_PALETTE.crimson, 1, 55);
-              break;
-            }
-          }
-        }
-      }
-    }
-
-    // 2. Zonas de Raíces de Naturaleza (Mago Errante) — escalan con Daño Elemental
-    const roots = this.state.rootZones;
-    if (roots.length > 0) {
-      let rWrite = 0;
-      for (let i = 0; i < roots.length; i++) {
-        const z = roots[i];
-        z.life -= dt;
-        if (z.life > 0) {
-          roots[rWrite++] = z;
-        }
-      }
-      roots.length = rWrite;
-
-      if (roots.length > 0) {
-        const rootDmg = Math.max(
-          1,
-          Math.round(
-            calculateElementalDamage(10, stats.totalShotDamage, 0.1, 12) *
-              stats.elementalDamageMultiplier
-          )
-        );
-        for (let eIdx = 0; eIdx < this.state.enemies.length; eIdx++) {
-          const enemy = this.state.enemies[eIdx];
-          if (enemy.hp <= 0) continue;
-
-          for (let zIdx = 0; zIdx < roots.length; zIdx++) {
-            const z = roots[zIdx];
-            const dx = enemy.x - z.x;
-            const dy = enemy.y - z.y;
-            const hitR = z.radius + enemy.radius * 0.5;
-            if (dx * dx + dy * dy > hitR * hitR) continue;
-
-            if (enemy.rootResistTimer <= 0) {
-              if (enemy.isBoss) {
-                enemy.chillTimer = Math.max(enemy.chillTimer, BALANCE_LIMITS.ROOT_BOSS_SLOW_DURATION);
-                enemy.rootResistTimer = BALANCE_LIMITS.ROOT_BOSS_COOLDOWN;
-              } else {
-                enemy.rootTimer = BALANCE_LIMITS.ROOT_COMMON_DURATION;
-                enemy.rootResistTimer = BALANCE_LIMITS.ROOT_RESIST_DURATION;
-              }
-            }
-            if (this.hasUpgrade('venom_sprout')) {
-              this.applyVenom(enemy);
-            }
-            if (enemy.rootTickCooldown <= 0) {
-              enemy.hp -= rootDmg;
-              enemy.hitFlashTimer = 0.08;
-              enemy.rootTickCooldown = BALANCE_LIMITS.ROOT_TICK_COOLDOWN;
-              this.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 6, `${rootDmg}`, DAWN_PALETTE.sage);
-            }
-            break;
-          }
-        }
-      }
-    }
+    updateFireTrailsAndRootZonesState(this.state, this.rng, dt, stats, {
+      applyBurn: (enemy) => this.applyBurn(enemy),
+      applyChill: (enemy, s) => this.applyChill(enemy, s),
+      applyVenom: (enemy) => this.applyVenom(enemy)
+    });
   }
 
   private updateSpawning(dt: number): void {
@@ -2250,19 +1806,7 @@ export class GameEngine {
   }
 
   private relocateFarEnemy(enemy: EnemyState): void {
-    const p = this.state.player;
-    const moving = Math.hypot(p.vx, p.vy) > 25;
-    const baseAngle = moving ? Math.atan2(p.vy, p.vx) : this.rng.next() * Math.PI * 2;
-    const spread = moving ? (this.rng.next() - 0.5) * Math.PI * 1.15 : 0;
-    const angle = baseAngle + spread;
-    const spawnDist = 460 + this.rng.next() * 200;
-
-    enemy.x = p.x + Math.cos(angle) * spawnDist;
-    enemy.y = p.y + Math.sin(angle) * spawnDist;
-    enemy.vx = 0;
-    enemy.vy = 0;
-    enemy.telegraphTimer = 0;
-    enemy.shootTelegraphTimer = 0;
+    relocateFarEnemyState(this.state, this.rng, enemy);
   }
 
   private tickEnemyStatuses(
@@ -2270,101 +1814,9 @@ export class GameEngine {
     dt: number,
     stats: EffectiveCombatStats
   ): void {
-    if (enemy.hitFlashTimer > 0) enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
-    if (enemy.attackAnimTimer > 0) enemy.attackAnimTimer = Math.max(0, enemy.attackAnimTimer - dt);
-    if (enemy.meleeAnimCooldown > 0) {
-      enemy.meleeAnimCooldown = Math.max(0, enemy.meleeAnimCooldown - dt);
-    }
-    if (enemy.chillTimer > 0) enemy.chillTimer = Math.max(0, enemy.chillTimer - dt);
-    if (enemy.frostbiteCooldown > 0) {
-      enemy.frostbiteCooldown = Math.max(0, enemy.frostbiteCooldown - dt);
-    }
-    if (enemy.scytheHitCooldown > 0) {
-      enemy.scytheHitCooldown = Math.max(0, enemy.scytheHitCooldown - dt);
-    }
-    if (enemy.dragonTrailCooldown > 0) {
-      enemy.dragonTrailCooldown = Math.max(0, enemy.dragonTrailCooldown - dt);
-    }
-    if (enemy.rootTimer > 0) {
-      enemy.rootTimer = Math.max(0, enemy.rootTimer - dt);
-    }
-    if (enemy.rootResistTimer > 0) {
-      enemy.rootResistTimer = Math.max(0, enemy.rootResistTimer - dt);
-    }
-    if (enemy.rootTickCooldown > 0) {
-      enemy.rootTickCooldown = Math.max(0, enemy.rootTickCooldown - dt);
-    }
-    if (enemy.angelMarkTimer > 0) {
-      enemy.angelMarkTimer = Math.max(0, enemy.angelMarkTimer - dt);
-    }
-    if (enemy.demonMarkTimer > 0) {
-      enemy.demonMarkTimer = Math.max(0, enemy.demonMarkTimer - dt);
-    }
-    if (enemy.vortexResistTimer > 0) {
-      enemy.vortexResistTimer = Math.max(0, enemy.vortexResistTimer - dt);
-    } else if (this.state.vortices.length === 0 && enemy.vortexExposureTimer > 0) {
-      enemy.vortexExposureTimer = Math.max(
-        0,
-        enemy.vortexExposureTimer - dt * BALANCE_LIMITS.VORTEX_FATIGUE_DECAY_FACTOR
-      );
-    }
-
-    if (enemy.burnTimer > 0 && enemy.burnStacks > 0) {
-      enemy.burnTimer = Math.max(0, enemy.burnTimer - dt);
-      enemy.burnTickTimer += dt;
-      if (enemy.burnTickTimer >= 0.5) {
-        enemy.burnTickTimer -= 0.5;
-        let burnMult =
-          (this.hasUpgrade('soothing_heat') ? 1.3 : 1) * stats.elementalDamageMultiplier;
-        if (enemy.chillTimer > 0 && this.state.player.synergies.includes('frost_fire')) {
-          burnMult *= 1.5;
-        }
-        if (enemy.rootTimer > 0) {
-          burnMult *= this.state.player.synergies.includes('burning_brambles')
-            ? 1.3
-            : this.hasUpgrade('dry_brambles')
-              ? 1.25
-              : 1.25;
-        }
-        const tickDmg = Math.max(1, Math.round(3.5 * enemy.burnStacks * burnMult));
-        enemy.hp -= tickDmg;
-      }
-      if (enemy.burnTimer <= 0) {
-        enemy.burnStacks = 0;
-        enemy.burnTickTimer = 0;
-      }
-    }
-
-    if (enemy.venomTimer > 0 && enemy.venomStacks > 0) {
-      enemy.venomTimer = Math.max(0, enemy.venomTimer - dt);
-      enemy.venomTickTimer += dt;
-      if (enemy.venomTickTimer >= 0.5) {
-        enemy.venomTickTimer -= 0.5;
-        const venomDmg = Math.max(
-          1,
-          Math.round(
-            BALANCE_LIMITS.VENOM_BASE_TICK_DAMAGE *
-              enemy.venomStacks *
-              stats.elementalDamageMultiplier
-          )
-        );
-        enemy.hp -= venomDmg;
-      }
-      if (enemy.venomTimer <= 0) {
-        enemy.venomStacks = 0;
-        enemy.venomTickTimer = 0;
-      }
-    }
+    tickEnemyStatusesState(this.state, enemy, dt, stats);
   }
 
-  /**
-   * Disparo enemigo justo (GAME_BALANCE_GUIDE §2.2.1):
-   * - Tope de proyectiles comunes <= 16
-   * - Director de fuego escalonado (1 cada 0.22s)
-   * - Sin disparos a quemarropa (>= 115 px) ni desde oscuridad profunda
-   * - Telegrafiado obligatorio con mira fija antes de disparar
-   * - Reducción -70% durante duelos con Jefe
-   */
   private updateFairRangedEnemyAttack(
     enemy: EnemyState,
     dt: number,
@@ -2374,89 +1826,7 @@ export class GameEngine {
     stats: EffectiveCombatStats,
     hasBossActive: boolean
   ): void {
-    if (enemy.shootTelegraphTimer > 0) {
-      enemy.shootTelegraphTimer = Math.max(0, enemy.shootTelegraphTimer - dt);
-      if (enemy.shootTelegraphTimer <= 0) {
-        this.emitRangedEnemyProjectiles(enemy);
-      }
-      return;
-    }
-
-    const rateFactor = hasBossActive ? BALANCE_LIMITS.BOSS_ACTIVE_COMMON_SHOOT_RATE_FACTOR : 1;
-    enemy.shootTimer -= dt * rateFactor;
-    if (enemy.shootTimer > 0) {
-      return;
-    }
-
-    const maxShootDist = stats.lightRadius + BALANCE_LIMITS.ENEMY_SHOOT_LIGHT_MARGIN;
-    if (dist < BALANCE_LIMITS.ENEMY_MIN_SHOOT_DISTANCE || dist > maxShootDist) {
-      return;
-    }
-
-    const commonBullets = this.countCommonEnemyBullets();
-    const neededSlots = enemy.kind === 'cultist' ? 3 : 1;
-    if (
-      this.state.enemyFireDirectorCooldown > 0 ||
-      commonBullets + neededSlots > BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS
-    ) {
-      enemy.shootTimer = 0.35;
-      return;
-    }
-
-    // Fijar dirección antes del telegrafiado para que el jugador siempre pueda esquivar lateralmente
-    enemy.telegraphAimX = nx;
-    enemy.telegraphAimY = ny;
-    enemy.shootTelegraphTimer =
-      enemy.kind === 'cultist'
-        ? BALANCE_LIMITS.CULTIST_TELEGRAPH_SECONDS
-        : BALANCE_LIMITS.EYEBAT_TELEGRAPH_SECONDS;
-    this.state.enemyFireDirectorCooldown = BALANCE_LIMITS.ENEMY_FIRE_DIRECTOR_INTERVAL;
-  }
-
-  private emitRangedEnemyProjectiles(enemy: EnemyState): void {
-    enemy.attackAnimTimer = 0.28;
-    const baseAngle = Math.atan2(enemy.telegraphAimY, enemy.telegraphAimX);
-    if (enemy.kind === 'cultist') {
-      const spread = BALANCE_LIMITS.CULTIST_FAN_HALF_SPREAD_RAD;
-      for (const offset of [-spread, 0, spread]) {
-        if (this.countCommonEnemyBullets() >= BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS) break;
-        const a = baseAngle + offset;
-        this.state.enemyBullets.push({
-          id: this.state.nextEntityId++,
-          x: enemy.x,
-          y: enemy.y,
-          vx: Math.cos(a) * BALANCE_LIMITS.CULTIST_ORB_SPEED,
-          vy: Math.sin(a) * BALANCE_LIMITS.CULTIST_ORB_SPEED,
-          radius: 6,
-          life: 3.1,
-          fromBoss: false
-        });
-      }
-      enemy.shootTimer = 3.6;
-      return;
-    }
-
-    if (this.countCommonEnemyBullets() < BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS) {
-      this.state.enemyBullets.push({
-        id: this.state.nextEntityId++,
-        x: enemy.x,
-        y: enemy.y,
-        vx: Math.cos(baseAngle) * BALANCE_LIMITS.EYEBAT_ORB_SPEED,
-        vy: Math.sin(baseAngle) * BALANCE_LIMITS.EYEBAT_ORB_SPEED,
-        radius: 6,
-        life: 3.1,
-        fromBoss: false
-      });
-    }
-    enemy.shootTimer = 4.0;
-  }
-
-  private countCommonEnemyBullets(): number {
-    let count = 0;
-    for (const b of this.state.enemyBullets) {
-      if (!b.fromBoss) count += 1;
-    }
-    return count;
+    updateFairRangedEnemyAttackState(this.state, enemy, dt, dist, nx, ny, stats, hasBossActive);
   }
 
   private updateBossBehavior(
@@ -2466,84 +1836,21 @@ export class GameEngine {
     ny: number,
     chillFactor: number
   ): void {
-    updateUniqueBossAI(boss, dt, nx, ny, chillFactor, {
-      player: this.state.player,
-      enemyBullets: this.state.enemyBullets,
-      hazardZones: this.state.hazardZones,
-      rng: this.rng,
-      nextEntityId: () => this.state.nextEntityId++,
-      spawnMinion: (kind, x, y) => {
-        if (this.state.enemies.length >= BALANCE_LIMITS.MAX_ENEMIES) return;
-        const spawned = createEnemyForWave(
-          this.state.nextEntityId++,
-          this.state.elapsedSeconds,
-          this.state.player.x,
-          this.state.player.y,
-          this.state.player.level,
-          this.rng,
-          false
-        );
-        spawned.kind = kind;
-        spawned.x = x;
-        spawned.y = y;
-        spawned.shootTimer = kind === 'eyebat' ? 2.4 : 0;
-        spawned.shootTelegraphTimer = 0;
-        this.state.enemies.push(spawned);
-      },
-      onPhaseTwo: (bossName) => {
-        this.state.lastSynergyBanner = `FASE 2: ${bossName}`;
-        this.state.synergyBannerTimer = 2.6;
-        this.addShake(6);
-      }
-    });
+    updateBossBehaviorState(this.state, this.rng, boss, dt, nx, ny, chillFactor);
   }
 
   private updateHazardZones(dt: number, sounds: GameSoundEvent[]): void {
-    const zones = this.state.hazardZones;
-    if (zones.length === 0) return;
-
-    const p = this.state.player;
-    let writeIdx = 0;
-    for (let i = 0; i < zones.length; i++) {
-      const z = zones[i];
-      z.telegraphTimer -= dt;
-      if (z.telegraphTimer > 0) {
-        zones[writeIdx++] = z;
-        continue;
-      }
-      this.state.shockwaves.push({
-        x: z.x,
-        y: z.y,
-        radius: 10,
-        maxRadius: z.radius,
-        color: DAWN_PALETTE.crimson,
-        life: 0.28,
-        maxLife: 0.28
-      });
-      const dx = p.x - z.x;
-      const dy = p.y - z.y;
-      if (dx * dx + dy * dy <= z.radius * z.radius) {
-        if (p.dashIframesTimer > 0) {
-          this.registerPerfectDashDodge();
-        } else {
-          this.damagePlayer(sounds);
-        }
-      }
-    }
-    zones.length = writeIdx;
+    updateHazardZonesState(
+      this.state,
+      dt,
+      sounds,
+      () => this.registerPerfectDashDodge(),
+      (snd) => this.damagePlayer(snd)
+    );
   }
 
   private resolvePredatorEchoMultiplier(enemy: EnemyState): number {
-    if (!this.hasUpgrade('predator_echo')) {
-      return 1;
-    }
-    if (enemy.isBoss || enemy.kind === 'brute') {
-      return 1.55;
-    }
-    if (enemy.burnTimer > 0 || enemy.chillTimer > 0 || enemy.rootTimer > 0) {
-      return 1.35;
-    }
-    return 1;
+    return resolvePredatorEchoMultiplierState(this.state, enemy);
   }
 
   private updateEnemyBullets(dt: number, sounds: GameSoundEvent[]): void {
