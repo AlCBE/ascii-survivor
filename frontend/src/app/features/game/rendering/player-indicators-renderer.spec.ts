@@ -7,7 +7,9 @@ import {
   computeDashIndicatorState,
   computeEclipseFatigueVignetteAlpha,
   drawDiegeticDashIndicator,
-  drawEclipseFatigueVignette
+  drawEclipseFatigueVignette,
+  interleavedGradientNoise,
+  smoothstep01
 } from './player-indicators-renderer';
 
 interface RecordedStop {
@@ -184,5 +186,22 @@ describe('player-indicators-renderer', () => {
     expect(fake.gradientStops.every((s) => s.color.includes('243, 215, 191'))).toBe(true);
     expect(fake.gradientStops.some((s) => s.color.includes('196, 60, 74'))).toBe(false);
     expect(noGrad.fills.length).toBe(0);
+  });
+
+  it('smoothstepYNoise_RangoYMonotonia_EliminanBandingDeFormaDeterminista', () => {
+    // Arrange & Act
+    const n1 = interleavedGradientNoise(12, 34);
+    const n2 = interleavedGradientNoise(12, 34);
+    const n3 = interleavedGradientNoise(13, 34);
+
+    // Assert
+    expect(smoothstep01(-0.5)).toBe(0);
+    expect(smoothstep01(0.5)).toBeCloseTo(0.5, 5);
+    expect(smoothstep01(1.5)).toBe(1);
+    expect(smoothstep01(0.25)).toBeLessThan(smoothstep01(0.75));
+    expect(n1).toBe(n2);
+    expect(n1).not.toBe(n3);
+    expect(n1).toBeGreaterThanOrEqual(-0.5);
+    expect(n1).toBeLessThanOrEqual(0.5);
   });
 });
