@@ -33,6 +33,10 @@ import {
 } from './mobile-aim-renderer';
 import { pixelSpriteStore } from './pixel-sprite-store';
 import {
+  drawDiegeticDashIndicator,
+  drawEclipseFatigueVignette
+} from './player-indicators-renderer';
+import {
   DAWN_SPRITE_ATLAS,
   DawnSpriteFrame,
   DawnSpriteId,
@@ -72,6 +76,7 @@ export interface RenderViewport {
   isGamepadMode?: boolean;
   touchOverlay?: TouchOverlayState;
   aimSpreadRad?: number;
+  dashMaxCooldown?: number;
 }
 
 const TELEGRAPH_LINE_DASH: number[] = [5, 5];
@@ -255,7 +260,7 @@ export function renderDawnFrame(
   drawChests(ctx, state, camX, camY);
   drawEnemiesCached(ctx, state, camX, camY, width, height);
   drawSummons(ctx, state, camX, camY);
-  drawHero(ctx, state, camX, camY);
+  drawHero(ctx, state, camX, camY, viewport.dashMaxCooldown);
   drawBullets(ctx, state, camX, camY, width, height);
   drawImpactFlares(ctx, state, camX, camY);
   drawParticles(ctx, state, camX, camY);
@@ -277,6 +282,7 @@ export function renderDawnFrame(
   drawEnemyBullets(ctx, state, camX, camY);
   drawLightningArcs(ctx, state, camX, camY, height);
   drawFloatingTexts(ctx, state, camX, camY);
+  drawEclipseFatigueVignette(ctx, width, height, state);
 
   if (viewport.isTouchMode && !viewport.isGamepadMode) {
     drawTouchJoysticks(ctx, viewport.touchOverlay, state);
@@ -870,7 +876,8 @@ function drawHero(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
   camX: number,
-  camY: number
+  camY: number,
+  dashMaxCooldown?: number
 ): void {
   const p = state.player;
   const sx = p.x - camX;
@@ -899,6 +906,7 @@ function drawHero(
   drawDemonicRevolverAura(ctx, sx, sy + bob, p.aimAngle, p, state.elapsedSeconds);
   drawMageElementTelegraph(ctx, sx, sy + bob, state);
   drawNewSummonsOrbitals(ctx, state, camX, camY);
+  drawDiegeticDashIndicator(ctx, sx, sy, p, dashMaxCooldown);
 
   // Estela breve y anillo de i-frames durante el Dash estilo Hades (paleta oficial)
   if (p.dashIframesTimer > 0) {
