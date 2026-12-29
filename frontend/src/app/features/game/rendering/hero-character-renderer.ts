@@ -4,12 +4,15 @@ import {
   EnemyState,
   FrostZoneState,
   GameState,
-  HeroId,
   MageElement
 } from '../models/game.models';
 import {
-  ECLIPSE_PORTRAIT_GRID
-} from './eclipse-sprites';
+  MAGE_PORTRAIT_GRID,
+  bakePixelGrid,
+  getHeroPortraitDataUrl
+} from './hero-portraits';
+
+export { MAGE_PORTRAIT_GRID, getHeroPortraitDataUrl };
 import {
   DRAGON_BULLET_FRAMES,
   GROUND_BURN_EXTINCTION_SPRITES,
@@ -116,41 +119,6 @@ export const ISHAMEL_PORTRAIT_GRID: readonly string[] = [
   '................................'
 ];
 
-export const MAGE_PORTRAIT_GRID: readonly string[] = [
-  '................................',
-  '..............VVVV..............',
-  '.............VSSSSV.............',
-  '............VSSSSSSV............',
-  '...........VSSSSSSSVV...........',
-  '..........VSSSSSSSSVV...........',
-  '.........VSSSSSSSSSSV...........',
-  '.......VVSSSSSSSSSSSVV..........',
-  '.....VVSSSSSSSSSSSSSSSVV........',
-  '...VVSSSSSSSSSSSSSSSSSSSVV......',
-  '..VSSSSSSVVVVVVVVVVVVSSSSSV.....',
-  '..VVVVVVVCCCCCCCCCCCCVVVVVV.....',
-  '......VVGGGCCGGGGGGSSVV.........',
-  '.....VVGGGGGGGGGGGGSSSVV........',
-  '.....VGGGGVVVGGGVVVSSSSV........',
-  '.....VGGGGVRGGRGVRGSSSSV........',
-  '.....VGGGGGGGGGSGGGSSSSV........',
-  '.....VGGGGGGGGSSGGGSSSSV........',
-  '.....VVGGGGGGGGGGGGSSVV.........',
-  '......VVGGGGSSSSGGGSVV..........',
-  '.......VVVSSSSSSSSVVV...........',
-  '......VSSVVVCCCCVVVSSV..........',
-  '.....VSSSSSVCCCCVSSSSSV.........',
-  '....VSSSSSSSVCCVSSSSSSSV........',
-  '...VSSSSSSCCVCCVCCSSSSSSV.......',
-  '...VSSSSSSSCCVVCCCSSSSSSV.......',
-  '..VSSSSSSSSSSVVSSSSSSSSSSV......',
-  '..VSSSSSSSSSSGGSSSSSSSSSSV......',
-  '..VSSSSSSSVVGGGGGVVSSSSSSV......',
-  '..VVVVVVVVVSSSSSSSSVVVVVVV......',
-  '................................',
-  '................................'
-];
-
 /** Invierte los tonos ígneos (R <-> C) del fuego de invocación manteniendo V/S/G intactos (paleta de 5 colores). */
 export function invertCrimsonCreamGrid(grid: readonly string[]): string[] {
   return grid.map((row) =>
@@ -168,7 +136,6 @@ const INVERTED_GROUND_BURN_EXTINCTION = {
 
 class HeroCharacterSpriteCache {
   private readonly spriteCache = new Map<string, HTMLCanvasElement | null>();
-  private readonly portraitUrlCache = new Map<HeroId, string | null>();
 
   private getFrame(
     prefix: string,
@@ -181,7 +148,7 @@ class HeroCharacterSpriteCache {
     if (this.spriteCache.has(key)) {
       return this.spriteCache.get(key) ?? null;
     }
-    const baked = bakeGrid(frames[safeIdx], flash);
+    const baked = bakePixelGrid(frames[safeIdx], flash);
     this.spriteCache.set(key, baked);
     return baked;
   }
@@ -218,7 +185,7 @@ class HeroCharacterSpriteCache {
     if (this.spriteCache.has(key)) {
       return this.spriteCache.get(key) ?? null;
     }
-    const baked = bakeGrid(grid, false);
+    const baked = bakePixelGrid(grid, false);
     this.spriteCache.set(key, baked);
     return baked;
   }
@@ -245,60 +212,6 @@ class HeroCharacterSpriteCache {
     const grid = kind === 'pillar' ? BOLT_PILLAR : kind === 'star' ? BOLT_STAR : BOLT_DIAG;
     return this.getSingleSprite(`bolt:${kind}`, grid);
   }
-
-  getPortraitDataUrl(heroId: HeroId): string | null {
-    if (this.portraitUrlCache.has(heroId)) {
-      return this.portraitUrlCache.get(heroId) ?? null;
-    }
-    // Provisional: usa sprite in-game de Ishamel y dúo pixel-art para Voto del Eclipse
-    const grid =
-      heroId === 'ishamel'
-        ? ISHAMEL_SPRITE_FRAMES[0]
-        : heroId === 'eclipse'
-          ? ECLIPSE_PORTRAIT_GRID
-          : MAGE_PORTRAIT_GRID;
-    const canvas = bakeGrid(grid, false);
-    const url = canvas ? safeToDataUrl(canvas) : null;
-    this.portraitUrlCache.set(heroId, url);
-    return url;
-  }
-}
-
-function safeToDataUrl(canvas: HTMLCanvasElement): string | null {
-  try {
-    return typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') : null;
-  } catch {
-    return null;
-  }
-}
-
-function bakeGrid(grid: readonly string[], flash: boolean): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') {
-    return null;
-  }
-  const h = grid.length;
-  const w = grid[0]?.length ?? 0;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    return null;
-  }
-  ctx.imageSmoothingEnabled = false;
-  for (let y = 0; y < h; y++) {
-    const row = grid[y];
-    for (let x = 0; x < w; x++) {
-      const ch = row[x];
-      if (!ch || ch === '.') continue;
-      const color =
-        flash && ch !== 'V' ? DAWN_PALETTE.cream : PIXEL_CHAR_COLOR[ch];
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, 1, 1);
-    }
-  }
-  return canvas;
 }
 
 const heroCache = new HeroCharacterSpriteCache();
@@ -339,11 +252,6 @@ export function drawIshamelHeroSprite(
   ctx.drawImage(sprite, dx, dy, drawW, drawH);
   ctx.restore();
   return true;
-}
-
-/** Devuelve el retrato pixel-art estilo 20MTD como data URL para las tarjetas de selección. */
-export function getHeroPortraitDataUrl(heroId: HeroId): string | null {
-  return heroCache.getPortraitDataUrl(heroId);
 }
 
 /** Sprite pixel-art animado de dragón de fuego para las balas de Ishamel (100% daño de bala). */

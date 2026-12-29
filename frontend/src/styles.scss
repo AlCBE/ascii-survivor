@@ -520,7 +520,8 @@ app-build-codex-panel .req-chip {
     animation: altarExitLeft 0.3s cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
-  .showcase-stele {
+  .showcase-stele,
+  .showcase-tarot-wrap {
     animation: altarExitRight 0.3s cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
@@ -782,9 +783,9 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
 
 .selector-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(280px, 0.82fr);
-  gap: clamp(0.9rem, 2.2vw, 1.75rem);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.32fr) minmax(320px, 0.78fr);
+  gap: clamp(1rem, 2.4vw, 1.85rem);
+  align-items: center;
   flex: 0 0 auto;
   margin-block: auto;
 }
@@ -1145,13 +1146,23 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   }
 }
 
-/* Estela derecha con dimensiones fijas (0px de salto entre armas o héroes) */
+/* Columna derecha simétrica: Carta de Tarot centrada sobre placa de arma de igual ancho */
 .selector-showcase {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
   gap: 0.75rem;
   min-width: 0;
+}
+
+.showcase-tarot-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  will-change: transform, opacity;
+  animation: altarRiseRight 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
 }
 
 .showcase-stele {
@@ -1227,6 +1238,42 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   object-fit: contain;
 }
 
+/* Retratos busto pixel-art (5 colores, estilo 20MTD) anclados sobre la base de la estela */
+.showcase-hero-portrait {
+  display: block;
+  align-self: end;
+  justify-self: center;
+  width: auto;
+  height: clamp(232px, 28vw, 296px);
+  max-width: 94%;
+  max-height: 98%;
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter:
+    drop-shadow(0 4px 0 rgba(37, 33, 48, 0.92))
+    drop-shadow(0 0 18px rgba(242, 80, 110, 0.32));
+  animation: portraitSteleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  &--dual {
+    width: 94%;
+    height: auto;
+    max-height: 96%;
+  }
+}
+
+@keyframes portraitSteleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes heroShowcaseFloat {
   0%,
   100% {
@@ -1263,7 +1310,8 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
 
 /* Placa fija de arma equipada: evita el salto por altura distinta entre escopeta y ballesta */
 .showcase-weapon-slab {
-  height: 86px;
+  width: min(100%, 340px);
+  height: 82px;
   flex-shrink: 0;
   padding: 0 0.9rem;
   display: flex;
@@ -1561,11 +1609,13 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   .tablet-grid-block,
   .dawn-tablet .tablet-readout.loadout-summary,
   .showcase-stele,
+  .showcase-tarot-wrap,
   .showcase-stele-frame::before,
   .showcase-stele-frame::after,
   .showcase-weapon-slab,
   .showcase-hero-sprite,
   .showcase-hero-img,
+  .showcase-hero-portrait,
   .selector-footer-bar,
   .selector-footer-bar .demon-cta.enter-night-btn::before,
   .title-stage,
@@ -1577,6 +1627,7 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   .arena-shell .modal.dawn-panel,
   .dawn-selector.dawn-selector--leaving .dawn-tablet,
   .dawn-selector.dawn-selector--leaving .showcase-stele,
+  .dawn-selector.dawn-selector--leaving .showcase-tarot-wrap,
   .dawn-selector.dawn-selector--leaving .showcase-weapon-slab,
   .dawn-selector.dawn-selector--leaving .selector-footer-bar {
     animation: none;
@@ -1587,13 +1638,20 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
 @media (max-width: 920px) {
   .selector-grid {
     grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .dawn-tablet {
+    width: 100%;
   }
 
   .selector-showcase {
     order: -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
   }
 
   .showcase-stele-frame {
@@ -1601,13 +1659,23 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   }
 
   .showcase-weapon-slab {
+    width: min(100%, 336px);
     height: auto;
-    min-height: 86px;
+    min-height: 80px;
   }
 
   .showcase-hero-img {
     width: 120px;
     height: 120px;
+  }
+
+  .showcase-hero-portrait {
+    height: 156px;
+
+    &--dual {
+      width: auto;
+      height: 146px;
+    }
   }
 }
 
@@ -1654,7 +1722,7 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
 
 @media (max-height: 520px) and (orientation: landscape) {
   .selector-grid {
-    grid-template-columns: minmax(0, 1.45fr) minmax(190px, 0.65fr);
+    grid-template-columns: minmax(0, 1.38fr) minmax(230px, 0.72fr);
     gap: 0.75rem;
   }
 
@@ -1662,6 +1730,7 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
     order: 0;
     display: flex;
     flex-direction: column;
+    align-items: center;
   }
 
   .dawn-tablet {
@@ -1692,5 +1761,15 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   .showcase-hero-img {
     width: 112px;
     height: 112px;
+  }
+
+  .showcase-hero-portrait {
+    height: 132px;
+
+    &--dual {
+      width: 94%;
+      height: auto;
+      max-height: 126px;
+    }
   }
 }

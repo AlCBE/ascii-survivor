@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { formatGamepadButtonName } from '../../features/game/models/gamepad-config.models';
+import { formatGamepadButtonName } from './gamepad-config.models';
 import { GamepadSettingsService } from './gamepad-settings.service';
 
 const STORAGE_KEY = 'ascii_survivor_gamepad_controls_v1';
@@ -71,5 +71,58 @@ describe('GamepadSettingsService', () => {
     // Assert
     expect(service.settings().bindings.pause).toBe(9);
     expect(service.settings().stickAutoFire).toBe(true);
+  });
+
+  it('loadFromStorage_ConCamposParcialesYFueraDeRango_SanitizaSoloLosValidos', () => {
+    // Arrange: dash válido (3), fire fuera de rango (99), reload negativo (-1), pause string, stickAutoFire inválido
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        stickAutoFire: 'si',
+        bindings: { dash: 3, fire: 99, reload: -1, pause: 'START', reroll: 2.5 }
+      })
+    );
+    const service = TestBed.inject(GamepadSettingsService);
+
+    // Act
+    const settings = service.settings();
+
+    // Assert
+    expect(settings.stickAutoFire).toBe(true);
+    expect(settings.bindings.dash).toBe(3);
+    expect(settings.bindings.fire).toBe(7);
+    expect(settings.bindings.reload).toBe(2);
+    expect(settings.bindings.pause).toBe(9);
+    expect(settings.bindings.reroll).toBe(3);
+  });
+
+  it('loadFromStorage_ConBindingsNoObjeto_RetornaDefaults', () => {
+    // Arrange
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ stickAutoFire: false, bindings: 'bad' }));
+    const service = TestBed.inject(GamepadSettingsService);
+
+    // Act
+    const settings = service.settings();
+
+    // Assert
+    expect(settings.stickAutoFire).toBe(false);
+    expect(settings.bindings.fire).toBe(7);
+    expect(settings.bindings.dash).toBe(0);
+  });
+
+  it('setBinding_MismoBotonOValorInvalido_MantieneEstadoSinRomper', () => {
+    // Arrange
+    const service = TestBed.inject(GamepadSettingsService);
+    const before = service.settings().bindings;
+
+    // Act
+    service.setBinding('dash', 0);
+    service.setBinding('dash', 32);
+    service.setBinding('dash', -2);
+    service.setBinding('dash', 1.5);
+
+    // Assert
+    expect(service.settings().bindings).toEqual(before);
+    expect(formatGamepadButtonName(-1)).toBe('SIN ASIGNAR');
   });
 });

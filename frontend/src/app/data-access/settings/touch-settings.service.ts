@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
-import { ScreenOrientationMode } from '../../features/game/engine/orientation-controller';
 import {
   NormalizedPoint,
+  ScreenOrientationMode,
   TouchControlSettings,
   TouchControlTarget,
   TouchLayoutPositions,
@@ -9,7 +9,7 @@ import {
   clampNormalizedPoint,
   cloneLayout,
   createDefaultTouchSettings
-} from '../../features/game/models/touch-config.models';
+} from './touch-config.models';
 
 const STORAGE_KEY = 'ascii_survivor_touch_controls_v1';
 
@@ -61,9 +61,7 @@ export class TouchSettingsService {
   }
 
   resetAll(): void {
-    const defaults = createDefaultTouchSettings();
-    this._settings.set(defaults);
-    this.saveToStorage(defaults);
+    this.updateAndPersist(() => createDefaultTouchSettings());
   }
 
   private updateAndPersist(updater: (current: TouchControlSettings) => TouchControlSettings): void {
@@ -97,6 +95,7 @@ export class TouchSettingsService {
         }
       };
     } catch {
+      // JSON corrupto o storage restringido: volver a valores por defecto seguros
       return defaults;
     }
   }

@@ -1,22 +1,17 @@
 import {
+  GAMEPAD_TRIGGER_THRESHOLD,
   GamepadBindings,
+  GamepadButtonLike,
+  GamepadLike,
   GamepadSettings,
-  createDefaultGamepadBindings
-} from '../models/gamepad-config.models';
+  createDefaultGamepadBindings,
+  findFirstPressedGamepadButton,
+  formatGamepadLabel,
+  isGamepadButtonHeld
+} from '../../../data-access/settings/gamepad-config.models';
 
-export interface GamepadButtonLike {
-  readonly pressed: boolean;
-  readonly value: number;
-}
-
-export interface GamepadLike {
-  readonly connected: boolean;
-  readonly index: number;
-  readonly id: string;
-  readonly mapping?: string;
-  readonly axes: readonly number[];
-  readonly buttons: readonly GamepadButtonLike[];
-}
+export type { GamepadButtonLike, GamepadLike };
+export { findFirstPressedGamepadButton };
 
 export interface GamepadSnapshot {
   readonly connected: boolean;
@@ -44,7 +39,6 @@ export interface GamepadSnapshot {
 const MOVE_DEADZONE = 0.18;
 const AIM_DEADZONE = 0.25;
 const AIM_FIRE_THRESHOLD = 0.35;
-const TRIGGER_THRESHOLD = 0.35;
 const NAV_AXIS_THRESHOLD = 0.6;
 
 // Botones fijos de navegacion direccional (W3C "standard")
@@ -76,11 +70,7 @@ export const EMPTY_GAMEPAD_SNAPSHOT: GamepadSnapshot = {
   navDownPressed: false
 };
 
-function isButtonHeld(pad: GamepadLike, index: number): boolean {
-  const btn = pad.buttons[index];
-  if (!btn) return false;
-  return btn.pressed || btn.value >= TRIGGER_THRESHOLD;
-}
+const isButtonHeld = isGamepadButtonHeld;
 
 function readStick(
   rawX: number,
@@ -100,30 +90,6 @@ function readStick(
     y: (safeY / dist) * rescaled,
     magnitude: rescaled
   };
-}
-
-function formatGamepadLabel(id: string): string {
-  const clean = id.trim();
-  if (!clean) return 'MANDO';
-  const short = clean.replace(/\s*\(.*?\)\s*/g, ' ').trim();
-  if (!short) return 'MANDO';
-  return short.length > 32 ? `${short.slice(0, 29).trim()}...` : short;
-}
-
-export function findFirstPressedGamepadButton(
-  gamepads: readonly (GamepadLike | null | undefined)[] | null | undefined
-): { buttonIndex: number; label: string } | null {
-  if (!gamepads || gamepads.length === 0) return null;
-  for (let i = 0; i < gamepads.length; i++) {
-    const pad = gamepads[i];
-    if (!pad || !pad.connected) continue;
-    for (let b = 0; b < pad.buttons.length; b++) {
-      if (isButtonHeld(pad, b)) {
-        return { buttonIndex: b, label: formatGamepadLabel(pad.id) };
-      }
-    }
-  }
-  return null;
 }
 
 /**
@@ -310,7 +276,7 @@ export class GamepadController {
       return true;
     }
     for (let i = 0; i < pad.buttons.length; i++) {
-      if (pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value >= TRIGGER_THRESHOLD)) {
+      if (pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value >= GAMEPAD_TRIGGER_THRESHOLD)) {
         return true;
       }
     }

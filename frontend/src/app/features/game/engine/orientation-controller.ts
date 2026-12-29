@@ -1,4 +1,6 @@
-export type ScreenOrientationMode = 'landscape' | 'portrait';
+import { ScreenOrientationMode } from '../../../data-access/settings/touch-config.models';
+
+export type { ScreenOrientationMode };
 
 export interface ViewportMetrics {
   logicalWidth: number;

@@ -1,0 +1,224 @@
+<div
+  class="tarot-scene"
+  [class.is-flipped]="flipped()"
+  role="button"
+  tabindex="0"
+  [attr.aria-pressed]="flipped()"
+  [attr.aria-label]="
+    tarot()
+      ? (flipped() ? 'Mostrar frente de ' : 'Ver constelación de ') + hero().name
+      : hero().name
+  "
+  (click)="toggleFlip()"
+  (keydown)="onCardKeyDown($event)"
+>
+  <div class="tarot-inner">
+    <article [class]="'tarot-face tarot-front ' + themeClass()">
+      <svg class="tarot-corners" viewBox="0 0 300 460" preserveAspectRatio="none" aria-hidden="true">
+        <path class="corner-a" d="M12 30 L12 12 L30 12" />
+        <path class="corner-b" d="M288 30 L288 12 L270 12" />
+        <path class="corner-a" d="M12 430 L12 448 L30 448" />
+        <path class="corner-b" d="M288 430 L288 448 L270 448" />
+      </svg>
+
+      <header class="tarot-header">
+        <div class="tarot-arcana-row">
+          <span class="tarot-numeral">{{ tarot()?.arcanaNumeral ?? '—' }}</span>
+          <span class="tarot-arcana-title">{{ tarot()?.arcanaTitle ?? hero().title }}</span>
+          <span class="tarot-symbol" aria-hidden="true">{{ tarot()?.arcanaSymbol ?? '✦' }}</span>
+        </div>
+        @if (tarot(); as t) {
+          <div class="tarot-constellation-label">{{ t.constellationName }}</div>
+        }
+      </header>
+
+      <div class="tarot-stage">
+        <svg class="tarot-backdrop-svg" viewBox="0 0 100 100" aria-hidden="true">
+          @switch (hero().id) {
+            @case ('mage') {
+              <g class="spin-slow">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#57705D" stroke-width="0.35" stroke-dasharray="1.4 3.6" opacity="0.55" />
+              </g>
+              <g class="spin-slow-rev">
+                <rect x="27" y="27" width="46" height="46" transform="rotate(45 50 50)" fill="none" stroke="#F3D7BF" stroke-width="0.28" stroke-dasharray="2 4" opacity="0.28" />
+              </g>
+              <circle class="mote m-1" cx="16" cy="70" r="0.85" fill="#F3D7BF" />
+              <circle class="mote m-2" cx="84" cy="64" r="0.8" fill="#57705D" />
+              <circle class="mote m-3" cx="24" cy="44" r="0.65" fill="#F2506E" />
+            }
+            @case ('ishamel') {
+              <circle class="seal-breath" cx="50" cy="50" r="40" fill="none" stroke="#F2506E" stroke-width="0.4" stroke-dasharray="6 4" />
+              <g class="spin-slow">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#F3D7BF" stroke-width="0.25" stroke-dasharray="1 5" opacity="0.34" />
+              </g>
+              <circle class="mote m-1" cx="13" cy="76" r="0.85" fill="#F2506E" />
+              <circle class="mote m-2" cx="87" cy="72" r="0.8" fill="#F3D7BF" />
+              <circle class="mote m-3" cx="22" cy="54" r="0.65" fill="#F3D7BF" />
+              <circle class="mote m-4" cx="78" cy="56" r="0.8" fill="#F2506E" />
+            }
+            @case ('eclipse') {
+              <g class="orbit-slow">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#F3D7BF" stroke-width="0.28" stroke-dasharray="1.5 4" opacity="0.28" />
+                <circle cx="5" cy="50" r="1.25" fill="#F2506E" opacity="0.85" />
+                <circle cx="95" cy="50" r="1.25" fill="#F3D7BF" opacity="0.85" />
+              </g>
+              <line class="seam-pulse" x1="50" y1="8" x2="50" y2="92" stroke="#F2506E" stroke-width="0.34" stroke-dasharray="2 3" />
+            }
+          }
+
+          <g class="line-wave" fill="none">
+            @for (g of constellation().guides; track $index) {
+              <path
+                [attr.d]="g.d"
+                [attr.fill]="g.fill ?? 'none'"
+                [attr.stroke]="g.stroke"
+                [attr.stroke-width]="g.width"
+                [attr.opacity]="g.opacity"
+                [attr.stroke-dasharray]="g.dashed ? '1.6 2.8' : null"
+              />
+            }
+          </g>
+
+          @for (pt of constellation().stars; track $index) {
+            <path
+              [class]="'tw ' + pt.twinkleClass"
+              [attr.fill]="starColor(tarot()?.stars?.[$index]?.tone ?? 'cream')"
+              [attr.d]="starPath(pt.x, pt.y, $index === 3 || $index === 5 ? 2.4 : 2.0)"
+            />
+          }
+          @for (sub of constellation().subStars; track $index) {
+            <circle
+              [class]="sub.alt ? 'tw-sub-b' : 'tw-sub'"
+              [attr.cx]="sub.cx"
+              [attr.cy]="sub.cy"
+              [attr.r]="sub.r * 0.75"
+              [attr.fill]="sub.fill"
+            />
+          }
+        </svg>
+
+        @if (portraitUrl(); as src) {
+          <img
+            class="tarot-portrait"
+            [src]="src"
+            [alt]="portraitAlt()"
+            draggable="false"
+          />
+        } @else if (fallbackSpriteStyle(); as spriteStyle) {
+          <span class="tarot-sprite-fallback" [style]="spriteStyle"></span>
+        } @else if (fallbackPortraitUrl(); as altSrc) {
+          <img class="tarot-portrait" [src]="altSrc" alt="" draggable="false" />
+        }
+      </div>
+
+      <footer class="tarot-front-footer">
+        <div class="tarot-divider-diamond" aria-hidden="true"><span></span><i></i><span></span></div>
+        <div class="tarot-name-plate">
+          <span class="tarot-tag" [class.tarot-tag--crimson]="displayTagCrimson()">
+            {{ displayTag() }}
+          </span>
+          <strong>{{ displayCardName() }}</strong>
+        </div>
+        @if (tarot(); as t) {
+          <p class="tarot-quote">{{ t.doctrineQuote }}</p>
+          <div class="tarot-meta-hint">
+            <span>{{ hero().id === 'eclipse' ? 'RELEVO' : t.origin }}</span><span>·</span><span>6 ESTRELLAS</span><span>·</span><span>GIRAR ↻</span>
+          </div>
+        }
+      </footer>
+    </article>
+
+    @if (tarot(); as t) {
+      <article [class]="'tarot-face tarot-back ' + themeClass()">
+        <header class="tarot-header">
+          <div class="tarot-back-kicker">{{ t.arcanaNumeral }} · {{ t.arcanaTitle }}</div>
+          <div class="tarot-back-title">{{ t.constellationName }}</div>
+        </header>
+
+        <div class="constellation-stage" aria-label="Mapa de constelación">
+          <svg class="constellation-svg" viewBox="0 0 100 100" aria-hidden="true">
+            @for (g of constellation().guides; track $index) {
+              <path
+                [attr.d]="g.d"
+                [attr.fill]="g.fill ?? 'none'"
+                [attr.stroke]="g.stroke"
+                [attr.stroke-width]="g.width"
+                [attr.opacity]="g.opacity"
+                [attr.stroke-dasharray]="g.dashed ? '1.6 2.8' : null"
+              />
+            }
+
+            @for (edge of constellation().edges; track $index) {
+              <line
+                class="constellation-edge"
+                [class.is-lit]="isEdgeLit(edge)"
+                [attr.x1]="constellation().stars[edge.from].x"
+                [attr.y1]="constellation().stars[edge.from].y"
+                [attr.x2]="constellation().stars[edge.to].x"
+                [attr.y2]="constellation().stars[edge.to].y"
+                [attr.stroke]="edge.color"
+                [attr.stroke-dasharray]="edge.dashed ? '2 2' : null"
+              />
+            }
+
+            @for (sub of constellation().subStars; track $index) {
+              <circle
+                [class]="sub.alt ? 'tw-sub-b' : 'tw-sub'"
+                [attr.cx]="sub.cx"
+                [attr.cy]="sub.cy"
+                [attr.r]="sub.r"
+                [attr.fill]="sub.fill"
+              />
+            }
+          </svg>
+
+          @for (pt of constellation().stars; track $index) {
+            <button
+              type="button"
+              class="star-node"
+              [class.is-active]="activeStarIndex() === $index"
+              [style.left.%]="pt.x"
+              [style.top.%]="pt.y"
+              [style.color]="starColor(t.stars[$index].tone)"
+              [attr.aria-label]="'Estrella ' + t.stars[$index].title"
+              [attr.aria-pressed]="activeStarIndex() === $index"
+              (click)="selectStar($index, $event)"
+            >
+              <span class="star-ring"></span>
+              <svg [class]="'star-core tw ' + pt.twinkleClass" viewBox="-10 -10 20 20" aria-hidden="true">
+                <path d="M0,-9 Q1.3,-1.3 9,0 Q1.3,1.3 0,9 Q-1.3,1.3 -9,0 Q-1.3,-1.3 0,-9 Z" fill="#F3D7BF" />
+              </svg>
+            </button>
+          }
+        </div>
+
+        @if (activeStar(); as star) {
+          <div class="tarot-star-readout">
+            <div class="star-readout-head">
+              <strong>{{ star.title }}</strong>
+              <span>{{ activeStarIndex() + 1 }}/{{ t.stars.length }}</span>
+            </div>
+            <p>{{ star.whisper }}</p>
+          </div>
+        }
+
+        <div class="tarot-lore-block">
+          <div class="tarot-duel-row">
+            <div><span class="duel-key">DON:</span> {{ t.gift }}</div>
+            <div><span class="duel-key duel-key--crimson">PRECIO:</span> {{ t.price }}</div>
+          </div>
+          <div class="tarot-bonds">
+            <span class="bonds-title">{{ t.bonds[0].label }}</span>
+            @for (bond of t.bonds; track $index) {
+              <p>
+                @if (bond.speaker) {<strong>{{ bond.speaker }}:</strong> }{{ bond.text }}
+              </p>
+            }
+          </div>
+        </div>
+
+        <footer class="tarot-back-hint">CLICK PARA VOLVER ↺</footer>
+      </article>
+    }
+  </div>
+</div>

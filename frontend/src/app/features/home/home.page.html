@@ -168,25 +168,19 @@
           </aside>
         </div>
 
-        <div class="selector-showcase" aria-hidden="true">
-          <div class="showcase-stele">
-            <div class="showcase-stele-frame">
-              @if (heroSpriteStyle(selectedHero(), 6); as bigSpriteStyle) {
-                <span class="showcase-hero-sprite" [style]="bigSpriteStyle"></span>
-              } @else if (heroPortraitUrl(selectedHero()); as bigPortraitSrc) {
-                <img class="showcase-hero-img" [src]="bigPortraitSrc" alt="" draggable="false" />
-              }
-            </div>
-
-            <div class="showcase-stele-plate">
-              <span class="tablet-chip" [class.tablet-chip--crimson]="currentHero().accent === 'crimson'">
-                {{ currentHero().tag }}
-              </span>
-              <strong>{{ currentHero().name }}</strong>
-            </div>
+        <div class="selector-showcase">
+          <div class="showcase-tarot-wrap">
+            <app-hero-tarot-card
+              [hero]="currentHero()"
+              [portraitUrl]="heroShowcasePortraitUrl(selectedHero())"
+              [eclipseForm]="eclipseForm()"
+              [fallbackSpriteStyle]="heroSpriteStyle(selectedHero(), 6)"
+              [fallbackPortraitUrl]="heroPortraitUrl(selectedHero())"
+              (frontRevealed)="onTarotFrontRevealed()"
+            />
           </div>
 
-          <div class="showcase-weapon-slab">
+          <div class="showcase-weapon-slab" aria-label="Arma equipada">
             <span class="showcase-weapon-box">
               <span class="showcase-weapon-sprite" [style]="weaponSpriteStyle(selectedWeapon(), 2)"></span>
             </span>

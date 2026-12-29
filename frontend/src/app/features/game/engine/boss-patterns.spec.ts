@@ -88,4 +88,135 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
     expect(engine.getState().chests.length).toBe(1);
     expect(engine.getState().gems.length).toBeGreaterThanOrEqual(8);
   });
+
+  it('updateUniqueBossAI_ColosoFase1YFase2_EjecutaSaltoYEncadenaDobleEmbestidaConOrbes', () => {
+    // Arrange
+    const player = GameMother.crearPlayer({ x: 200, y: 0 });
+    const enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[] = [];
+    const hazardZones: { x: number; y: number; radius: number; telegraphTimer: number; maxTelegraph: number; kind: 'curse' | 'leap' }[] = [];
+    let nextId = 1;
+    const ctx = {
+      player,
+      enemyBullets,
+      hazardZones,
+      rng: GameMother.crearRng([0.3, 0.7]),
+      nextEntityId: () => nextId++,
+      spawnMinion: () => undefined,
+      onPhaseTwo: () => undefined
+    };
+
+    const boss = createEnemyForWave(99, 540, 0, 0, 20, GameMother.crearRng([0.5]), true, 0, 'thorn_colossus');
+    boss.x = 0;
+    boss.y = 0;
+    boss.dashTimer = 0.01;
+
+    // Act 1: step 0 en Fase 1 -> salto sísmico con zona 'leap' + anillo de 8 orbes
+    for (let i = 0; i < 20; i++) {
+      updateUniqueBossAI(boss, 0.05, 1, 0, 1, ctx);
+    }
+
+    // Assert 1
+    expect(hazardZones.some((z) => z.kind === 'leap')).toBe(true);
+    expect(boss.x).toBe(200);
+    expect(enemyBullets.length).toBe(8);
+
+    // Act 2: bajar a Fase 2 (<50%), paso 1 -> doble embestida encadenada + 4 orbes laterales cada vez
+    boss.hp = Math.round(boss.maxHp * 0.4);
+    boss.bossPunishTimer = 0;
+    boss.dashTimer = 0.01;
+    let sawChainedDash = false;
+    for (let i = 0; i < 80; i++) {
+      updateUniqueBossAI(boss, 0.05, 1, 0, 1, ctx);
+      if (boss.bossDashedOnce) sawChainedDash = true;
+    }
+
+    // Assert 2
+    expect(boss.bossPhase).toBe(2);
+    expect(sawChainedDash).toBe(true);
+    expect(enemyBullets.length).toBeGreaterThanOrEqual(16);
+  });
+
+  it('updateUniqueBossAI_TejedoraYHeraldo_CubrenMaldicionesTeletransporteCruzYEspiral', () => {
+    // Arrange
+    const player = GameMother.crearPlayer({ x: 0, y: 0 });
+    const enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[] = [];
+    const hazardZones: { x: number; y: number; radius: number; telegraphTimer: number; maxTelegraph: number; kind: 'curse' | 'leap' }[] = [];
+    let nextId = 1;
+    let shadowsSummoned = 0;
+    const ctx = {
+      player,
+      enemyBullets,
+      hazardZones,
+      rng: GameMother.crearRng([0.25, 0.5, 0.75]),
+      nextEntityId: () => nextId++,
+      spawnMinion: (kind: string) => {
+        if (kind === 'shadow') shadowsSummoned += 1;
+      },
+      onPhaseTwo: () => undefined
+    };
+
+    // Act 1: Tejedora en Fase 1 recorre curse (step 0) y teleport + 4 sombras (step 1)
+    const weaver = createEnemyForWave(200, 840, 160, 0, 22, GameMother.crearRng([0.5]), true, 0, 'eclipse_weaver');
+    weaver.bossPhase = 1;
+    weaver.dashTimer = 0.01;
+    for (let i = 0; i < 35; i++) updateUniqueBossAI(weaver, 0.05, -1, 0, 1, ctx);
+    weaver.bossPunishTimer = 0;
+    weaver.dashTimer = 0.01;
+    for (let i = 0; i < 35; i++) updateUniqueBossAI(weaver, 0.05, -1, 0, 1, ctx);
+
+    // Assert 1
+    expect(hazardZones.filter((z) => z.kind === 'curse').length).toBe(3);
+    expect(shadowsSummoned).toBe(4);
+
+    // Act 2: Heraldo en Fase 2 recorre los 3 pasos (cross + maldiciones, doble dash, spiral)
+    enemyBullets.length = 0;
+    const herald = createEnemyForWave(300, 1110, 180, 0, 25, GameMother.crearRng([0.5]), true, 0, 'night_herald');
+    herald.hp = Math.round(herald.maxHp * 0.4);
+    for (let cycle = 0; cycle < 3; cycle++) {
+      herald.bossPunishTimer = 0;
+      herald.dashTimer = 0.01;
+      for (let i = 0; i < 65; i++) updateUniqueBossAI(herald, 0.05, -1, 0, 1, ctx);
+    }
+
+    // Assert 2: cruz (8) + dash + espiral (10) acotados por MAX_BOSS_ENEMY_BULLETS (26)
+    expect(herald.bossPhase).toBe(2);
+    expect(enemyBullets.length).toBeGreaterThanOrEqual(18);
+    expect(enemyBullets.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
+    expect(hazardZones.filter((z) => z.kind === 'curse').length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('updateUniqueBossAI_VigiaFase1YTopeDeBalas_EjecutaAbanicoSimpleYRespetaCap', () => {
+    // Arrange
+    const player = GameMother.crearPlayer({ x: 0, y: 0 });
+    const enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[] = [];
+    let nextId = 1;
+    const ctx = {
+      player,
+      enemyBullets,
+      hazardZones: [],
+      rng: GameMother.crearRng([0.5]),
+      nextEntityId: () => nextId++,
+      spawnMinion: () => undefined,
+      onPhaseTwo: () => undefined
+    };
+    const watcher = createEnemyForWave(400, 240, 200, 0, 12, GameMother.crearRng([0.5]), true, 0, 'abyssal_watcher');
+    watcher.dashTimer = 0.01;
+
+    // Act 1: Fase 1 step 0 -> abanico de 5 orbes
+    for (let i = 0; i < 20; i++) updateUniqueBossAI(watcher, 0.05, -1, 0, 1, ctx);
+    expect(enemyBullets.length).toBe(5);
+
+    // Act 2: llenar pool al tope antes de step 1/2 -> nunca supera MAX_BOSS_ENEMY_BULLETS
+    while (enemyBullets.length < BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS) {
+      enemyBullets.push({ id: nextId++, x: 0, y: 0, vx: 0, vy: 0, radius: 7, life: 4, fromBoss: true });
+    }
+    watcher.bossPhase = 2;
+    watcher.bossPatternIndex = 0;
+    watcher.bossPunishTimer = 0;
+    watcher.dashTimer = 0.01;
+    for (let i = 0; i < 25; i++) updateUniqueBossAI(watcher, 0.05, -1, 0, 1, ctx);
+
+    // Assert 2
+    expect(enemyBullets.length).toBe(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
+  });
 });

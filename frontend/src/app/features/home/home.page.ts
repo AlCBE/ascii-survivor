@@ -16,9 +16,9 @@ import { ChiptuneSoundService } from '../game/audio/chiptune-sound.service';
 import { MusicService } from '../game/audio/music.service';
 import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/build-codex-panel.component';
 import { ALL_HERO_IDS, ALL_WEAPON_IDS, HERO_CATALOG, WEAPON_CATALOG } from '../game/engine/catalog';
-import { HeroId, PrimaryWeaponId } from '../game/models/game.models';
+import { EclipseForm, HeroId, PrimaryWeaponId } from '../game/models/game.models';
 import { TouchStickMode } from '../game/models/touch-config.models';
-import { getHeroPortraitDataUrl } from '../game/rendering/hero-character-renderer';
+import { getHeroPortraitDataUrl } from '../game/rendering/hero-portraits';
 import {
   DAWN_SPRITE_ATLAS,
   DAWN_SPRITE_SHEET_HEIGHT,
@@ -27,6 +27,7 @@ import {
   WEAPON_ICON_SPRITE_MAP
 } from '../game/rendering/sprite-atlas';
 import { HomeMapBackdropComponent } from './components/home-map-backdrop/home-map-backdrop.component';
+import { HeroTarotCardComponent } from './components/hero-tarot-card/hero-tarot-card.component';
 import { HomePresenter } from './presenter/home.presenter';
 
 type HomeScreenView = 'title' | 'loadout';
@@ -34,6 +35,12 @@ type HomeModalKind = 'none' | 'notes' | 'options' | 'codex';
 type HomeOptionsSubView = 'general' | 'gamepad';
 
 const LAST_LOADOUT_KEY = 'ascii_survivor_last_loadout_v1';
+
+const HERO_SHOWCASE_PORTRAITS: Partial<Record<HeroId, string>> = {
+  mage: '/ui/portraits/portrait-mage.png',
+  ishamel: '/ui/portraits/portrait-ishamel.png',
+  eclipse: '/ui/portraits/portrait-eclipse.png'
+};
 
 interface StoredLoadout {
   hero?: string;
@@ -48,6 +55,7 @@ interface StoredLoadout {
     BuildCodexPanelComponent,
     DawnIconComponent,
     GamepadMappingPanelComponent,
+    HeroTarotCardComponent,
     HomeMapBackdropComponent,
     PatchNotesModalComponent
   ],
@@ -64,6 +72,7 @@ export class HomePage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly initialLoadout = this.loadLastLoadout();
+  private hasSelectedEclipseOnce = this.initialLoadout.hero === 'eclipse';
   readonly view = signal<HomeScreenView>('title');
   readonly leavingLoadout = signal(false);
   readonly activeModal = signal<HomeModalKind>('none');
@@ -71,6 +80,7 @@ export class HomePage implements OnInit {
   readonly optionsSubView = signal<HomeOptionsSubView>('general');
   readonly selectedHero = signal<HeroId>(this.initialLoadout.hero);
   readonly selectedWeapon = signal<PrimaryWeaponId>(this.initialLoadout.weapon);
+  readonly eclipseForm = signal<EclipseForm>('angel');
 
   readonly heroes = ALL_HERO_IDS.map((id) => HERO_CATALOG[id]);
   readonly weapons = ALL_WEAPON_IDS.map((id) => WEAPON_CATALOG[id]);
@@ -91,6 +101,21 @@ export class HomePage implements OnInit {
     { id: 'fixed', label: 'FIJO' },
     { id: 'custom', label: 'LIBRE' }
   ];
+
+  heroShowcasePortraitUrl(heroId: HeroId): string | null {
+    if (heroId === 'eclipse') {
+      return this.eclipseForm() === 'angel'
+        ? '/ui/portraits/portrait-eclipse-angel.png'
+        : '/ui/portraits/portrait-eclipse-demon.png';
+    }
+    return HERO_SHOWCASE_PORTRAITS[heroId] ?? null;
+  }
+
+  onTarotFrontRevealed(): void {
+    if (this.selectedHero() === 'eclipse') {
+      this.eclipseForm.update((form) => (form === 'angel' ? 'demon' : 'angel'));
+    }
+  }
 
   heroPortraitUrl(heroId: HeroId): string | null {
     return getHeroPortraitDataUrl(heroId);
@@ -152,6 +177,13 @@ export class HomePage implements OnInit {
   }
 
   selectHero(heroId: HeroId): void {
+    if (heroId === 'eclipse') {
+      if (this.hasSelectedEclipseOnce) {
+        this.eclipseForm.update((form) => (form === 'angel' ? 'demon' : 'angel'));
+      } else {
+        this.hasSelectedEclipseOnce = true;
+      }
+    }
     this.selectedHero.set(heroId);
     this.saveLastLoadout();
   }

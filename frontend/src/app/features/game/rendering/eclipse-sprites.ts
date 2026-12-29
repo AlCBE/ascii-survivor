@@ -1,5 +1,8 @@
 import { DAWN_PALETTE, EclipseForm, PlayerState } from '../models/game.models';
 import { BALANCE_LIMITS } from '../engine/combat-balance';
+import { ECLIPSE_PORTRAIT_GRID } from './hero-portraits';
+
+export { ECLIPSE_PORTRAIT_GRID };
 
 /**
  * Paleta estricta de 5 colores oficiales (recortados de las tiras 128x72 a grilla exacta 10.5px,
@@ -396,54 +399,6 @@ const AUREL_3: readonly string[] = [
   '....VVCCCCCCCCCCCVVCCCVV..........',
   '......VVVVVVVVVVV..VVV............',
   '..................................'
-];
-
-// Retrato 52x44 para el selector del menú: Véspera izq. + Aurel der. hombro con hombro
-export const ECLIPSE_PORTRAIT_GRID: readonly string[] = [
-  '....................................................',
-  '....................................................',
-  '...................................CCCRCCC..........',
-  '..................................CC.....CC.........',
-  '...................................CCCCCCC..........',
-  '....................................................',
-  '............................VV.....VVVVVVV...V......',
-  '...........VV........V......VCV...VCCCCCCCV.VCV.....',
-  '..........VSV........VVV....VCCVVVCCCCCCCCCVCCV.....',
-  '.........VVS.VVVVVV..VSVV....VCCVCCCCCCVVVVCVCV..VV.',
-  '.........VSVVCCCCCCVVVVSV...VCCCCVCCCVVCCCCVCVV.VCV.',
-  '.........VVSVVCCCCCCCCVVVV...VCCCVCCVCCCCCCCVV..VCV.',
-  '.........VVVVVCCCCCCCCCVVCV...VVCVCVCCCCCVCCCV.VCCV.',
-  '........VCVVVCCCCCCCCCCVCCV....VGCCVCCCCVVVCCVVVCSCV',
-  '........VCCVCCCCCCCCCCCCVCCV..VCCCVCCCCVVVVVCCVCCSCV',
-  '........VCCCCCCCCCCCCCCCVCCCVVVCCCVCVVVVVVRVCCVCCCV.',
-  '.......VCCCCCCCCCCCCCCCCVCCCCVCCCVCVVVVVVVRVCCVCCV..',
-  '.......VCCCCCCVVVCCCVVCCVCCCCVCCCVCVCCCCCCCVCVCCSCV.',
-  '......VCCCCCCCVCVCCCVCCVCCCCVCCCVCCCCCCCCCCVCVSCCV..',
-  '......VCCCCCCCCCVCCCVCCVCCCCVCCCVCCCVCCCCCVCCVCSV...',
-  '.......VCCCCCCCCCCCCCCCCVSSCSVCCVCCCCVVVVVCCVSSCCV..',
-  '........VCCCCCCCCCCCCVCVVCCSSCVCCVCCCVCCGVVVSCSCV...',
-  '......VV.VVCVCVVCCCVVCV..VVSCSSVVCVCCCVCCVCVSSCV....',
-  '.....VSSV..VVVVCVVVV.V.V...VVSSVRCCVCCVVVCCRVSV.....',
-  '....VSSVSVVSVSVCSRVSVSVSV....VVCCRCVCCVCCCCVCV......',
-  '...VSSVVVVSSSVSSCGCGSVSVV...VVCCCCRVVCVCCCCVCCV.....',
-  '...VSVSVVSSSSVSSVGGVSVVVSV.VCCCCCCVVVCVCCCVCCCCVVV..',
-  '..VSVSVVSSSVVSVSGGGGVVVVVVVCVCCCCVVCRVCCCCVCCCCVCCV.',
-  '..VSVSVSSSV.VVSVGGGGVVVSVCVCCVCCV.VCCRRCCRVVCCVCVV..',
-  '..VSVVCSSV..VVSVGGGGVVVSVCCVVVCCVVCCCCCCCCV.VCVVV...',
-  '..VV.VCCVV.VVSSVGGGGVVVVCCCVVVCV.VCCCCCCCCCVVCVV....',
-  '.....VCCV.VVSSSVGGGGSV.VVVV.VVV..VCCCCCCCCCV.VV.....',
-  '......VV.VVVSSVVVVVVVSV......V..VCCCCCCCCCCV........',
-  '........VVSSSVSSSSVVVSV........VCCCCCCCCCCCV........',
-  '......VVVSSSSVSSSSSVVVSV......VCCCCCCCCCCCV.........',
-  '......VVSSSSVVVSSSSSVVSV...VVVCCCCCCCCCCCCV.........',
-  '.......VSSSVVVVVSVSSVVSV...VCCCCCCCCCCCCCCV.........',
-  '........VSVVVVVVVSVVV.V.....VCCCCCCCCCCCCCCV........',
-  '.........VVVVVV.VVVSV........VCCCCCCCCCCCCCV........',
-  '.........VVVV....VVSSVVV......VVVVCCCCCCCCCV........',
-  '..........VVVV....VSSSSV........VCVCCCCVVVV.........',
-  '...........VVV.....VSVV..........VVVVVVCCCV.........',
-  '...................VVV.................VVVV.........',
-  '....................................................'
 ];
 
 const VESPERA_4: readonly string[] = [

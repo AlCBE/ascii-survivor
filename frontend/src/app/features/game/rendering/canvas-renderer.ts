@@ -33,6 +33,12 @@ import {
 } from './mobile-aim-renderer';
 import { pixelSpriteStore } from './pixel-sprite-store';
 import {
+  drawDiegeticDashIndicator,
+  drawEclipseFatigueVignette,
+  interleavedGradientNoise,
+  smoothstep01
+} from './player-indicators-renderer';
+import {
   DAWN_SPRITE_ATLAS,
   DawnSpriteFrame,
   DawnSpriteId,
@@ -72,6 +78,7 @@ export interface RenderViewport {
   isGamepadMode?: boolean;
   touchOverlay?: TouchOverlayState;
   aimSpreadRad?: number;
+  dashMaxCooldown?: number;
 }
 
 const TELEGRAPH_LINE_DASH: number[] = [5, 5];
@@ -90,12 +97,47 @@ class DawnRenderCache {
     if (this.haloCanvas) return this.haloCanvas;
     if (typeof document === 'undefined') return null;
 
-    const size = 256;
+    const size = 512;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
     const hctx = c.getContext('2d');
     if (!hctx) return null;
+
+    if (typeof hctx.createImageData === 'function') {
+      const img = hctx.createImageData(size, size);
+      const data = img.data;
+      const half = (size - 1) * 0.5;
+      // Mezcla smoothstep con micro-dithering IGN para borrar aros de 8 bits en el halo nocturno
+      for (let y = 0; y < size; y++) {
+        const dy = (y - half) / half;
+        for (let x = 0; x < size; x++) {
+          const dx = (x - half) / half;
+          const r = Math.hypot(dx, dy);
+          const s = smoothstep01((r - 0.18) / 0.8);
+          const dither = interleavedGradientNoise(x, y) * 1.1;
+          const idx = (y * size + x) * 4;
+          if (s <= 0.12) {
+            const innerT = smoothstep01((r - 0.18) / 0.14);
+            const alpha = Math.max(0, Math.min(255, Math.round((0.05 * (1 - innerT) + 0.04 * innerT) * 255 + dither)));
+            data[idx] = Math.round(243 * (1 - innerT) + 37 * innerT);
+            data[idx + 1] = Math.round(215 * (1 - innerT) + 33 * innerT);
+            data[idx + 2] = Math.round(191 * (1 - innerT) + 48 * innerT);
+            data[idx + 3] = alpha;
+          } else {
+            const outerT = (s - 0.12) / 0.88;
+            const alpha = Math.max(0, Math.min(255, Math.round((0.04 + 0.82 * outerT) * 255 + dither)));
+            data[idx] = 37;
+            data[idx + 1] = 33;
+            data[idx + 2] = 48;
+            data[idx + 3] = r >= 0.995 ? 219 : alpha;
+          }
+        }
+      }
+      hctx.putImageData(img, 0, 0);
+      this.haloCanvas = c;
+      return c;
+    }
 
     const half = size / 2;
     const grad = hctx.createRadialGradient(half, half, half * 0.2, half, half, half);
@@ -255,7 +297,7 @@ export function renderDawnFrame(
   drawChests(ctx, state, camX, camY);
   drawEnemiesCached(ctx, state, camX, camY, width, height);
   drawSummons(ctx, state, camX, camY);
-  drawHero(ctx, state, camX, camY);
+  drawHero(ctx, state, camX, camY, viewport.dashMaxCooldown);
   drawBullets(ctx, state, camX, camY, width, height);
   drawImpactFlares(ctx, state, camX, camY);
   drawParticles(ctx, state, camX, camY);
@@ -277,6 +319,7 @@ export function renderDawnFrame(
   drawEnemyBullets(ctx, state, camX, camY);
   drawLightningArcs(ctx, state, camX, camY, height);
   drawFloatingTexts(ctx, state, camX, camY);
+  drawEclipseFatigueVignette(ctx, width, height, state);
 
   if (viewport.isTouchMode && !viewport.isGamepadMode) {
     drawTouchJoysticks(ctx, viewport.touchOverlay, state);
@@ -870,7 +913,8 @@ function drawHero(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
   camX: number,
-  camY: number
+  camY: number,
+  dashMaxCooldown?: number
 ): void {
   const p = state.player;
   const sx = p.x - camX;
@@ -899,6 +943,7 @@ function drawHero(
   drawDemonicRevolverAura(ctx, sx, sy + bob, p.aimAngle, p, state.elapsedSeconds);
   drawMageElementTelegraph(ctx, sx, sy + bob, state);
   drawNewSummonsOrbitals(ctx, state, camX, camY);
+  drawDiegeticDashIndicator(ctx, sx, sy, p, dashMaxCooldown);
 
   // Estela breve y anillo de i-frames durante el Dash estilo Hades (paleta oficial)
   if (p.dashIframesTimer > 0) {
@@ -1272,7 +1317,10 @@ function drawNightHaloFast(
   }
 
   if (halo) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(halo, left, top, diameter, diameter);
+    ctx.restore();
   }
 }
 

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamepadSettingsService } from '../../../data-access/settings/gamepad-settings.service';
-import { GamepadLike } from '../../../features/game/engine/gamepad-controller';
+import { GamepadLike } from '../../../data-access/settings/gamepad-config.models';
 import { GamepadMappingPanelComponent } from './gamepad-mapping-panel.component';
 
 function makePad(pressed: number[] = []): GamepadLike {
@@ -74,5 +74,49 @@ describe('GamepadMappingPanelComponent', () => {
     expect(service.settings().bindings.dash).toBe(0);
     expect(service.settings().stickAutoFire).toBe(true);
     vi.restoreAllMocks();
+  });
+
+  it('domClicks_RemapeoCancelacionToggleYReset_DisparanTodosLosHandlersDelTemplate', () => {
+    // Arrange
+    const pads: (Gamepad | null)[] = [makePad([5]) as unknown as Gamepad];
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => pads
+    });
+    const fixture = TestBed.createComponent(GamepadMappingPanelComponent);
+    const component = fixture.componentInstance;
+    const service = TestBed.inject(GamepadSettingsService);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+
+    // Act 1: click en botón de bind de DASH -> detecta botón ya presionado y espera liberación
+    const bindBtn = host.querySelector<HTMLButtonElement>('.gp-bind-btn');
+    bindBtn?.click();
+    fixture.detectChanges();
+    expect(component.listeningAction()).not.toBeNull();
+    component.pollCaptureForTesting([makePad([])]);
+    component.pollCaptureForTesting([makePad([6])]);
+    fixture.detectChanges();
+
+    // Act 2: abrir captura otra vez y cancelar via botón CANCELAR del banner
+    host.querySelector<HTMLButtonElement>('.gp-bind-btn')?.click();
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('.gp-cancel-btn')?.click();
+    fixture.detectChanges();
+
+    // Act 3: toggle auto-fuego y restablecer desde botones del template
+    host.querySelector<HTMLButtonElement>('.gp-toggle-btn')?.click();
+    fixture.detectChanges();
+    expect(service.settings().stickAutoFire).toBe(false);
+
+    host.querySelector<HTMLButtonElement>('.gp-reset-btn')?.click();
+    fixture.detectChanges();
+
+    // Assert: todo restablecido y listeners de conexión/desconexión no fallan
+    expect(service.settings().stickAutoFire).toBe(true);
+    expect(component.listeningAction()).toBeNull();
+    window.dispatchEvent(new Event('gamepadconnected'));
+    window.dispatchEvent(new Event('gamepaddisconnected'));
+    delete (navigator as { getGamepads?: unknown }).getGamepads;
   });
 });

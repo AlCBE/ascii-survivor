@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { UpgradeBranchId } from '../../../features/game/models/game.models';
 import { DawnIconComponent, DawnIconName } from '../dawn-icon/dawn-icon.component';
 import {
   DAWN_UPGRADE_ICON_ATLAS,
@@ -38,7 +37,7 @@ const FALLBACK_ICON_MAP: Readonly<Record<string, DawnIconName>> = {
 };
 
 /** Resuelve el emblema correspondiente a cualquiera de las 13 ramas de mejora. */
-export function resolveBranchIconId(branch: UpgradeBranchId): AnyUpgradeIconId {
+export function resolveBranchIconId(branch: string): AnyUpgradeIconId {
   return `branch_${branch}`;
 }
 

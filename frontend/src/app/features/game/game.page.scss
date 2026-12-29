@@ -72,12 +72,8 @@
   touch-action: none;
 }
 
-.hud-left,
-.hud-right {
-  pointer-events: none;
-}
-
 .hud-left {
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -111,22 +107,18 @@
   border-radius: 3px;
   letter-spacing: 0.06em;
   margin-left: 0.25rem;
+  background-color: var(--dawn-crimson);
+  color: var(--dawn-void);
 }
 
 .shield-badge {
   background-color: var(--dawn-cream);
-  color: var(--dawn-void);
 
   &--charging {
     background-color: var(--dawn-slate);
     color: var(--dawn-cream);
     border: 1px solid var(--dawn-sage);
   }
-}
-
-.empowered-badge {
-  background-color: var(--dawn-crimson);
-  color: var(--dawn-void);
 }
 
 .ammo-box {
@@ -265,6 +257,7 @@
 }
 
 .hud-right {
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -442,14 +435,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-
-  &--four {
-    gap: 0.5rem;
-
-    .upgrade-card {
-      padding: 0.68rem 0.9rem;
-    }
-  }
 }
 
 .upgrade-card {
@@ -478,35 +463,6 @@
   }
 }
 
-.upgrade-card-row {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
-.upgrade-card-art {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.upgrade-fallback-art {
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--dawn-slate);
-  border: 1.5px solid var(--dawn-sage);
-  border-radius: 4px;
-}
-
-.upgrade-card-body {
-  flex: 1;
-  min-width: 0;
-}
-
 .upgrade-head {
   display: flex;
   align-items: center;
@@ -528,12 +484,6 @@
 .upgrade-title {
   flex: 1;
   font-size: 0.95rem;
-}
-
-.upgrade-lvl {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--dawn-sage);
 }
 
 .upgrade-desc {
@@ -918,13 +868,6 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 0.6rem;
-    }
-
-    .upgrade-card-row {
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 0.45rem;
     }
 
     .upgrade-head {
