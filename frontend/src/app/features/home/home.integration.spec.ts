@@ -360,4 +360,47 @@ describe('HomePage (Integration)', () => {
     });
     httpMock.verify();
   });
+
+  it('selectHero_AlternaRetratosEnEstela_MuestraLosTresRetratosPng', () => {
+    // Arrange
+    TestBed.configureTestingModule({
+      imports: [HomePage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/health').flush(HomeMother.crearHealthStatus());
+    fixture.componentInstance.openLoadout();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Assert: Mago Errante usa retrato PNG busto
+    const mageImg = el.querySelector<HTMLImageElement>('.showcase-hero-portrait');
+    expect(mageImg).not.toBeNull();
+    expect(mageImg?.getAttribute('src')).toBe('/ui/portraits/portrait-mage.png');
+    expect(mageImg?.classList.contains('showcase-hero-portrait--dual')).toBe(false);
+
+    // Act 1: Elegir Aurel & Véspera
+    fixture.componentInstance.selectHero('eclipse');
+    fixture.detectChanges();
+
+    // Assert: Dúo usa retrato panorámico
+    const eclipseImg = el.querySelector<HTMLImageElement>('.showcase-hero-portrait');
+    expect(eclipseImg).not.toBeNull();
+    expect(eclipseImg?.getAttribute('src')).toBe('/ui/portraits/portrait-eclipse.png');
+    expect(eclipseImg?.classList.contains('showcase-hero-portrait--dual')).toBe(true);
+
+    // Act 2: Elegir Ishamel
+    fixture.componentInstance.selectHero('ishamel');
+    fixture.detectChanges();
+
+    // Assert: Ishamel usa retrato humano busto
+    const ishamelImg = el.querySelector<HTMLImageElement>('.showcase-hero-portrait');
+    expect(ishamelImg).not.toBeNull();
+    expect(ishamelImg?.getAttribute('src')).toBe('/ui/portraits/portrait-ishamel.png');
+    expect(ishamelImg?.classList.contains('showcase-hero-portrait--dual')).toBe(false);
+
+    httpMock.verify();
+  });
 });

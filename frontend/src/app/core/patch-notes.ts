@@ -19,9 +19,32 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-28',
+    title: 'Retratos Busto Pixel-Art de Héroes en el Selector',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Retratos busto pixel-art (5 colores exactos) en la estela del selector:** `Mago Errante` (`128×148`), `Ishamel` humana con vincha oscura y casaca militar con alamares crema sin banda diagonal (`128×148`), y el dúo `Aurel & Véspera` (`192×148`, halo limpio con gema `#F2506E`).',
+          '**Pipeline y guía de retratos:** añadidos `docs/PORTRAIT_STYLE_GUIDE.md`, el post-procesador determinista `scripts/process-portrait.mjs` y el respaldo de originales con fondo `#FF00FF` en `docs/references/portraits-raw/`.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Encuadre adaptable y nítido:** los retratos se anclan sobre la base de `.showcase-stele-frame` con `image-rendering: pixelated; crisp-edges;` en escritorio, móvil vertical y horizontal, respetando los sprites compactos de la grilla `6×2`.',
+          '**Cuantización más fiel en `process-portrait.mjs`:** muestreo por centro de píxel (`+0.5`), limpieza de bolsillos `#FF00FF` internos, filtro de halo magenta+crema en bordes y protección de tonos ocre/dorados para evitar manchas carmesí.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.14.2',
     date: '2026-12-26',
     title: 'Portada Gótica, Estatuas con Señal Roja y Tablilla Unificada 12+12',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'added',

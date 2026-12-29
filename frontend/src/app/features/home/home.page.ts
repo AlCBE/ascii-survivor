@@ -35,6 +35,12 @@ type HomeOptionsSubView = 'general' | 'gamepad';
 
 const LAST_LOADOUT_KEY = 'ascii_survivor_last_loadout_v1';
 
+const HERO_SHOWCASE_PORTRAITS: Partial<Record<HeroId, string>> = {
+  mage: '/ui/portraits/portrait-mage.png',
+  ishamel: '/ui/portraits/portrait-ishamel.png',
+  eclipse: '/ui/portraits/portrait-eclipse.png'
+};
+
 interface StoredLoadout {
   hero?: string;
   weapon?: string;
@@ -91,6 +97,10 @@ export class HomePage implements OnInit {
     { id: 'fixed', label: 'FIJO' },
     { id: 'custom', label: 'LIBRE' }
   ];
+
+  heroShowcasePortraitUrl(heroId: HeroId): string | null {
+    return HERO_SHOWCASE_PORTRAITS[heroId] ?? null;
+  }
 
   heroPortraitUrl(heroId: HeroId): string | null {
     return getHeroPortraitDataUrl(heroId);

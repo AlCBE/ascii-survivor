@@ -115,11 +115,12 @@ Create ONE shoulders-up 3/4 bust character portrait of a mysterious Wandering Ar
 
 ### 5.4 Prompt Listo — 2. Ishamel (`ishamel` · `128×148`)
 ```text
-Create ONE shoulders-up 3/4 bust character portrait of a fierce Draconic Military Commander woman ("Ishamel") facing slightly left, intense confident slight smirk:
-- Hair: abundant wild wavy vivid crimson hair (#F2506E) with sweeping bangs and dynamic locks flowing across one side, carved with sharp deep #252130 interior shadow shapes.
-- Face: muted sage green skin (#57705D) with a crisp angular #2B3346 shadow cutting across the cheek, jawline, and neck; fierce narrow determined eyes with tiny #F3D7BF catchlights and sharp #252130 upper lashes; tiny #F3D7BF highlight dot on cheek and lip.
-- Outfit: high-collared dark slate commander trench coat (#2B3346 with #252130 deep collar folds), sharp warm cream shoulder epaulets and collar trim/lacing (#F3D7BF), muted sage tactical sash accent (#57705D), and a single small crimson coat clasp (#F2506E).
-- Dominant Color Balance (Archetype B - Crimson Hair): ~40% crimson (#F2506E), ~30% sage (#57705D), ~15% slate (#2B3346), ~12% void (#252130), ~3% cream (#F3D7BF — strictly tiny highlights, epaulets, and collar trim).
+Create ONE shoulders-up 3/4 bust character portrait of a fierce HUMAN female military commander ("Ishamel") facing slightly left, intense confident slight smirk:
+- STRICTLY HUMAN ANATOMY: normal human ears, smooth human face and neck. ABSOLUTELY NO horns, NO scales, NO pointed/elf ears, NO reptile eyes, NO wings, NO dragon features anywhere on her body. (Her coat and hair are purely classic gothic naval/military fantasy.)
+- Hair & Headband: long lush wavy vivid crimson hair (#F2506E) swept back behind a thin dark slate headband (#2B3346/#252130), with soft side-parted crimson bangs framing her face and billowing hair locks carved with sharp #252130 interior shadow shapes.
+- Face: smooth muted sage green skin (#57705D) with a crisp angular #2B3346 shadow cutting across the brow/cheek/jaw/neck; fierce narrow determined dark eyes with tiny #F3D7BF catchlights and sharp #252130 upper lashes; tiny #F3D7BF specular dot on cheek and lip.
+- Outfit: high-collared dark slate military hussar commander coat (#2B3346 with #252130 deep collar folds), ornate warm cream shoulder epaulets, cream lapel trim, and signature horizontal cream braided frogs/lacing bars across the upper chest (#F3D7BF), plus a hint of muted sage tactical sash (#57705D) at the lower crop.
+- Dominant Color Balance (Archetype B - Crimson Hair): ~38% crimson (#F2506E), ~26% sage (#57705D), ~18% slate (#2B3346), ~13% void (#252130), ~5% cream (#F3D7BF — strictly tiny highlights, epaulets, lapel trim, and chest braiding).
 [PEGAR BLOQUE TÉCNICO COMPARTIDO]
 ```
 

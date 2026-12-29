@@ -207,7 +207,8 @@ function floodRemoveBackground(w, h, rgba, tol, removeWhite) {
       if (!touchesZero) continue;
       const p = i * 4;
       const r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
-      if (b > g + 35 && r > g + 35 && b > 140) {
+      // b > 140 protege acentos #F2506E reales (b=110) mientras elimina mezcla magenta+crema en bordes
+      if (b > g + 18 && r > g + 25 && b > 140) {
         rgba[p + 3] = 0;
       }
     }
@@ -224,7 +225,8 @@ function nearestPaletteColor(r, g, b) {
     let dg = g - c.g;
     let db = b - c.b;
     let dist = dr * dr * 0.30 + dg * dg * 0.59 + db * db * 0.11;
-    if (c.key === 'R' && r > g + 40 && r > b + 15 && sat > 55) {
+    // Exige g < 135 y brecha r-g amplia para no teñir sombras ocre/doradas de charreteras como carmesi
+    if (c.key === 'R' && g < 135 && r > g + 55 && r > b + 40 && sat > 60) {
       dist *= 0.62;
     }
     if (dist < bestDist) {
@@ -291,9 +293,9 @@ const counts = { V: 0, S: 0, G: 0, C: 0, R: 0 };
 let opaque = 0;
 
 for (let dy = 0; dy < drawH; dy++) {
-  const sy = minY + Math.min(cropH - 1, Math.floor((dy / drawH) * cropH));
+  const sy = minY + Math.min(cropH - 1, Math.floor(((dy + 0.5) / drawH) * cropH));
   for (let dx = 0; dx < drawW; dx++) {
-    const sx = minX + Math.min(cropW - 1, Math.floor((dx / drawW) * cropW));
+    const sx = minX + Math.min(cropW - 1, Math.floor(((dx + 0.5) / drawW) * cropW));
     const si = (sy * src.w + sx) * 4;
     if (src.rgba[si + 3] < 128) continue;
     const q = nearestPaletteColor(src.rgba[si], src.rgba[si + 1], src.rgba[si + 2]);

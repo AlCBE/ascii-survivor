@@ -171,7 +171,15 @@
         <div class="selector-showcase" aria-hidden="true">
           <div class="showcase-stele">
             <div class="showcase-stele-frame">
-              @if (heroSpriteStyle(selectedHero(), 6); as bigSpriteStyle) {
+              @if (heroShowcasePortraitUrl(selectedHero()); as showcasePortrait) {
+                <img
+                  class="showcase-hero-portrait"
+                  [class.showcase-hero-portrait--dual]="selectedHero() === 'eclipse'"
+                  [src]="showcasePortrait"
+                  alt=""
+                  draggable="false"
+                />
+              } @else if (heroSpriteStyle(selectedHero(), 6); as bigSpriteStyle) {
                 <span class="showcase-hero-sprite" [style]="bigSpriteStyle"></span>
               } @else if (heroPortraitUrl(selectedHero()); as bigPortraitSrc) {
                 <img class="showcase-hero-img" [src]="bigPortraitSrc" alt="" draggable="false" />

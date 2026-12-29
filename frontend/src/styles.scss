@@ -1227,6 +1227,42 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   object-fit: contain;
 }
 
+/* Retratos busto pixel-art (5 colores, estilo 20MTD) anclados sobre la base de la estela */
+.showcase-hero-portrait {
+  display: block;
+  align-self: end;
+  justify-self: center;
+  width: auto;
+  height: clamp(232px, 28vw, 296px);
+  max-width: 94%;
+  max-height: 98%;
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter:
+    drop-shadow(0 4px 0 rgba(37, 33, 48, 0.92))
+    drop-shadow(0 0 18px rgba(242, 80, 110, 0.32));
+  animation: portraitSteleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  &--dual {
+    width: 94%;
+    height: auto;
+    max-height: 96%;
+  }
+}
+
+@keyframes portraitSteleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes heroShowcaseFloat {
   0%,
   100% {
@@ -1566,6 +1602,7 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   .showcase-weapon-slab,
   .showcase-hero-sprite,
   .showcase-hero-img,
+  .showcase-hero-portrait,
   .selector-footer-bar,
   .selector-footer-bar .demon-cta.enter-night-btn::before,
   .title-stage,
@@ -1608,6 +1645,15 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   .showcase-hero-img {
     width: 120px;
     height: 120px;
+  }
+
+  .showcase-hero-portrait {
+    height: 156px;
+
+    &--dual {
+      width: auto;
+      height: 146px;
+    }
   }
 }
 
@@ -1692,5 +1738,15 @@ main.home-shell.home-shell--loadout .dawn-selector.loadout-stage {
   .showcase-hero-img {
     width: 112px;
     height: 112px;
+  }
+
+  .showcase-hero-portrait {
+    height: 132px;
+
+    &--dual {
+      width: 94%;
+      height: auto;
+      max-height: 126px;
+    }
   }
 }
