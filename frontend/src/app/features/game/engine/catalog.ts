@@ -19,7 +19,32 @@ export const HERO_CATALOG: Record<HeroId, HeroDefinition> = {
     passiveName: 'Ciclo Elemental',
     passiveDescription:
       'Cada 4.5s lanza al azar Llamaradas, Lluvia de Escarcha, Rayos rebotantes o Raíces de Naturaleza (inmoviliza comunes). Escala con Daño Elemental.',
-    accent: 'cream'
+    accent: 'cream',
+    tarot: {
+      arcanaNumeral: 'IX',
+      arcanaTitle: 'EL ERMITAÑO',
+      arcanaSymbol: '✦',
+      constellationName: 'Lanterna Obliqua',
+      cardName: 'SAEL · MAGO ERRANTE',
+      origin: 'AUL',
+      doctrineQuote: '«La magia no cobra en oro: cobra en memoria. Nunca repito la misma deuda.»',
+      gift: 'Alterna las cuatro escuelas sin perder cadencia.',
+      price: 'No elige qué escuela responde cuando la llama.',
+      bonds: [
+        {
+          label: 'Sobre Ishamel',
+          text: '«Gasta pólvora y voluntad como si la vida fuera munición de repuesto. Le reconozco el cálculo… no el precio.»'
+        }
+      ],
+      stars: [
+        { title: 'I · Tinta en el Margen', whisper: '«Lo que quemó la cátedra no era su tesis.»', tone: 'cream' },
+        { title: 'II · Taza Tibia', whisper: '«Un truco menor vale más cuando no sirve para ganar guerras.»', tone: 'sage' },
+        { title: 'III · Cuatro Deudas', whisper: '«Si alternas la escuela, ninguna borra el rostro entero.»', tone: 'sage' },
+        { title: 'IV · La Cátedra Vacía', whisper: '«Lior firmó su expulsión y conservó la silla. Justicia académica.»', tone: 'crimson' },
+        { title: 'V · El Peaje de la Cal', whisper: '«Cobrarle al muerto solo aplaza la factura.»', tone: 'cream' },
+        { title: 'VI · Cuaderno Húmedo', whisper: '«Un hombre no camina décadas al sur solo por silencio.»', tone: 'cream' }
+      ]
+    }
   },
   ishamel: {
     id: 'ishamel',
@@ -30,7 +55,32 @@ export const HERO_CATALOG: Record<HeroId, HeroDefinition> = {
     passiveName: 'Aliento Dracónico',
     passiveDescription:
       'Sus balas-dragón infligen 100% daño de bala (incluyendo rebotes) y tienen 35% de dejar un camino de fuego en el suelo (100% Daño de Invocación; aplica quemado mientras arde).',
-    accent: 'crimson'
+    accent: 'crimson',
+    tarot: {
+      arcanaNumeral: 'VIII',
+      arcanaTitle: 'LA FUERZA',
+      arcanaSymbol: '✦',
+      constellationName: 'Cinis Draconis',
+      cardName: 'ISHAMEL VAREN',
+      origin: 'KALDOR',
+      doctrineQuote: '«Un precio que no pagas tú no es estrategia: es delegar una tumba.»',
+      gift: 'Convierte sus tiros en fuego vivo y estela dracónica.',
+      price: 'El catalizador quema el calor de quien lo empuña.',
+      bonds: [
+        {
+          label: 'Sobre Véspera',
+          text: '«No pelea por gloria ni por sueldo. Con gente así basta saber hacia qué lado apunta su interés.»'
+        }
+      ],
+      stars: [
+        { title: 'I · Doble Cerrojo', whisper: '«Quien promete cuidar una puerta aprende a no dormir.»', tone: 'crimson' },
+        { title: 'II · Orden de Retirada', whisper: '«Le ordenaron salvar el vidrio. Ella miró a los vivos.»', tone: 'crimson' },
+        { title: 'III · Sal Prohibida', whisper: '«La ceniza no borra nombres: quema el miedo antes del tiro.»', tone: 'crimson' },
+        { title: 'IV · Once Regresan', whisper: '«Ningún sueldo compra a quien volvió porque tú no corriste.»', tone: 'cream' },
+        { title: 'V · Aliento Sin Sangre', whisper: '«El dragón no nació de su estirpe; nació de lo que no soltó.»', tone: 'crimson' },
+        { title: 'VI · Catre en Silencio', whisper: '«Vencer no es salir entera. Es que él vuelva a fruncir el ceño.»', tone: 'crimson' }
+      ]
+    }
   },
   eclipse: {
     id: 'eclipse',
@@ -42,7 +92,38 @@ export const HERO_CATALOG: Record<HeroId, HeroDefinition> = {
     passiveName: 'Relevo y Espalda con Espalda',
     passiveDescription:
       'Dash releva al compañero (Ángel: +1 perf. y marca Juicio +15% daño; Demonio: empuje, micro-área y marca Ceniza/lento). Llenar el Voto (100) arma 10s disparando juntos en 180° con tus efectos de bala (sin clonar invocaciones).',
-    accent: 'crimson'
+    accent: 'crimson',
+    tarot: {
+      arcanaNumeral: 'XIV',
+      arcanaTitle: 'LA TEMPLANZA',
+      arcanaSymbol: '◐',
+      constellationName: 'Vasa Dualis',
+      cardName: 'AUREL & VÉSPERA',
+      origin: 'SOCAVÓN',
+      doctrineQuote: '«Un trato roto cuesta el doble que la guerra. Una lo cobra; la otra ya lo pagó.»',
+      gift: 'Relevo y Unión 180° disparando a la vez.',
+      price: 'Compartir cabeza demasiado tiempo apaga la luz.',
+      bonds: [
+        {
+          label: 'Sobre los otros',
+          speaker: 'Véspera',
+          text: '«Se prohibió sentir y el cuerpo le inventó un dragón. Nadie engaña a una deuda tan mal.»'
+        },
+        {
+          label: 'Sobre los otros',
+          speaker: 'Aurel',
+          text: '«Reparte su olvido en cuatro bolsillos. Racional… e inútil.»'
+        }
+      ],
+      stars: [
+        { title: 'I · Pagaré Viejo', whisper: '«Véspera respeta una mala elección más que una excusa perfecta.»', tone: 'crimson' },
+        { title: 'II · Setenta Inviernos', whisper: '«Lo absurdo de los mortales es reparar la silla aunque caiga el techo.»', tone: 'crimson' },
+        { title: 'III · Sello de Relevo', whisper: '«Sera cosió dos voluntades para no perder su techo.»', tone: 'cream' },
+        { title: 'IV · Luz de Sobrecarga', whisper: '«La calma pura no hiere: te convence de soltarlo todo.»', tone: 'cream' },
+        { title: 'V · Horno a las Tres', whisper: '«Aurel vio dos hogazas sin clientes. Su informe nunca salió.»', tone: 'cream' },
+        { title: 'VI · Unión 180°', whisper: '«Cuando dejan de turnarse, la noche se queda sin excusa.»', tone: 'crimson' }
+      ]
+    }
   }
 };
 

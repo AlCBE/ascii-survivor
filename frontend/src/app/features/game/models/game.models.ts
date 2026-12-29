@@ -213,6 +213,32 @@ export interface Rng {
   next(): number;
 }
 
+export interface HeroConstellationStar {
+  title: string;
+  whisper: string;
+  tone: 'cream' | 'sage' | 'crimson';
+}
+
+export interface HeroTarotBondNote {
+  speaker?: string;
+  label: string;
+  text: string;
+}
+
+export interface HeroTarotProfile {
+  arcanaNumeral: string;
+  arcanaTitle: string;
+  arcanaSymbol: string;
+  constellationName: string;
+  cardName: string;
+  origin: string;
+  doctrineQuote: string;
+  gift: string;
+  price: string;
+  bonds: readonly HeroTarotBondNote[];
+  stars: readonly HeroConstellationStar[];
+}
+
 export interface HeroDefinition {
   id: HeroId;
   name: string;
@@ -222,6 +248,7 @@ export interface HeroDefinition {
   passiveName: string;
   passiveDescription: string;
   accent: 'cream' | 'sage' | 'crimson';
+  tarot?: HeroTarotProfile;
 }
 
 export interface PrimaryWeaponDefinition {

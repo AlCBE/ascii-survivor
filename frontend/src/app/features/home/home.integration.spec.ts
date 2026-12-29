@@ -148,10 +148,17 @@ describe('HomePage (Integration)', () => {
     shotgunBtn?.click();
     fixture.detectChanges();
 
-    // Assert: Resumen actualizado y guardado en localStorage
+    // Assert: Resumen actualizado, carta de Tarot sincronizada y guardado en localStorage
     const summaryText = el.querySelector('.loadout-summary')?.textContent ?? '';
     expect(summaryText).toContain('Ishamel');
     expect(summaryText).toContain('Escopeta Ceniza');
+    expect(el.querySelector('.tarot-arcana-title')?.textContent?.trim()).toBe('LA FUERZA');
+    expect(el.querySelector('.tarot-constellation-label')?.textContent?.trim()).toBe(
+      'Cinis Draconis'
+    );
+    el.querySelector<HTMLElement>('.tarot-scene')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.tarot-scene')?.classList.contains('is-flipped')).toBe(true);
     expect(localStorage.getItem('ascii_survivor_last_loadout_v1')).toContain('ishamel');
     expect(localStorage.getItem('ascii_survivor_last_loadout_v1')).toContain('shotgun');
 
@@ -375,31 +382,43 @@ describe('HomePage (Integration)', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    // Assert: Mago Errante usa retrato PNG busto
-    const mageImg = el.querySelector<HTMLImageElement>('.showcase-hero-portrait');
+    // Assert: Mago Errante usa retrato PNG busto en la carta de Tarot
+    const mageImg = el.querySelector<HTMLImageElement>('.tarot-portrait');
     expect(mageImg).not.toBeNull();
     expect(mageImg?.getAttribute('src')).toBe('/ui/portraits/portrait-mage.png');
-    expect(mageImg?.classList.contains('showcase-hero-portrait--dual')).toBe(false);
 
-    // Act 1: Elegir Aurel & Véspera
+    // Act 1: Elegir Aurel & Véspera por primera vez -> muestra Aurel (Ángel)
     fixture.componentInstance.selectHero('eclipse');
     fixture.detectChanges();
 
-    // Assert: Dúo usa retrato panorámico
-    const eclipseImg = el.querySelector<HTMLImageElement>('.showcase-hero-portrait');
-    expect(eclipseImg).not.toBeNull();
-    expect(eclipseImg?.getAttribute('src')).toBe('/ui/portraits/portrait-eclipse.png');
-    expect(eclipseImg?.classList.contains('showcase-hero-portrait--dual')).toBe(true);
+    const angelImg = el.querySelector<HTMLImageElement>('.tarot-portrait');
+    expect(angelImg).not.toBeNull();
+    expect(angelImg?.getAttribute('src')).toBe('/ui/portraits/portrait-eclipse-angel.png');
 
-    // Act 2: Elegir Ishamel
+    // Act 2: Girar la carta al reverso y volver al frente -> releva a Véspera (Demonio)
+    const scene = el.querySelector<HTMLElement>('.tarot-scene')!;
+    scene.click();
+    fixture.detectChanges();
+    expect(scene.classList.contains('is-flipped')).toBe(true);
+    scene.click();
+    fixture.detectChanges();
+    expect(scene.classList.contains('is-flipped')).toBe(false);
+    expect(el.querySelector<HTMLImageElement>('.tarot-portrait')?.getAttribute('src')).toBe(
+      '/ui/portraits/portrait-eclipse-demon.png'
+    );
+
+    // Act 3: Cambiar a Ishamel y volver a elegir Eclipse -> releva otra vez a Aurel
     fixture.componentInstance.selectHero('ishamel');
     fixture.detectChanges();
-
-    // Assert: Ishamel usa retrato humano busto
-    const ishamelImg = el.querySelector<HTMLImageElement>('.showcase-hero-portrait');
+    const ishamelImg = el.querySelector<HTMLImageElement>('.tarot-portrait');
     expect(ishamelImg).not.toBeNull();
     expect(ishamelImg?.getAttribute('src')).toBe('/ui/portraits/portrait-ishamel.png');
-    expect(ishamelImg?.classList.contains('showcase-hero-portrait--dual')).toBe(false);
+
+    fixture.componentInstance.selectHero('eclipse');
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLImageElement>('.tarot-portrait')?.getAttribute('src')).toBe(
+      '/ui/portraits/portrait-eclipse-angel.png'
+    );
 
     httpMock.verify();
   });
