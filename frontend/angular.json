@@ -27,7 +27,13 @@
             "assets": [
               {
                 "glob": "**/*",
-                "input": "public"
+                "input": "public",
+                "ignore": [
+                  "**/*.psd",
+                  "**/Old version/**",
+                  "**/raw/**",
+                  "**/source/**"
+                ]
               }
             ],
             "styles": [

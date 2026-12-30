@@ -1,19 +1,19 @@
 # Retratos Originales (Fondo Magenta `#FF00FF`) — Prompts e Instrucciones
 
-Respaldo de los retratos originales antes de pasar por [process-portrait.mjs](../../../scripts/process-portrait.mjs) hacia `frontend/public/ui/portraits/`. Ver las reglas completas de dirección artística en [PORTRAIT_STYLE_GUIDE.md](../../PORTRAIT_STYLE_GUIDE.md).
+Respaldo histórico de los prompts de los retratos originales. Los archivos `*-raw.jpg` ahora viven junto a cada personaje en `frontend/public/characters/<personaje>/raw/` y las salidas finales en `frontend/public/characters/<personaje>/portrait/` (ver [PORTRAIT_STYLE_GUIDE.md](../../PORTRAIT_STYLE_GUIDE.md) y [AGENTS.md](../../../AGENTS.md)).
 
 | Archivo | Héroe | Origen | Aspecto | Salida final en el juego |
 | :--- | :--- | :--- | :---: | :--- |
-| `mage-raw.jpg` | Mago Errante | Nano Banana (`gemini-nano-banana-3`) | `3:4` | `frontend/public/ui/portraits/portrait-mage.png` (`128×148`, `2024 B`) |
-| `ishamel-raw.jpg` | Ishamel (`v3`, humana, seria e imponente + retoque PSD + curva) | Nano Banana (`gemini-nano-banana-3`) + PSD | `3:4` | `frontend/public/ui/portraits/portrait-ishamel.png` (`128×148`, `4378 B`) |
-| `eclipse-raw.jpg` | Aurel & Véspera (dúo) | Nano Banana (`gemini-nano-banana-3`) | `4:3` | `frontend/public/ui/portraits/portrait-eclipse.png` (`192×148`, `4246 B`) |
+| `mage/raw/mage-raw.jpg` | Mago Errante | Nano Banana (`gemini-nano-banana-3`) | `3:4` | `frontend/public/characters/mage/portrait/portrait-mage.png` (`128×148`, `2126 B`) |
+| `ishamel/raw/ishamel-raw.jpg` | Ishamel (`v3`, humana, seria e imponente + retoque PSD + curva) | Nano Banana (`gemini-nano-banana-3`) + PSD | `3:4` | `frontend/public/characters/ishamel/portrait/portrait-ishamel.png` (`128×148`, `4378 B`) |
+| `eclipse/raw/eclipse-raw.jpg` | Aurel & Véspera (dúo) | Nano Banana (`gemini-nano-banana-3`) | `4:3` | `frontend/public/characters/eclipse/portrait/portrait-eclipse.png` (`192×148`, `4246 B`) |
 
 ## Flujo Común de Post-Proceso
 
 1. Si el archivo original es `.jpg`, convertir primero a `.png` sin pérdida (p. ej. con `System.Drawing` en PowerShell):
    ```powershell
    Add-Type -AssemblyName System.Drawing
-   $img = [System.Drawing.Image]::FromFile('docs/references/portraits-raw/<archivo>.jpg')
+   $img = [System.Drawing.Image]::FromFile('frontend/public/characters/<personaje>/raw/<archivo>.jpg')
    $img.Save('<archivo>.png', [System.Drawing.Imaging.ImageFormat]::Png)
    $img.Dispose()
    ```
@@ -27,7 +27,7 @@ Respaldo de los retratos originales antes de pasar por [process-portrait.mjs](..
 - **Parámetros:** `AspectRatio: "3:4"` · `ImageName: "wandering_arcanist_portrait"`
 - **Comando de post-proceso:**
   ```powershell
-  node scripts/process-portrait.mjs mage-raw.png frontend/public/ui/portraits/portrait-mage.png --width 128 --height 148
+  node scripts/process-portrait.mjs mage-raw.png frontend/public/characters/mage/portrait/portrait-mage.png --width 128 --height 148
   ```
 - **Notas:** El muestreo por centro de píxel (`+0.5`) en `process-portrait.mjs` preservó la línea de boca, las cejas y los brillos crema/carmesí de los ojos. Sin retoques manuales.
 
@@ -64,7 +64,7 @@ STYLE & TECHNICAL CONSTRAINTS (STRICT):
 - **Parámetros:** `AspectRatio: "3:4"` · `ImageName: "ishamel_human_portrait_v3"`
 - **Comando de post-proceso:**
   ```powershell
-  node scripts/process-portrait.mjs ishamel-raw.png frontend/public/ui/portraits/portrait-ishamel.png --width 128 --height 148
+  node scripts/process-portrait.mjs ishamel-raw.png frontend/public/characters/ishamel/portrait/portrait-ishamel.png --width 128 --height 148
   ```
 - **Notas y métricas:** `128×148` · `4378 B` · `opaco=60.0%` · `5` colores exactos · `alfa_binario=100%`. Sin banda diagonal verde, retoque manual desde `portrait-ishamel.psd` (`(1)` con bandas de brillo limpias en el flequillo/cabello y `8` px `#000000` normalizados a `#252130`) y recorte curvo elíptico inferior (`cx=64, cy=114, rx=58, ry=29.8`, `542` px) igualado a `Mago Errante`, `Aurel` y `Véspera`.
 - **Por qué se descartaron borradores previos:**
@@ -98,7 +98,7 @@ STYLE & TECHNICAL CONSTRAINTS (STRICT):
 - **Parámetros:** `AspectRatio: "4:3"` · `ImageName: "vespera_aurel_dual_portrait"`
 - **Comando de post-proceso:**
   ```powershell
-  node scripts/process-portrait.mjs eclipse-raw.png frontend/public/ui/portraits/portrait-eclipse.png --width 192 --height 148
+  node scripts/process-portrait.mjs eclipse-raw.png frontend/public/characters/eclipse/portrait/portrait-eclipse.png --width 192 --height 148
   ```
 - **Notas:** `process-portrait.mjs` eliminó automáticamente el `#FF00FF` encerrado dentro del halo de Aurel (sin perforar la gema `#F2506E`) y limpió el halo de borde 1px magenta+crema (`b > 140`) en la punta del ala izquierda.
 

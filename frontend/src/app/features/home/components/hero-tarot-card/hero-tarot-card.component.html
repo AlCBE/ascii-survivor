@@ -97,13 +97,18 @@
           }
         </svg>
 
-        @if (portraitUrl(); as src) {
-          <img
-            class="tarot-portrait"
-            [src]="src"
-            [alt]="portraitAlt()"
-            draggable="false"
-          />
+        @if (portraitUrl(); as url) {
+          @for (src of [url]; track src) {
+            <img
+              class="tarot-portrait"
+              width="128"
+              height="148"
+              decoding="sync"
+              [src]="src"
+              [alt]="portraitAlt()"
+              draggable="false"
+            />
+          }
         } @else if (fallbackSpriteStyle(); as spriteStyle) {
           <span class="tarot-sprite-fallback" [style]="spriteStyle"></span>
         } @else if (fallbackPortraitUrl(); as altSrc) {
