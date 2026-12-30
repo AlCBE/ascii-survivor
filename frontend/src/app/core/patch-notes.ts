@@ -19,9 +19,32 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-29',
+    title: 'Ishamel v3 Retocada, Retratos Nivelados y Móvil Sin Scroll',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Nuevo retrato de Ishamel (`v3` + retoque PSD):** rostro serio e imponente con mirada carmesí `#F2506E`, bandas de brillo limpias en el cabello, `5` colores exactos y **recorte curvo elíptico inferior** igualado a `Mago Errante`, `Aurel` y `Véspera`.',
+          '**Escala uniforme en las cartas de tarot (`--portrait-scale`):** compensación CSS sin tocar píxeles (`Mago 1.00`, `Ishamel 0.86`, `Aurel 1.05`, `Véspera 1.07`) para que todos los retratos compartan ancho de hombros y altura de ojos.',
+          '**Selector de personajes y armas móvil sin scroll:** en vertical (`portrait`) y horizontal (`landscape`) todo entra en `100dvh`, con **carrusel horizontal de 1 fila y flechas pixel-art `<` / `>`** (íconos completos sin recortes), **márgenes seguros `env(safe-area-inset-*)`** para pantallas curvas/cámaras, botón **`VOLVER`** centrado y **`ENTRAR A LA NOCHE`** alineado bajo la columna derecha.'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          '**Marco de monstruos con señal roja en móvil vertical (`Vertical A-1`):** corregido el recorte vertical provocado por `width: 32vw` + `object-fit: cover` sobre los sprites `90×180`; ahora preserva la proporción curva `1:2` (`56vw`, `-16vw`, fade suave arriba y abajo), manteniendo el diseño horizontal intacto.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.14.3',
     date: '2026-12-28',
     title: 'Retratos Busto Pixel-Art de Héroes en el Selector',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'added',

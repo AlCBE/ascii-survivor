@@ -91,30 +91,48 @@
               <span class="selector-section-label">PERSONAJES</span>
               <span class="tablet-counter">{{ heroes.length }}/{{ maxRosterSlots }}</span>
             </div>
-            <div class="tablet-slot-grid" role="radiogroup" aria-label="Personaje">
-              @for (hero of heroes; track hero.id) {
-                <button
-                  type="button"
-                  class="tablet-slot hero-pick-card"
-                  [class.tablet-slot--active]="selectedHero() === hero.id"
-                  [attr.aria-pressed]="selectedHero() === hero.id"
-                  [attr.aria-label]="hero.name"
-                  [attr.title]="hero.name + ' · ' + hero.title"
-                  (click)="selectHero(hero.id)"
-                >
-                  @if (heroSpriteStyle(hero.id, 2); as spriteStyle) {
-                    <span class="tablet-slot-sprite tablet-slot-sprite--fit" [style]="spriteStyle"></span>
-                  } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
-                    <img class="tablet-slot-img" [src]="portraitSrc" alt="" draggable="false" />
-                  } @else {
-                    <span>{{ hero.tag }}</span>
-                  }
-                  <span class="sr-only">{{ hero.name }}</span>
-                </button>
-              }
-              @for (_ of emptyHeroSlots; track $index) {
-                <div class="tablet-slot tablet-slot--empty" aria-hidden="true"></div>
-              }
+            <div class="tablet-slot-strip">
+              <button
+                type="button"
+                class="tablet-scroll-btn tablet-scroll-btn--prev"
+                aria-label="Desplazar personajes a la izquierda"
+                (click)="scrollSlotRow('heroes', -1)"
+              >
+                <app-dawn-icon name="chevron_right" tone="cream" [size]="12" class="icon-flip-x" />
+              </button>
+              <div #heroSlotRow class="tablet-slot-grid" role="radiogroup" aria-label="Personaje">
+                @for (hero of heroes; track hero.id) {
+                  <button
+                    type="button"
+                    class="tablet-slot hero-pick-card"
+                    [class.tablet-slot--active]="selectedHero() === hero.id"
+                    [attr.aria-pressed]="selectedHero() === hero.id"
+                    [attr.aria-label]="hero.name"
+                    [attr.title]="hero.name + ' · ' + hero.title"
+                    (click)="selectHero(hero.id)"
+                  >
+                    @if (heroSpriteStyle(hero.id, 2); as spriteStyle) {
+                      <span class="tablet-slot-sprite tablet-slot-sprite--fit" [style]="spriteStyle"></span>
+                    } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
+                      <img class="tablet-slot-img" [src]="portraitSrc" alt="" draggable="false" />
+                    } @else {
+                      <span>{{ hero.tag }}</span>
+                    }
+                    <span class="sr-only">{{ hero.name }}</span>
+                  </button>
+                }
+                @for (_ of emptyHeroSlots; track $index) {
+                  <div class="tablet-slot tablet-slot--empty" aria-hidden="true"></div>
+                }
+              </div>
+              <button
+                type="button"
+                class="tablet-scroll-btn tablet-scroll-btn--next"
+                aria-label="Desplazar personajes a la derecha"
+                (click)="scrollSlotRow('heroes', 1)"
+              >
+                <app-dawn-icon name="chevron_right" tone="cream" [size]="12" />
+              </button>
             </div>
           </div>
 
@@ -123,24 +141,42 @@
               <span class="selector-section-label">ARMAS</span>
               <span class="tablet-counter">{{ weapons.length }}/{{ maxRosterSlots }}</span>
             </div>
-            <div class="tablet-slot-grid" role="radiogroup" aria-label="Arma principal">
-              @for (weapon of weapons; track weapon.id) {
-                <button
-                  type="button"
-                  class="tablet-slot weapon-pick-card"
-                  [class.tablet-slot--active]="selectedWeapon() === weapon.id"
-                  [attr.aria-pressed]="selectedWeapon() === weapon.id"
-                  [attr.aria-label]="weapon.name"
-                  [attr.title]="weapon.name + ' · DMG ' + weapon.damage"
-                  (click)="selectWeapon(weapon.id)"
-                >
-                  <span class="tablet-slot-sprite weapon-pixel-sprite" [style]="weaponSpriteStyle(weapon.id, 1)"></span>
-                  <span class="sr-only">{{ weapon.name }}</span>
-                </button>
-              }
-              @for (_ of emptyWeaponSlots; track $index) {
-                <div class="tablet-slot tablet-slot--empty" aria-hidden="true"></div>
-              }
+            <div class="tablet-slot-strip">
+              <button
+                type="button"
+                class="tablet-scroll-btn tablet-scroll-btn--prev"
+                aria-label="Desplazar armas a la izquierda"
+                (click)="scrollSlotRow('weapons', -1)"
+              >
+                <app-dawn-icon name="chevron_right" tone="cream" [size]="12" class="icon-flip-x" />
+              </button>
+              <div #weaponSlotRow class="tablet-slot-grid" role="radiogroup" aria-label="Arma principal">
+                @for (weapon of weapons; track weapon.id) {
+                  <button
+                    type="button"
+                    class="tablet-slot weapon-pick-card"
+                    [class.tablet-slot--active]="selectedWeapon() === weapon.id"
+                    [attr.aria-pressed]="selectedWeapon() === weapon.id"
+                    [attr.aria-label]="weapon.name"
+                    [attr.title]="weapon.name + ' · DMG ' + weapon.damage"
+                    (click)="selectWeapon(weapon.id)"
+                  >
+                    <span class="tablet-slot-sprite weapon-pixel-sprite" [style]="weaponSpriteStyle(weapon.id, 1)"></span>
+                    <span class="sr-only">{{ weapon.name }}</span>
+                  </button>
+                }
+                @for (_ of emptyWeaponSlots; track $index) {
+                  <div class="tablet-slot tablet-slot--empty" aria-hidden="true"></div>
+                }
+              </div>
+              <button
+                type="button"
+                class="tablet-scroll-btn tablet-scroll-btn--next"
+                aria-label="Desplazar armas a la derecha"
+                (click)="scrollSlotRow('weapons', 1)"
+              >
+                <app-dawn-icon name="chevron_right" tone="cream" [size]="12" />
+              </button>
             </div>
           </div>
 

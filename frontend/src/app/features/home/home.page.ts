@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
   computed,
   inject,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { TouchSettingsService } from '../../data-access/settings/touch-settings.service';
@@ -70,6 +72,9 @@ export class HomePage implements OnInit {
   readonly touchSettings = inject(TouchSettingsService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly heroSlotRow = viewChild<ElementRef<HTMLElement>>('heroSlotRow');
+  readonly weaponSlotRow = viewChild<ElementRef<HTMLElement>>('weaponSlotRow');
 
   private readonly initialLoadout = this.loadLastLoadout();
   private hasSelectedEclipseOnce = this.initialLoadout.hero === 'eclipse';
@@ -167,6 +172,14 @@ export class HomePage implements OnInit {
       this.view.set('title');
       this.leavingLoadout.set(false);
     }, 300);
+  }
+
+  scrollSlotRow(kind: 'heroes' | 'weapons', direction: -1 | 1): void {
+    const rowEl = (kind === 'heroes' ? this.heroSlotRow() : this.weaponSlotRow())?.nativeElement;
+    if (!rowEl) {
+      return;
+    }
+    rowEl.scrollBy({ left: direction * 176, behavior: 'smooth' });
   }
 
   private clearLoadoutExitTimer(): void {
