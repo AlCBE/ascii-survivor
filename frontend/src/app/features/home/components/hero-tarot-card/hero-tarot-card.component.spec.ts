@@ -15,7 +15,7 @@ describe('HeroTarotCardComponent', () => {
   it('render_HeroeConTarot_MuestraArcanoConstelacionYDoctrinaEnElFrente', () => {
     // Arrange
     fixture.componentRef.setInput('hero', HERO_CATALOG.mage);
-    fixture.componentRef.setInput('portraitUrl', '/ui/portraits/portrait-mage.png');
+    fixture.componentRef.setInput('portraitUrl', '/characters/mage/portrait/portrait-mage.png');
 
     // Act
     fixture.detectChanges();
@@ -29,7 +29,7 @@ describe('HeroTarotCardComponent', () => {
     );
     expect(el.querySelector('.tarot-quote')?.textContent).toContain('cobra en memoria');
     expect(el.querySelector<HTMLImageElement>('.tarot-portrait')?.getAttribute('src')).toBe(
-      '/ui/portraits/portrait-mage.png'
+      '/characters/mage/portrait/portrait-mage.png'
     );
     expect(el.querySelectorAll('.star-node').length).toBe(6);
     expect(el.querySelector('.tarot-scene')?.classList.contains('is-flipped')).toBe(false);

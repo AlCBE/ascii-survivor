@@ -29,7 +29,7 @@ Se analizaron píxel por píxel los 13 PNG guardados en [docs/references/20mtd-c
 
 ## 2. Reglas Estrictas de Paleta (5 Colores Exactos — Cero Excepciones)
 
-Todos los retratos finales en `frontend/public/ui/portraits/` deben contener **únicamente** estos 5 colores hex + alfa binario (`0` o `255`):
+Todos los retratos finales en `frontend/public/characters/<personaje>/portrait/` deben contener **únicamente** estos 5 colores hex + alfa binario (`0` o `255`):
 
 | Token | Hex | Rol Obligatorio en Retratos | Qué NO hacer |
 | :--- | :---: | :--- | :--- |
@@ -137,7 +137,7 @@ Create ONE wide shoulders-up DUAL bust portrait showing two inseparable women si
 
 ## 6. Post-Proceso Automático (`scripts/process-portrait.mjs`)
 
-**Ningún PNG crudo va directo a `frontend/public/ui/portraits/`.** Todo retrato pasa por:
+**Ningún PNG crudo va directo a `frontend/public/characters/<personaje>/portrait/`.** Todo retrato pasa por:
 
 ```powershell
 node scripts/process-portrait.mjs <entrada.png> <salida.png> --width 128 --height 148

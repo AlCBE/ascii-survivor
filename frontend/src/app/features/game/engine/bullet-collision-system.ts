@@ -183,12 +183,32 @@ function applyBulletHit(
   const predatorMult = bullet.fromGhost ? resolvePredatorEchoMultiplier(state, enemy) : 1;
   const angelVulnMult =
     enemy.angelMarkTimer > 0 ? 1 + BALANCE_LIMITS.ECLIPSE_ANGEL_VULN_BONUS : 1;
-  const appliedDamage = Math.max(
-    1,
-    Math.round(bullet.damage * pierceBonusMult * predatorMult * angelVulnMult)
-  );
+  const speed = Math.hypot(bullet.vx, bullet.vy) || 1;
+  // Escudo frontal del Bastión: reduce 50% solo daño directo frontal no perforante
+  let shieldBlocked = false;
+  if (
+    enemy.kind === 'bastion' &&
+    !bullet.fromGhost &&
+    !bullet.isFireball &&
+    bullet.pierce <= 1
+  ) {
+    const faceX = p.x - enemy.x;
+    const faceY = p.y - enemy.y;
+    const faceLen = Math.hypot(faceX, faceY) || 1;
+    const incDot = (-(bullet.vx / speed) * (faceX / faceLen)) + (-(bullet.vy / speed) * (faceY / faceLen));
+    if (incDot > BALANCE_LIMITS.BASTION_SHIELD_DOT_THRESHOLD) {
+      shieldBlocked = true;
+    }
+  }
+  const rawDamage =
+    bullet.damage * pierceBonusMult * predatorMult * angelVulnMult *
+    (shieldBlocked ? BALANCE_LIMITS.BASTION_FRONTAL_DAMAGE_FACTOR : 1);
+  const appliedDamage = Math.max(1, Math.round(rawDamage));
   enemy.hp -= appliedDamage;
   enemy.hitFlashTimer = 0.085;
+  if (shieldBlocked) {
+    enemy.attackAnimTimer = Math.max(enemy.attackAnimTimer, 0.28);
+  }
 
   if (bullet.eclipseTag) {
     applyEclipseBulletEffects(
@@ -336,8 +356,16 @@ function applyBulletHit(
     enemy.hp = 0;
   }
 
-  const kbFactor = enemy.isBoss ? 0.18 : enemy.kind === 'brute' ? 0.45 : 1;
-  const speed = Math.hypot(bullet.vx, bullet.vy) || 1;
+  const kbFactor =
+    enemy.isBoss
+      ? 0.18
+      : enemy.kind === 'bastion'
+        ? 0.28
+        : enemy.kind === 'brute'
+          ? 0.45
+          : enemy.kind === 'hound'
+            ? 1.05
+            : 1;
   enemy.x += (bullet.vx / speed) * bullet.knockback * kbFactor;
   enemy.y += (bullet.vy / speed) * bullet.knockback * kbFactor;
 
@@ -346,7 +374,11 @@ function applyBulletHit(
     enemy.x,
     enemy.y - enemy.radius - 4,
     `${appliedDamage}`,
-    bullet.isEmpowered ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream
+    shieldBlocked
+      ? DAWN_PALETTE.sage
+      : bullet.isEmpowered
+        ? DAWN_PALETTE.crimson
+        : DAWN_PALETTE.cream
   );
   if (bullet.isEmpowered) {
     spawnParticles(state, rng, bullet.x, bullet.y, DAWN_PALETTE.crimson, 5, 135);

@@ -209,3 +209,13 @@ Toda pantalla, componente, modal, tarjeta, texto visible y efecto del Canvas deb
    - **Paridad Vertical / Horizontal:** toda nueva vista o modal debe soportar escritorio, móvil vertical y móvil horizontal (incluido `.arena-shell--virtual-landscape`) sin cortes ni desbordes, usando scroll interno controlado (`max-height: 88dvh–92dvh`) y distribución horizontal de cartas cuando la altura es baja.
    - **Navegación coherente en modales:** todo modal secundario (Notas de Parche, Códice, Controles) debe ofrecer cierre explícito, soporte de `Escape` jerárquico (sin reanudar la partida de golpe si se abrió desde Pausa) y no dejar teclas ni punteros trabados.
    - **Rendimiento de UI:** usar `ChangeDetectionStrategy.OnPush` en componentes de UI/modales y mantener cada archivo `.scss` dentro del presupuesto `anyComponentStyle` de `angular.json` (`< 12 kB` sin warnings en `ng build`).
+5. **Organización de Assets de Personajes y Regla `Old version/`:**
+   - Todo recurso gráfico de personaje vive centralizado por personaje y propósito bajo `frontend/public/characters/<personaje>/` (con subformas anidadas cuando aplique, ej. `eclipse/angel/` y `eclipse/demon/`):
+     - `portrait/` → retrato PNG activo usado en runtime.
+     - `icon/` → ícono PNG de cinta de selección (si aplica).
+     - `sprites/` → futuros sprites PNG (los `*-sprites.ts` compilados permanecen en `frontend/src/app/features/game/rendering/`).
+     - `source/` → archivos editables (`.psd`).
+     - `raw/` → originales crudos (`*-raw.jpg`).
+     - `Old version/` → histórico obligatorio de versiones anteriores (`*_v1.png`, `*_v2.png`, etc.).
+   - **Regla obligatoria al reemplazar imágenes:** antes de sobrescribir cualquier imagen de personaje, respaldar siempre la versión saliente en su carpeta `Old version/` con sufijo incremental, sin eliminar versiones previas ni dejar duplicados sueltos en la raíz.
+   - `frontend/angular.json` excluye `**/*.psd`, `**/Old version/**`, `**/raw/**` y `**/source/**` del build (`dist/` / Netlify) para mantener el deploy liviano sin sacrificar orden local.

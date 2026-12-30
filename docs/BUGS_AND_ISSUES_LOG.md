@@ -15,6 +15,16 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-27] Manchas en pies de `Bruto`/`Bastión`, barra verde flotante en bloqueo y charco/telegrafiado engañosos en `Lamprea Abisal`
+- **Síntoma:** En `F2` y `SLAM`, `Bruto` y `Bastión` mostraban bloques oscuros bajo los pies; el `Bastión` en bloqueo mostraba una barra verde flotante sobre el escudo; `brute-strip-4f.png` contenía 3 píxeles `#F2506E` sueltos; y la explosión `leech_burst` de la `Lamprea Abisal` mostraba un aviso elíptico poco claro y dejaba un charco cuadrado en el suelo.
+- **Causa raíz:** `drawStepDustFx` y rects estáticos de `SLAM` en `enemy-motion-renderer.ts` producían bloques duros; `bastion` dibujaba un rectángulo verde suelto al bloquear; el muestreo de `brute` dejó 3 puntos carmesí aislados; y `leech_burst` reutilizaba la onda circular genérica y 2 rectángulos anidados para el charco.
+- **Solución:**
+  - `enemy-motion-renderer.ts` y `enemy-ground-vfx.ts`: eliminados bloques de pies y barra verde flotante del `Bastión`, reemplazados por partículas pixel-art de polvo, tierra y piedras rebotando (`emitOrganicPuddle` de 16 celdas irregulares + `burstFlashes`).
+  - `enemy-ai-system.ts` y `canvas-renderer.ts`: omitida la onda circular genérica para `leech_burst` y sustituido el aviso por círculo exacto `r = 60 px` con anillo progresivo, contorno punteado y 4 marcas `#F3D7BF`.
+  - `brute-strip-4f.png` y `scripts/process-enemy-strip.mjs`: cerrados bolsones magenta y limpiados 3 píxeles huérfanos `#F2506E`.
+  - `eclipse-weaver-strip-5f.png`: promovida la edición `(2)` del usuario (4 brazos consistentes en los 5 frames), ajustados `29` px casi-iguales a los 5 colores exactos (`0` semi-alfa) e integrada vía `boss-strip-store.ts`.
+- **Verificación:** `ng build` OK y `43/43` archivos / `253/253` tests en verde (`enemy-ground-vfx.spec.ts`, `enemy-motion-renderer.spec.ts`, `enemy-strip-store.spec.ts`, `boss-strip-store.spec.ts`).
+
 ### [FIXED-26] Marco curvo de monstruos aplastado en vertical, selector móvil con scroll y escala dispar entre retratos de tarot
 - **Síntoma:** En móvil vertical, los laterales de monstruos (`horde-edge-left/right.png`) se veían como columnas verticales rectas en lugar de mantener el arco curvo; el selector de personajes requería hacer scroll tanto en móvil vertical como en horizontal; e `Ishamel` lucía más grande/recta abajo que `Mago Errante`, `Aurel` y `Véspera`.
 - **Causa raíz:** `@media (max-width: 640px)` forzaba `width: 32vw` con `height: 100dvh` y `object-fit: cover` sobre sprites `90×180` (`1:2`), recortando la curva interna; las alturas fijas del selector (`tarot-scene: 504px` + grillas `4×3` en vertical / `310px` + grillas apiladas en horizontal) superaban `100dvh`; e `ishamel_v3` salió con corte recto abajo y hombros `109 px` (vs `86–92 px` en los demás retratos).

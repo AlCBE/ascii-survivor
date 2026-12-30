@@ -48,6 +48,33 @@ const BLUEPRINTS: Record<EnemyKind, EnemyBlueprint> = {
     shootInterval: 0,
     isRanged: false
   },
+  hound: {
+    kind: 'hound',
+    baseHp: 16,
+    speed: 138,
+    radius: 12,
+    xpValue: 7,
+    shootInterval: 0,
+    isRanged: false
+  },
+  abyssal_leech: {
+    kind: 'abyssal_leech',
+    baseHp: 34,
+    speed: 86,
+    radius: 14,
+    xpValue: 12,
+    shootInterval: 0,
+    isRanged: false
+  },
+  bastion: {
+    kind: 'bastion',
+    baseHp: 140,
+    speed: 52,
+    radius: 22,
+    xpValue: 30,
+    shootInterval: 0,
+    isRanged: false
+  },
   boss: {
     kind: 'boss',
     baseHp: 720,
@@ -99,11 +126,14 @@ const WAVE_STAGES: readonly WaveStage[] = [
 /**
  * Mantiene la proporción de tiradores acotada (<= 25% de la oleada y <= 12 vivos)
  * para evitar saturación de proyectiles ("sopa de balas" — GAME_BALANCE_GUIDE §2.2.1).
+ * Además integra los nuevos arquetipos melee/hazard por Acto (Lamprea 06:00+, Bastión 09:00+).
  */
 export function chooseWaveEnemyKind(
   elapsedSeconds: number,
   rng: Rng,
-  activeRangedCount = 0
+  activeRangedCount = 0,
+  activeLeechCount = 0,
+  activeBastionCount = 0
 ): EnemyKind {
   const stage =
     WAVE_STAGES.find((entry) => elapsedSeconds < entry.maxElapsedSeconds) ??
@@ -114,41 +144,73 @@ export function chooseWaveEnemyKind(
   if (canSpawnRanged && roll >= stage.rangedMinRoll) {
     return roll >= stage.cultistMinRoll ? 'cultist' : 'eyebat';
   }
+
+  // Bastión del Umbral (09:00+): tanque con escudo frontal, tope estricto 5 vivos
+  if (elapsedSeconds >= 540 && activeBastionCount < BALANCE_LIMITS.MAX_ACTIVE_BASTIONS) {
+    const bastionChance = elapsedSeconds >= 840 ? 0.08 : 0.05;
+    if (roll < bastionChance) {
+      return 'bastion';
+    }
+  }
+
+  // Lamprea Abisal (06:00+): parásito que telegrafía explosión al morir, tope 10 vivos
+  if (elapsedSeconds >= 360 && activeLeechCount < BALANCE_LIMITS.MAX_ACTIVE_LEECHES) {
+    const bastionWindow = elapsedSeconds >= 540 ? (elapsedSeconds >= 840 ? 0.08 : 0.05) : 0;
+    const leechChance = elapsedSeconds >= 720 ? 0.14 : 0.1;
+    if (roll >= bastionWindow && roll < bastionWindow + leechChance) {
+      return 'abyssal_leech';
+    }
+  }
+
   return roll >= stage.bruteMinRoll ? 'brute' : 'shadow';
 }
 
-export function createEnemyForWave(
-  id: number,
+/**
+ * Determina si aparece una manada flanqueadora de Sabuesos (máx. 1 manada por tick de oleada).
+ */
+export function getHoundPackSize(
   elapsedSeconds: number,
-  playerX: number,
-  playerY: number,
+  rng: Rng,
+  activeHoundCount: number
+): number {
+  if (elapsedSeconds < 120 || activeHoundCount >= BALANCE_LIMITS.MAX_ACTIVE_HOUNDS) {
+    return 0;
+  }
+  const chance = elapsedSeconds >= 720 ? 0.22 : elapsedSeconds >= 300 ? 0.18 : 0.12;
+  if (rng.next() >= chance) {
+    return 0;
+  }
+  const desiredSize = elapsedSeconds >= 300 ? 3 : 2;
+  return Math.min(desiredSize, BALANCE_LIMITS.MAX_ACTIVE_HOUNDS - activeHoundCount);
+}
+
+export function createEnemyWithKind(
+  id: number,
+  kind: EnemyKind,
+  elapsedSeconds: number,
+  x: number,
+  y: number,
   playerLevel: number,
   rng: Rng,
   isBoss = false,
-  activeRangedCount = 0,
   bossArchetype?: BossArchetypeId
 ): EnemyState {
-  const kind: EnemyKind = isBoss
-    ? 'boss'
-    : chooseWaveEnemyKind(elapsedSeconds, rng, activeRangedCount);
   const bp = BLUEPRINTS[kind];
-
-  const angle = rng.next() * Math.PI * 2;
-  const dist = 460 + rng.next() * 140;
   const timeScale = calculateEnemyHpScale(elapsedSeconds);
   // Escalado moderado por nivel (0.07 en vez de 0.12) para evitar Jefes esponja en Nvl 26-28
   const bossLevelScale = isBoss ? 1 + playerLevel * 0.07 : 1;
   const maxHp = Math.round(bp.baseHp * timeScale * bossLevelScale);
 
-  // Velocidad enemiga acotada para garantizar esquiva y kiting justo
-  const maxCommonSpeed = BALANCE_LIMITS.BASE_MOVE_SPEED * 0.72;
+  // Velocidad enemiga acotada para garantizar esquiva y kiting justo (Sabueso tiene tope propio 165 px/s)
+  const maxCommonSpeed =
+    kind === 'hound' ? BALANCE_LIMITS.HOUND_MAX_SPEED : BALANCE_LIMITS.BASE_MOVE_SPEED * 0.72;
   const scaledSpeed = bp.speed * (1 + Math.min(0.32, elapsedSeconds / 1200));
 
   return {
     id,
     kind,
-    x: playerX + Math.cos(angle) * dist,
-    y: playerY + Math.sin(angle) * dist,
+    x,
+    y,
     vx: 0,
     vy: 0,
     hp: maxHp,
@@ -195,4 +257,41 @@ export function createEnemyForWave(
         }
       : {})
   };
+}
+
+export function createEnemyForWave(
+  id: number,
+  elapsedSeconds: number,
+  playerX: number,
+  playerY: number,
+  playerLevel: number,
+  rng: Rng,
+  isBoss = false,
+  activeRangedCount = 0,
+  bossArchetype?: BossArchetypeId,
+  activeLeechCount = 0,
+  activeBastionCount = 0
+): EnemyState {
+  const kind: EnemyKind = isBoss
+    ? 'boss'
+    : chooseWaveEnemyKind(
+        elapsedSeconds,
+        rng,
+        activeRangedCount,
+        activeLeechCount,
+        activeBastionCount
+      );
+  const angle = rng.next() * Math.PI * 2;
+  const dist = 460 + rng.next() * 140;
+  return createEnemyWithKind(
+    id,
+    kind,
+    elapsedSeconds,
+    playerX + Math.cos(angle) * dist,
+    playerY + Math.sin(angle) * dist,
+    playerLevel,
+    rng,
+    isBoss,
+    bossArchetype
+  );
 }

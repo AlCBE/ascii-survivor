@@ -1,0 +1,214 @@
+================================================================================
+ASCII SURVIVOR — GUIA DE EMPAQUETADO A PC (ELECTRON) Y PUBLICACION EN STEAM
+================================================================================
+Fecha de referencia: 2026-12-30
+Estado del repo al redactar: dev @ 9c9aa4d (v0.14.4)
+Proposito: referencia tecnica practica para empaquetar el proyecto web Angular
+           como ejecutable de PC (.exe) sin navegador y dejarlo listo para Steam.
+
+--------------------------------------------------------------------------------
+1. RESUMEN Y DECISION ESTRATEGICA
+--------------------------------------------------------------------------------
+- No hace falta reescribir el juego en Unity ni Godot para publicar en Steam PC.
+- El frontend ya compila a archivos estaticos:
+    frontend/dist/ascii-survivor-web/browser/
+- Con Electron, el resultado visual y de audio es practicamente 1 a 1 con Chrome
+  (Chromium embebido renderiza HTML, SCSS, SVG, Canvas 2D, pixel-art crisp-edges
+  y Web Audio API sin diferencias entre Windows, Linux y macOS).
+
+Comparativa rapida:
+- Electron (RECOMENDADO):
+  + Render/audio 100% consistente entre SO (mismo motor Chromium).
+  + Integracion madura con Steam (steamworks.js) y empaquetado con electron-builder.
+  - Peso base ~120-180 MB (estandar en juegos indie de Steam).
+- Tauri (alternativa liviana):
+  + Peso ~10-25 MB (usa WebView del SO: WebView2 en Windows, WebKit en macOS/Linux).
+  - Requiere probar diferencias entre WebView2 y WebKit; backend en Rust
+    (steamworks-rs).
+- Unity / Godot (solo si cambia el objetivo):
+  + Necesario principalmente para consolas (Switch, PS5, Xbox no aceptan Electron)
+    o 3D / shaders pesados.
+  - Costo alto de migracion sobre la base actual medida en el repo:
+      Total produccion frontend/src/app: 26,942 lineas (sin tests ni backend)
+        * engine/    :  7,787 lineas (TS puro -> mas facil de portar a C#)
+        * rendering/ :  8,587 lineas (Canvas 2D + matrices ASCII -> reescribir)
+        * UI/audio/otros: 10,568 lineas (HTML/SCSS/Tarot SVG/Web Audio -> rehacer)
+  - Nota: Godot 4 (~100 MB, .tscn/.tres en texto plano, sin licencia/login) es
+    mas amigable con flujos de codigo/IA que Unity (.unity/.prefab YAML con GUIDs),
+    mientras que Unity tiene ventaja nativa si el objetivo final son consolas.
+
+Caso real de referencia — Vampire Survivors (poncle):
+- 2021-2023 (explosion viral en Steam): hecho por 1 persona (Luca Galante) en
+  Phaser (HTML5/JS) empaquetado con Electron (Chromium).
+- 17 de agosto de 2023: migrado oficialmente en PC a Unity (IL2CPP C# -> C++)
+  con un equipo interno de programadores para sostener 60 FPS en late-game,
+  Steam Deck y portear de forma nativa a consolas (Switch/Xbox/PS) y movil.
+- Conclusion: primero lanzar y validar en PC/Steam con Electron; migrar de motor
+  recien si el proyecto escala a consolas y justifica equipo/tiempo.
+
+--------------------------------------------------------------------------------
+2. ESTRATEGIA DE RAMAS (NO CREAR UNA RAMA PERMANENTE "pc")
+--------------------------------------------------------------------------------
+- Evitar una rama eterna `pc`: obligaria a portar/mergear dos veces cada nuevo
+  heroe, arma, ajuste de balance o bugfix entre web y escritorio.
+- Mantener UN solo codigo base en `dev` con 2 salidas de build:
+    * frontend/ -> build web/movil (Netlify), sin cambios de baseHref.
+    * desktop/  -> wrapper Electron + electron-builder que empaqueta el dist/.
+- En Angular, aislar diferencias de PC en un unico servicio adaptador
+  (ej. DesktopBridgeService): si detecta Electron, habilita funciones de PC;
+  si corre en navegador, se comporta exactamente igual que hoy.
+- Para desarrollar la integracion si conviene abrir una rama TEMPORAL
+  (ej. feat/desktop-electron-shell) y luego mergearla a `dev`.
+
+--------------------------------------------------------------------------------
+3. ARQUITECTURA OBJETIVO (desktop/ + ADAPTACIONES MINIMAS EN frontend/)
+--------------------------------------------------------------------------------
+Estructura sugerida:
+  desktop/
+    package.json          (electron, electron-builder, scripts dist:win, etc.)
+    main.js               (ciclo de vida, protocolo app://, ventana, IPC)
+    preload.js            (API segura expuesta a window.desktopBridge)
+    build/                (icon.ico, recursos del instalador)
+
+Adaptaciones minimas en frontend/:
+  1. DesktopBridgeService (inyectable, testeable con mocks, no-op en web):
+     - isDesktop: boolean
+     - quitApp(): cerrar el ejecutable de forma limpia
+     - setDisplayMode('windowed' | 'borderless' | 'fullscreen')
+     - loadSaveData() / writeSaveData() (JSON en AppData/userData)
+  2. UI exclusiva de escritorio (oculta en web/movil):
+     - Boton "Salir al escritorio" en menu principal / opciones.
+     - Selector de modo de pantalla (Ventana / Sin bordes / Pantalla completa).
+  3. Modo 100% offline-first:
+     - Evitar errores visibles o llamadas innecesarias a /api/health cuando corre
+       en escritorio sin backend .NET (mostrar modo Offline/Local).
+  4. Pausa automatica al perder foco:
+     - Escuchar `blur` y `visibilitychange` durante /play para pausar la partida
+       si el jugador hace Alt+Tab o abre el Steam Overlay (Shift+Tab).
+  5. Persistencia lista para Steam Cloud:
+     - No depender solo de localStorage: guardar progreso, configuracion y runas
+       en un archivo JSON versionado dentro de `app.getPath('userData')` (AppData)
+       con fallback transparente a localStorage en web.
+     - Al quedar fuera de la carpeta de instalacion, actualizar el .exe nunca
+       borra las partidas del jugador.
+  6. Capa Steam desacoplada (SteamService stub no-op hasta tener AppID):
+     - Permite conectar luego logros, Cloud, Leaderboards y Rich Presence sin
+       tocar el motor de juego (engine/).
+
+--------------------------------------------------------------------------------
+4. BLINDAJE: QUE FUNCIONE SOLO COMO JUEGO Y NO COMO NAVEGADOR
+--------------------------------------------------------------------------------
+Configuracion obligatoria en Electron (main.js / preload.js / CSS):
+
+4.1 Ventana sin interfaz de navegador
+  - Menu.setApplicationMenu(null) y autoHideMenuBar: true
+    (elimina barra File / Edit / View / Help / Zoom).
+  - Titulo propio ("ASCII SURVIVOR"), icono .ico y tamaño minimo coherente.
+  - Arrancar en pantalla completa o modo configurado por el jugador.
+
+4.2 Cargar UNICAMENTE los archivos del juego
+  - Registrar protocolo local custom `app://game/` sirviendo
+    `frontend/dist/ascii-survivor-web/browser/` (sin localhost, sin http:// y
+    sin usar file:// inseguro). Asi rutas como `/characters/...` y Angular
+    Router funcionan igual que en web sin romper el baseHref de Netlify.
+  - Bloquear cualquier navegacion externa:
+      win.webContents.on('will-navigate', (e) => e.preventDefault());
+  - Bloquear popups / pestañas / ventanas nuevas:
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  - Configuracion segura de webPreferences:
+      contextIsolation: true
+      nodeIntegration: false
+      sandbox: true
+      webSecurity: true
+      devTools: false   // en produccion
+  - Content Security Policy (CSP) estricta: default-src 'self' app:
+
+4.3 Desactivar atajos, zoom y gestos de navegador en produccion
+  - DevTools: deshabilitado + bloquear F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C.
+  - Recarga / historial: bloquear F5, Ctrl+R, Ctrl+Shift+R, Alt+Left, Alt+Right.
+  - Zoom: fijar zoomFactor = 1 y bloquear Ctrl + '+' / '-' / '0' / rueda.
+  - Clic derecho: bloquear `contextmenu` en renderer y no registrar menu nativo.
+  - Seleccion / arrastre: `user-select: none` global (excepto inputs de texto) y
+    `draggable="false"` en <img>.
+  - F11: conectar a nuestro toggle de pantalla completa en Opciones, no al del
+    navegador.
+  - Audio: en Electron se puede permitir autoplay sin restricciones de pestaña web.
+
+4.4 Empaquetado limpio
+  - `asar: true` en electron-builder (empaqueta dist/ y JS en un solo app.asar
+    en lugar de dejar archivos .html/.js sueltos).
+  - Nota honesta: `asar` es higiene de producto, NO DRM invencible; un usuario
+    tecnico siempre puede inspeccionar recursos locales (igual que en Unity/JS).
+
+--------------------------------------------------------------------------------
+5. INTEGRACION CON STEAMWORKS (CUANDO TENGAS APPID)
+--------------------------------------------------------------------------------
+- Libreria recomendada en Electron: `steamworks.js`.
+- Inicializar `steam_api64.dll` con tu AppID (para pruebas tempranas se puede
+  usar AppID 480 o tu AppID privado de Steamworks Partner).
+- Funcionalidades clave:
+  * Steam Overlay (Shift+Tab) — validar con flags de GPU/sandbox en el cliente
+    real de Steam para confirmar que el Overlay se dibuja sobre Canvas 2D.
+  * Logros (Achievements).
+  * Steam Auto-Cloud (apuntando al archivo JSON en AppData/userData).
+  * Steam Leaderboards (alternativa gratuita a mantener un backend .NET online).
+  * Rich Presence (ej. "Minuto 14:00 - Ishamel").
+  * Steam Input / Gamepad (reutilizando gamepad-controller.ts y mapeo actual) y
+    verificacion en resolucion 1280x800 para Steam Deck.
+
+--------------------------------------------------------------------------------
+6. COMO ACTUALIZAR EL .EXE (DESARROLLO Y STEAM)
+--------------------------------------------------------------------------------
+El .exe es solo el envase. Cuando agregas heroes, armas, mejoras o arreglas bugs,
+NO se modifica `desktop/` (solo si actualizas Electron, Steamworks o IPC nativo).
+
+Pasos manuales:
+  1. Desarrollar y testear en `dev` (sincronizar APP_VERSION y PATCH_NOTES).
+  2. Compilar web:
+       cd frontend && npm run build
+  3. Re-empaquetar escritorio:
+       cd desktop && npm run dist:win
+     Genera `desktop/release/win-unpacked/` (y/o instalador / portable .exe).
+  4. Distribuir:
+     - En Steam: subir UNICAMENTE el contenido de `win-unpacked/` con SteamPipe
+       (`steamcmd`) a una branch (`beta` para pruebas o `default` para publico).
+       Steam hace diff binario automatico: al jugador le descarga solo los bytes
+       que cambiaron, NO los ~150 MB enteros.
+       IMPORTANTE: en Steam NO usar auto-updaters externos (ej. electron-updater);
+       Steam prohibe actualizar el juego por fuera de su plataforma.
+     - Fuera de Steam (testers/amigos): pasar el nuevo .exe portable/instalador
+       (o usar `butler` en itch.io / `electron-updater` solo en builds no-Steam).
+
+Automatizacion recomendada (CI/CD):
+- Agregar un workflow de GitHub Actions (runner Windows) disparado por tag
+  (ej. v0.15.0) que ejecute:
+    npm run build -> npm run dist:win -> subir win-unpacked/ via steamcmd.
+- Asi no dependes de compilar ejecutables en una PC local ni corporativa.
+
+--------------------------------------------------------------------------------
+7. NOTAS DE ENTORNO LOCAL (PC CORPORATIVA MIN-PC-1165)
+--------------------------------------------------------------------------------
+- Symantec Endpoint Protection (SONAR) bloquea PowerShell `Add-Type` y ejecucion
+  de `npm test` desde el agente.
+- Es probable que tambien bloquee la descarga/ejecucion de binarios de Electron
+  sin firmar o el `.exe` generado localmente.
+- Plan seguro: dejar `desktop/` y los scripts listos en el repo, y compilar el
+  `.exe` en tu PC personal o en el runner Windows de GitHub Actions.
+
+--------------------------------------------------------------------------------
+8. CHECKLIST DE PUBLICACION EN STEAM DIRECT
+--------------------------------------------------------------------------------
+[ ] Cuenta Steamworks Partner + pago unico Steam Direct ($100 USD por juego).
+[ ] Configuracion fiscal y bancaria aprobada por Valve.
+[ ] AppID asignado y depots creados (Windows x64; opcional Linux / macOS).
+[ ] Verificar `frontend/angular.json` sigue excluyendo **/*.psd, **/Old version/**,
+    **/raw/** y **/source/** del dist/ (deploy y .exe livianos).
+[ ] Revision legal de licencias (audio game-theme.mp3, fuentes, sprites, arte).
+[ ] Capsulas de tienda, icono .ico, capturas, trailer y cuestionario de edad.
+[ ] Build subida con SteamPipe (`steamcmd`) y probada desde el cliente Steam
+    (Overlay Shift+Tab, Alt+Tab pausa, guardado en AppData + Steam Cloud, mando,
+    1280x800 Steam Deck, arranque offline sin backend).
+[ ] Code signing opcional (util si distribuis .exe fuera de Steam para evitar
+    avisos de Windows SmartScreen).
+[ ] Aprobacion final de la build por Valve y lanzamiento (branch `default`).
+================================================================================

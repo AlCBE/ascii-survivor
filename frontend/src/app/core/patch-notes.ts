@@ -19,9 +19,41 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-30',
+    title: 'Bestiario Expandido, La Tejedora del Eclipse y VFX Pixel-Art',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**3 nuevos enemigos con tiras de 4 frames (5 colores exactos):** `Sabueso del Eclipse` (`02:00+`, manadas rápidas que flanquean, tope `20`), `Lamprea Abisal` (`06:00+`, parásito que telegrafía explosión circular de esporas `r = 60 px` al morir, tope `10`) y `Bastión del Umbral` (`09:00+`, escudo torre frontal `-50%` daño directo no perforante, tope `5`).',
+          '**Nuevas tiras de 4 frames para `Cultista` y `Bruto`:** sprites pixel-art renovados con `scripts/process-enemy-strip.mjs`, manteniendo `dawn-entities.png` intacto como respaldo.',
+          '**Nuevo diseño de Jefe 3 — `La Tejedora del Eclipse` (`14:00`):** tira horizontal de `5 frames` (`56×64 @ 2×`) con máscara de porcelana, 4 brazos consistentes en aviso/ataque/flotación y estela carmesí al deslizarse (`boss-strip-store.ts`).',
+          '**VFX de suelo 100% pixel-art (`enemy-ground-vfx.ts`):** polvo y piedritas rebotando tras el `Sabueso`, pisotones pesados del `Bruto` (con impacto `SLAM`), marcha pesada y gran estallido de tierra/piedras cuando el `Bastión` planta el escudo, y **charco orgánico visceral** al estallar la `Lamprea Abisal`.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Animaciones procedurales (`enemy-motion-renderer.ts`):** squash & stretch anclado al suelo, anticipación/recuperación de ataque, retroceso elástico al impacto y micro-variación por enemigo.'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          '**Explosión de `Lamprea Abisal` fiel a la hitbox real:** reemplazado el charco cuadrado por 16 celdas orgánicas irregulares, eliminada la onda circular genérica y remarcada la zona de aviso circular exacta (`r = 60 px`) con 4 marcas cardinales `#F3D7BF`.',
+          '**Artefactos de pies y escudo:** eliminadas las manchas oscuras bajo `Bruto`/`Bastión` en `F2`/`SLAM`, quitada la barra verde flotante sobre el escudo en bloqueo (`BLQ`) y limpiados 3 píxeles carmesí sueltos en `brute-strip-4f.png`.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.14.4',
     date: '2026-12-29',
     title: 'Ishamel v3 Retocada, Retratos Nivelados y Móvil Sin Scroll',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'improved',

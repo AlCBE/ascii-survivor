@@ -111,10 +111,8 @@
                     [attr.title]="hero.name + ' · ' + hero.title"
                     (click)="selectHero(hero.id)"
                   >
-                    @if (heroSpriteStyle(hero.id, 2); as spriteStyle) {
-                      <span class="tablet-slot-sprite tablet-slot-sprite--fit" [style]="spriteStyle"></span>
-                    } @else if (heroPortraitUrl(hero.id); as portraitSrc) {
-                      <img class="tablet-slot-img" [src]="portraitSrc" alt="" draggable="false" />
+                    @if (heroRosterIconUrl(hero.id); as iconSrc) {
+                      <img class="tablet-slot-img" [src]="iconSrc" alt="" draggable="false" />
                     } @else {
                       <span>{{ hero.tag }}</span>
                     }

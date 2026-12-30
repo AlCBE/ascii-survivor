@@ -385,7 +385,7 @@ describe('HomePage (Integration)', () => {
     // Assert: Mago Errante usa retrato PNG busto en la carta de Tarot
     const mageImg = el.querySelector<HTMLImageElement>('.tarot-portrait');
     expect(mageImg).not.toBeNull();
-    expect(mageImg?.getAttribute('src')).toBe('/ui/portraits/portrait-mage.png');
+    expect(mageImg?.getAttribute('src')).toBe('/characters/mage/portrait/portrait-mage.png');
 
     // Act 1: Elegir Aurel & Véspera por primera vez -> muestra Aurel (Ángel)
     fixture.componentInstance.selectHero('eclipse');
@@ -393,7 +393,9 @@ describe('HomePage (Integration)', () => {
 
     const angelImg = el.querySelector<HTMLImageElement>('.tarot-portrait');
     expect(angelImg).not.toBeNull();
-    expect(angelImg?.getAttribute('src')).toBe('/ui/portraits/portrait-eclipse-angel.png');
+    expect(angelImg?.getAttribute('src')).toBe(
+      '/characters/eclipse/angel/portrait/portrait-eclipse-angel.png'
+    );
 
     // Act 2: Girar la carta al reverso y volver al frente -> releva a Véspera (Demonio)
     const scene = el.querySelector<HTMLElement>('.tarot-scene')!;
@@ -404,7 +406,7 @@ describe('HomePage (Integration)', () => {
     fixture.detectChanges();
     expect(scene.classList.contains('is-flipped')).toBe(false);
     expect(el.querySelector<HTMLImageElement>('.tarot-portrait')?.getAttribute('src')).toBe(
-      '/ui/portraits/portrait-eclipse-demon.png'
+      '/characters/eclipse/demon/portrait/portrait-eclipse-demon.png'
     );
 
     // Act 3: Cambiar a Ishamel y volver a elegir Eclipse -> releva otra vez a Aurel
@@ -412,12 +414,12 @@ describe('HomePage (Integration)', () => {
     fixture.detectChanges();
     const ishamelImg = el.querySelector<HTMLImageElement>('.tarot-portrait');
     expect(ishamelImg).not.toBeNull();
-    expect(ishamelImg?.getAttribute('src')).toBe('/ui/portraits/portrait-ishamel.png');
+    expect(ishamelImg?.getAttribute('src')).toBe('/characters/ishamel/portrait/portrait-ishamel.png');
 
     fixture.componentInstance.selectHero('eclipse');
     fixture.detectChanges();
     expect(el.querySelector<HTMLImageElement>('.tarot-portrait')?.getAttribute('src')).toBe(
-      '/ui/portraits/portrait-eclipse-angel.png'
+      '/characters/eclipse/angel/portrait/portrait-eclipse-angel.png'
     );
 
     httpMock.verify();

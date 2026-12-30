@@ -20,7 +20,6 @@ import { BuildCodexPanelComponent } from '../game/components/build-codex-panel/b
 import { ALL_HERO_IDS, ALL_WEAPON_IDS, HERO_CATALOG, WEAPON_CATALOG } from '../game/engine/catalog';
 import { EclipseForm, HeroId, PrimaryWeaponId } from '../game/models/game.models';
 import { TouchStickMode } from '../game/models/touch-config.models';
-import { getHeroPortraitDataUrl } from '../game/rendering/hero-portraits';
 import {
   DAWN_SPRITE_ATLAS,
   DAWN_SPRITE_SHEET_HEIGHT,
@@ -38,11 +37,24 @@ type HomeOptionsSubView = 'general' | 'gamepad';
 
 const LAST_LOADOUT_KEY = 'ascii_survivor_last_loadout_v1';
 
-const HERO_SHOWCASE_PORTRAITS: Partial<Record<HeroId, string>> = {
-  mage: '/ui/portraits/portrait-mage.png',
-  ishamel: '/ui/portraits/portrait-ishamel.png',
-  eclipse: '/ui/portraits/portrait-eclipse.png'
+const HERO_ROSTER_ICONS: Readonly<Record<HeroId, string>> = {
+  mage: '/characters/mage/icon/icon-mage.png',
+  ishamel: '/characters/ishamel/icon/icon-ishamel.png',
+  eclipse: '/characters/eclipse/icon/icon-eclipse.png'
 };
+
+const HERO_SHOWCASE_PORTRAITS: Partial<Record<HeroId, string>> = {
+  mage: '/characters/mage/portrait/portrait-mage.png',
+  ishamel: '/characters/ishamel/portrait/portrait-ishamel.png',
+  eclipse: '/characters/eclipse/portrait/portrait-eclipse.png'
+};
+
+const TAROT_PORTRAIT_PRELOAD_URLS: readonly string[] = [
+  '/characters/mage/portrait/portrait-mage.png',
+  '/characters/ishamel/portrait/portrait-ishamel.png',
+  '/characters/eclipse/angel/portrait/portrait-eclipse-angel.png',
+  '/characters/eclipse/demon/portrait/portrait-eclipse-demon.png'
+];
 
 interface StoredLoadout {
   hero?: string;
@@ -110,8 +122,8 @@ export class HomePage implements OnInit {
   heroShowcasePortraitUrl(heroId: HeroId): string | null {
     if (heroId === 'eclipse') {
       return this.eclipseForm() === 'angel'
-        ? '/ui/portraits/portrait-eclipse-angel.png'
-        : '/ui/portraits/portrait-eclipse-demon.png';
+        ? '/characters/eclipse/angel/portrait/portrait-eclipse-angel.png'
+        : '/characters/eclipse/demon/portrait/portrait-eclipse-demon.png';
     }
     return HERO_SHOWCASE_PORTRAITS[heroId] ?? null;
   }
@@ -123,7 +135,11 @@ export class HomePage implements OnInit {
   }
 
   heroPortraitUrl(heroId: HeroId): string | null {
-    return getHeroPortraitDataUrl(heroId);
+    return HERO_ROSTER_ICONS[heroId] ?? null;
+  }
+
+  heroRosterIconUrl(heroId: HeroId): string | null {
+    return HERO_ROSTER_ICONS[heroId] ?? null;
   }
 
   heroSpriteStyle(heroId: HeroId, scale = 2): Record<string, string> | null {
@@ -249,6 +265,7 @@ export class HomePage implements OnInit {
   ngOnInit(): void {
     this.presenter.checkApi();
     this.music.setMode('menu');
+    this.preloadTarotPortraits();
     if (typeof window !== 'undefined') {
       const onKey = (ev: KeyboardEvent): void => this.handleKeyDown(ev);
       const onFirstGesture = (): void => {
@@ -279,6 +296,17 @@ export class HomePage implements OnInit {
         weapon: this.selectedWeapon()
       }
     });
+  }
+
+  private preloadTarotPortraits(): void {
+    if (typeof Image === 'undefined') {
+      return;
+    }
+    for (const url of TAROT_PORTRAIT_PRELOAD_URLS) {
+      const img = new Image();
+      img.decoding = 'sync';
+      img.src = url;
+    }
   }
 
   private requestMobileLandscapeFullscreen(): void {

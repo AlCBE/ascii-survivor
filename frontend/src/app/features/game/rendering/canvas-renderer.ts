@@ -1,5 +1,6 @@
 import { BALANCE_LIMITS } from '../engine/combat-balance';
 import {
+  BossArchetypeId,
   DAWN_PALETTE,
   EnemyKind,
   EnemyState,
@@ -31,6 +32,26 @@ import {
 import {
   drawMobileAimIndicator
 } from './mobile-aim-renderer';
+import { enemyGroundVfx } from './enemy-ground-vfx';
+import {
+  EnemyMotionPose,
+  StripMotionPose,
+  drawStripEnemyAttackFx,
+  resolveAtlasEnemyMotion,
+  resolveStripEnemyMotion
+} from './enemy-motion-renderer';
+import {
+  ENEMY_STRIP_SPECS,
+  StripEnemyKind,
+  enemyStripStore,
+  isStripEnemyKind
+} from './enemy-strip-store';
+import {
+  BOSS_STRIP_SPECS,
+  bossStripStore,
+  hasBossStripSpec,
+  resolveBossStripFrameIndex
+} from './boss-strip-store';
 import { pixelSpriteStore } from './pixel-sprite-store';
 import {
   drawDiegeticDashIndicator,
@@ -240,6 +261,41 @@ class DawnRenderCache {
       sctx.lineTo(radius * 0.15, -radius * 0.9);
       sctx.closePath();
       sctx.fill();
+    } else if (kind === 'hound') {
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
+      sctx.strokeStyle = chilled ? DAWN_PALETTE.cream : DAWN_PALETTE.crimson;
+      sctx.lineWidth = 1.6;
+      sctx.beginPath();
+      sctx.moveTo(-radius, 3);
+      sctx.lineTo(-radius * 0.4, -radius * 0.55);
+      sctx.lineTo(radius * 0.7, -radius * 0.45);
+      sctx.lineTo(radius * 1.05, 0);
+      sctx.lineTo(radius * 0.5, radius * 0.55);
+      sctx.lineTo(-radius * 0.85, radius * 0.55);
+      sctx.closePath();
+      sctx.fill();
+      sctx.stroke();
+    } else if (kind === 'abyssal_leech') {
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
+      sctx.strokeStyle = chilled ? DAWN_PALETTE.cream : DAWN_PALETTE.sage;
+      sctx.lineWidth = 1.8;
+      sctx.beginPath();
+      sctx.ellipse(0, 1, radius * 0.95, radius * 0.62, 0, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.stroke();
+      sctx.fillStyle = DAWN_PALETTE.crimson;
+      sctx.fillRect(-4, -radius * 0.42, 4, 4);
+    } else if (kind === 'bastion') {
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.slate;
+      sctx.strokeStyle = chilled ? DAWN_PALETTE.cream : DAWN_PALETTE.sage;
+      sctx.lineWidth = 2;
+      sctx.fillRect(-radius * 0.78, -radius * 0.86, radius * 1.15, radius * 1.72);
+      sctx.strokeRect(-radius * 0.78, -radius * 0.86, radius * 1.15, radius * 1.72);
+      // Escudo frontal orientado a la derecha (se invierte al mirar a la izquierda)
+      sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
+      sctx.strokeStyle = DAWN_PALETTE.cream;
+      sctx.fillRect(radius * 0.3, -radius * 0.96, radius * 0.52, radius * 1.92);
+      sctx.strokeRect(radius * 0.3, -radius * 0.96, radius * 0.52, radius * 1.92);
     } else {
       sctx.fillStyle = flash ? DAWN_PALETTE.cream : DAWN_PALETTE.void;
       sctx.strokeStyle = chilled ? DAWN_PALETTE.cream : DAWN_PALETTE.sage;
@@ -295,6 +351,9 @@ export function renderDawnFrame(
   }
   drawXpGems(ctx, state, camX, camY, width, height);
   drawChests(ctx, state, camX, camY);
+  enemyGroundVfx.syncTime(state.elapsedSeconds);
+  enemyGroundVfx.observeLeechBurstZones(state.hazardZones);
+  enemyGroundVfx.draw(ctx, camX, camY);
   drawEnemiesCached(ctx, state, camX, camY, width, height);
   drawSummons(ctx, state, camX, camY);
   drawHero(ctx, state, camX, camY, viewport.dashMaxCooldown);
@@ -385,6 +444,81 @@ function drawHazardZones(
     const sy = z.y - camY;
     const progress = 1 - Math.max(0, z.telegraphTimer / Math.max(0.01, z.maxTelegraph));
 
+    if (z.kind === 'leech_burst') {
+      // Zona circular EXACTA (r = 60px, igual que el hitbox real en enemy-ai-system.ts)
+      const cx = Math.round(sx);
+      const cy = Math.round(sy);
+      const r = z.radius;
+      const fillR = Math.max(8, Math.round(r * progress));
+
+      // 1. Sombra/relleno tenue del área total para leer el rango completo desde el frame 0
+      ctx.globalAlpha = 0.12 + 0.08 * progress;
+      ctx.fillStyle = DAWN_PALETTE.crimson;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Pulso interno creciente sincronizado con el tiempo restante hasta detonar
+      ctx.globalAlpha = 0.2 + 0.18 * progress;
+      ctx.beginPath();
+      ctx.arc(cx, cy, fillR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3. Borde pixelado nítido (pasos discretos de 3x3 sin suavizado) sobre el radio exacto
+      ctx.globalAlpha = progress > 0.72 && Math.sin(state.elapsedSeconds * 48) > 0 ? 1 : 0.94;
+      const rimSteps = 44;
+      for (let d = 0; d < rimSteps; d++) {
+        const a = (d / rimSteps) * Math.PI * 2;
+        const px = Math.round(cx + Math.cos(a) * r);
+        const py = Math.round(cy + Math.sin(a) * r);
+        const isCardinal = d % 11 === 0;
+        ctx.fillStyle = isCardinal && progress > 0.65 ? DAWN_PALETTE.cream : DAWN_PALETTE.crimson;
+        const sz = isCardinal ? 4 : 3;
+        ctx.fillRect(px - Math.floor(sz / 2), py - Math.floor(sz / 2), sz, sz);
+      }
+
+      // 4. Anillo interior fino de carga que avanza hacia el borde (al llegar al borde estalla)
+      const innerSteps = 28;
+      ctx.fillStyle = progress > 0.72 ? DAWN_PALETTE.cream : DAWN_PALETTE.crimson;
+      ctx.globalAlpha = 0.78;
+      for (let d = 0; d < innerSteps; d++) {
+        const a = (d / innerSteps) * Math.PI * 2;
+        const px = Math.round(cx + Math.cos(a) * fillR);
+        const py = Math.round(cy + Math.sin(a) * fillR);
+        ctx.fillRect(px - 1, py - 1, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+
+      const bubbleCount = Math.floor(2 + progress * 6);
+      for (let b = 0; b < bubbleCount; b++) {
+        const bx = Math.round(cx + Math.sin(b * 3.7 + state.elapsedSeconds * 4.5) * 20);
+        const by = Math.round(cy - ((state.elapsedSeconds * 46 + b * 11) % 24));
+        ctx.fillStyle = b % 2 === 0 ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream;
+        ctx.fillRect(bx, by, 3, 3);
+      }
+
+      const fastFlash = progress > 0.7 && Math.sin(state.elapsedSeconds * 48) > 0;
+      const leechFrame = enemyStripStore.getFrame(
+        'abyssal_leech',
+        3,
+        fastFlash ? 'flash' : 'normal'
+      );
+      if (leechFrame) {
+        const swell = 1 + Math.pow(progress, 2) * 0.36;
+        const dw = Math.round(ENEMY_STRIP_SPECS.abyssal_leech.frameW * 1.45 * swell);
+        const dh = Math.round(ENEMY_STRIP_SPECS.abyssal_leech.frameH * 1.45 * swell);
+        if (ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 1 - Math.max(0, (progress - 0.92) / 0.08);
+        ctx.drawImage(leechFrame, Math.round(cx - dw / 2), Math.round(cy - dh + 10), dw, dh);
+        ctx.globalAlpha = 1;
+      } else {
+        const s = Math.round(6 + progress * 8);
+        ctx.fillStyle = fastFlash ? DAWN_PALETTE.cream : DAWN_PALETTE.crimson;
+        ctx.fillRect(cx - s, cy - Math.round(s * 0.4), s * 2, Math.round(s * 0.8));
+      }
+      continue;
+    }
+
     ctx.globalAlpha = 0.22 + 0.16 * progress;
     ctx.fillStyle = DAWN_PALETTE.crimson;
     ctx.beginPath();
@@ -448,26 +582,73 @@ function drawImpactFlares(
   }
 }
 
-interface EnemyRenderPose {
+interface EnemyRenderPose extends EnemyMotionPose {
   readonly spriteId: DawnSpriteId;
-  readonly offsetX: number;
-  readonly offsetY: number;
-  readonly tiltRad: number;
-  readonly shadowScale: number;
-  readonly facingLeft: boolean;
-  readonly isAttacking: boolean;
 }
+
+type SpriteFrameMetrics = Pick<DawnSpriteFrame, 'w' | 'h' | 'scale' | 'anchorX' | 'anchorY'>;
+
+const STRIP_FRAME_METRICS: Readonly<Record<StripEnemyKind, SpriteFrameMetrics>> = {
+  hound: {
+    w: ENEMY_STRIP_SPECS.hound.frameW,
+    h: ENEMY_STRIP_SPECS.hound.frameH,
+    scale: ENEMY_STRIP_SPECS.hound.scale,
+    anchorX: ENEMY_STRIP_SPECS.hound.anchorX,
+    anchorY: ENEMY_STRIP_SPECS.hound.anchorY
+  },
+  abyssal_leech: {
+    w: ENEMY_STRIP_SPECS.abyssal_leech.frameW,
+    h: ENEMY_STRIP_SPECS.abyssal_leech.frameH,
+    scale: ENEMY_STRIP_SPECS.abyssal_leech.scale,
+    anchorX: ENEMY_STRIP_SPECS.abyssal_leech.anchorX,
+    anchorY: ENEMY_STRIP_SPECS.abyssal_leech.anchorY
+  },
+  bastion: {
+    w: ENEMY_STRIP_SPECS.bastion.frameW,
+    h: ENEMY_STRIP_SPECS.bastion.frameH,
+    scale: ENEMY_STRIP_SPECS.bastion.scale,
+    anchorX: ENEMY_STRIP_SPECS.bastion.anchorX,
+    anchorY: ENEMY_STRIP_SPECS.bastion.anchorY
+  },
+  cultist: {
+    w: ENEMY_STRIP_SPECS.cultist.frameW,
+    h: ENEMY_STRIP_SPECS.cultist.frameH,
+    scale: ENEMY_STRIP_SPECS.cultist.scale,
+    anchorX: ENEMY_STRIP_SPECS.cultist.anchorX,
+    anchorY: ENEMY_STRIP_SPECS.cultist.anchorY
+  },
+  brute: {
+    w: ENEMY_STRIP_SPECS.brute.frameW,
+    h: ENEMY_STRIP_SPECS.brute.frameH,
+    scale: ENEMY_STRIP_SPECS.brute.scale,
+    anchorX: ENEMY_STRIP_SPECS.brute.anchorX,
+    anchorY: ENEMY_STRIP_SPECS.brute.anchorY
+  }
+};
+
+const BOSS_STRIP_FRAME_METRICS: Readonly<Partial<Record<BossArchetypeId, SpriteFrameMetrics>>> = {
+  eclipse_weaver: {
+    w: BOSS_STRIP_SPECS.eclipse_weaver!.frameW,
+    h: BOSS_STRIP_SPECS.eclipse_weaver!.frameH,
+    scale: BOSS_STRIP_SPECS.eclipse_weaver!.scale,
+    anchorX: BOSS_STRIP_SPECS.eclipse_weaver!.anchorX,
+    anchorY: BOSS_STRIP_SPECS.eclipse_weaver!.anchorY
+  }
+};
 
 const HERO_WALK_SEQUENCE: readonly DawnSpriteId[] = ['hero_1', 'hero_0', 'hero_2', 'hero_0'];
 
 function drawAnchoredPixelSprite(
   ctx: CanvasRenderingContext2D,
   sprite: HTMLCanvasElement,
-  frame: DawnSpriteFrame,
+  frame: SpriteFrameMetrics,
   x: number,
   y: number,
   facingLeft: boolean,
-  tiltRad = 0
+  tiltRad = 0,
+  scaleX = 1,
+  scaleY = 1,
+  groundPivot = false
 ): void {
   const drawW = frame.w * frame.scale;
   const drawH = frame.h * frame.scale;
@@ -480,21 +661,30 @@ function drawAnchoredPixelSprite(
     ctx.imageSmoothingEnabled = false;
   }
 
-  // Camino rápido sin save/restore ni matriz cuando no requiere rotación ni espejo
-  if (!facingLeft && tiltRad === 0) {
+  // Camino rápido sin save/restore ni matriz cuando no requiere rotación, escala ni espejo
+  if (!facingLeft && tiltRad === 0 && scaleX === 1 && scaleY === 1) {
     ctx.drawImage(sprite, rx + dx, ry + dy, drawW, drawH);
     return;
   }
 
+  const sx = facingLeft ? -scaleX : scaleX;
   ctx.save();
-  ctx.translate(rx, ry);
-  if (tiltRad !== 0) {
-    ctx.rotate(tiltRad);
+  if (groundPivot && (scaleX !== 1 || scaleY !== 1)) {
+    const footOffset = Math.round(drawH * (1 - frame.anchorY));
+    ctx.translate(rx, ry + footOffset);
+    if (tiltRad !== 0) {
+      ctx.rotate(tiltRad);
+    }
+    ctx.scale(sx, scaleY);
+    ctx.drawImage(sprite, dx, -drawH, drawW, drawH);
+  } else {
+    ctx.translate(rx, ry);
+    if (tiltRad !== 0) {
+      ctx.rotate(tiltRad);
+    }
+    ctx.scale(sx, scaleY);
+    ctx.drawImage(sprite, dx, dy, drawW, drawH);
   }
-  if (facingLeft) {
-    ctx.scale(-1, 1);
-  }
-  ctx.drawImage(sprite, dx, dy, drawW, drawH);
   ctx.restore();
 }
 
@@ -504,7 +694,14 @@ function isEnemyFacingLeft(e: EnemyState, playerX: number): boolean {
   return playerX < e.x;
 }
 
+function resolveStripEnemyPose(e: EnemyState, playerX: number): StripMotionPose {
+  return resolveStripEnemyMotion(e, isEnemyFacingLeft(e, playerX));
+}
+
 function resolveEnemyRenderPose(e: EnemyState, playerX: number): EnemyRenderPose {
+  if (e.kind === 'hound' || e.kind === 'abyssal_leech' || e.kind === 'bastion') {
+    throw new Error(`Strip enemy kind ${e.kind} must use resolveStripEnemyPose`);
+  }
   const anim = ENEMY_ANIMATION_MAP[e.kind];
   const facingLeft = isEnemyFacingLeft(e, playerX);
   const isBossDashing = e.isBoss && (e.vx !== 0 || e.vy !== 0);
@@ -518,43 +715,14 @@ function resolveEnemyRenderPose(e: EnemyState, playerX: number): EnemyRenderPose
       ? anim.frame1
       : anim.frame0;
 
-  if (anim.locMode === 'float') {
-    const hoverAmp = e.isBoss ? 7.5 : 6.5;
-    const baseAltitude = e.isBoss ? -7 : -6;
-    const hover = Math.sin(e.animPhase) * hoverAmp;
-    const offsetY = baseAltitude + hover;
-    // Sombra en el suelo se achica suavemente cuanto más alto flota/vuela el monstruo
-    const shadowScale = Math.max(0.68, Math.min(1.08, 0.88 + hover / 32));
-    const tiltRad = isBossDashing
-      ? (facingLeft ? -0.14 : 0.14)
-      : Math.cos(e.animPhase) * (e.isBoss ? 0.04 : 0.07);
-    return { spriteId, offsetX: 0, offsetY, tiltRad, shadowScale, facingLeft, isAttacking };
-  }
-
-  // Caminantes con piernas (Shadow, Cultist, Brute): paso marcado, inclinación y pose de ataque
-  const stepHop = -Math.abs(Math.sin(e.animPhase)) * (e.kind === 'brute' ? 3.5 : 2.8);
-  let offsetX = 0;
-  let offsetY = stepHop;
-  let tiltRad = Math.sin(e.animPhase) * (e.kind === 'brute' ? 0.065 : 0.045);
-
-  if (isAttacking) {
-    const dir = facingLeft ? -1 : 1;
-    if (e.kind === 'shadow') {
-      offsetX = dir * 6;
-      offsetY = -2;
-      tiltRad = dir * 0.16;
-    } else if (e.kind === 'brute') {
-      const slamWave = Math.sin(e.attackAnimTimer * 16);
-      offsetX = dir * 3;
-      offsetY = slamWave > 0 ? -5 : 2;
-      tiltRad = dir * (slamWave > 0 ? -0.1 : 0.14);
-    } else if (e.kind === 'cultist') {
-      offsetY = -3 + Math.sin(e.animPhase * 2) * 1.5;
-      tiltRad = 0;
-    }
-  }
-
-  return { spriteId, offsetX, offsetY, tiltRad, shadowScale: 1, facingLeft, isAttacking };
+  return {
+    ...resolveAtlasEnemyMotion(e, facingLeft, {
+      locMode: anim.locMode,
+      isBossDashing,
+      isAttacking
+    }),
+    spriteId
+  };
 }
 
 function drawEnemyAttackFx(
@@ -567,39 +735,40 @@ function drawEnemyAttackFx(
   if (!pose.isAttacking) return;
   const dir = pose.facingLeft ? -1 : 1;
 
-  if (e.kind === 'shadow' && e.attackAnimTimer > 0) {
-    // Zarpazo pixel-art en carmesí (#F2506E) y crema (#F3D7BF) frente a las garras
+  if (e.kind === 'shadow' && e.attackAnimTimer > 0 && e.attackAnimTimer <= 0.19) {
+    // Zarpazo pixel-art en carmesí (#F2506E) y crema (#F3D7BF) frente a las garras durante el golpe
     const gx = Math.round(sx + pose.offsetX + dir * 24);
     const gy = Math.round(sy + pose.offsetY - 2);
     ctx.fillStyle = DAWN_PALETTE.crimson;
-    ctx.fillRect(gx - 2, gy - 10, 4, 6);
+    ctx.fillRect(gx - 2, gy - 11, 4, 7);
     ctx.fillRect(gx + dir * 2 - 2, gy - 4, 4, 8);
-    ctx.fillRect(gx - 2, gy + 4, 4, 6);
+    ctx.fillRect(gx - 2, gy + 4, 4, 7);
     ctx.fillStyle = DAWN_PALETTE.cream;
     ctx.fillRect(gx + dir * 2 - 1, gy - 2, 2, 5);
     return;
   }
 
-  if (e.kind === 'brute' && e.attackAnimTimer > 0) {
-    // Onda de polvo y temblor pixel-art bajo los pies del Bruto al golpear
-    const fy = Math.round(sy + 26);
-    const spread = Math.round((0.36 - e.attackAnimTimer) * 45);
-    ctx.fillStyle = DAWN_PALETTE.sage;
-    ctx.fillRect(Math.round(sx - 16 - spread), fy - 3, 6, 4);
-    ctx.fillRect(Math.round(sx + 10 + spread), fy - 3, 6, 4);
+  if (e.kind === 'eyebat' && e.shootTelegraphTimer > 0) {
+    const cx = Math.round(sx + pose.offsetX);
+    const cy = Math.round(sy + pose.offsetY);
+    ctx.fillStyle = DAWN_PALETTE.crimson;
+    ctx.fillRect(cx - 6, cy - 1, 12, 2);
+    ctx.fillRect(cx - 1, cy - 6, 2, 12);
     ctx.fillStyle = DAWN_PALETTE.cream;
-    ctx.fillRect(Math.round(sx - 10 - spread), fy - 1, 4, 2);
-    ctx.fillRect(Math.round(sx + 6 + spread), fy - 1, 4, 2);
+    ctx.fillRect(cx - 1, cy - 1, 2, 2);
     return;
   }
 
   if (e.kind === 'cultist') {
-    // Destello ritual alrededor del orbe elevado del báculo
+    // Destello ritual y chispas orbitando el báculo
     const ox = Math.round(sx + dir * 20);
     const oy = Math.round(sy + pose.offsetY - 26);
+    const orbitX = Math.round(Math.cos(e.animPhase * 3) * 7);
+    const orbitY = Math.round(Math.sin(e.animPhase * 3) * 5);
     ctx.fillStyle = DAWN_PALETTE.crimson;
     ctx.fillRect(ox - 5, oy - 1, 10, 2);
     ctx.fillRect(ox - 1, oy - 5, 2, 10);
+    ctx.fillRect(ox + orbitX - 1, oy + orbitY - 1, 2, 2);
     ctx.fillStyle = DAWN_PALETTE.cream;
     ctx.fillRect(ox - 1, oy - 1, 2, 2);
   }
@@ -661,6 +830,10 @@ function drawEnemiesCached(
   const enemies = state.enemies;
   const usePixelArt = pixelSpriteStore.isReady();
   const playerX = state.player.x;
+  if (usePixelArt) {
+    enemyStripStore.ensureAllLoaded();
+    bossStripStore.ensureAllLoaded();
+  }
 
   let detailedBurnFlames = 0;
 
@@ -668,11 +841,123 @@ function drawEnemiesCached(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    if (sx < -80 || sx > width + 80 || sy < -80 || sy > height + 80) continue;
+    const cull = e.isBoss ? 110 : 80;
+    if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
     const variant = e.hitFlashTimer > 0 ? 'flash' : e.chillTimer > 0 ? 'chill' : 'normal';
 
-    if (usePixelArt) {
+    if (usePixelArt && e.isBoss && hasBossStripSpec(e.bossArchetype)) {
+      const frameIdx = resolveBossStripFrameIndex(e);
+      const bossSprite = bossStripStore.getFrame(e.bossArchetype, frameIdx, variant);
+      const frame = BOSS_STRIP_FRAME_METRICS[e.bossArchetype];
+      if (bossSprite && frame) {
+        const pose = resolveEnemyRenderPose(e, playerX);
+        const drawH = frame.h * frame.scale;
+        const shadowY = sy + drawH * (1 - frame.anchorY) + 4;
+
+        ctx.fillStyle = 'rgba(37, 33, 48, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(
+          sx,
+          shadowY,
+          e.radius * 0.96 * pose.shadowScale,
+          Math.max(5, e.radius * 0.3 * pose.shadowScale),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        if (e.vx !== 0 || e.vy !== 0) {
+          const echo = bossStripStore.getFrame(e.bossArchetype, frameIdx, 'emissive');
+          if (echo) {
+            ctx.globalAlpha = 0.42;
+            drawAnchoredPixelSprite(
+              ctx,
+              echo,
+              frame,
+              sx - e.dashDirX * 14,
+              sy + pose.offsetY - e.dashDirY * 14,
+              pose.facingLeft,
+              pose.tiltRad,
+              pose.scaleX,
+              pose.scaleY,
+              pose.groundPivot
+            );
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        drawAnchoredPixelSprite(
+          ctx,
+          bossSprite,
+          frame,
+          sx + pose.offsetX,
+          sy + pose.offsetY,
+          pose.facingLeft,
+          pose.tiltRad,
+          pose.scaleX,
+          pose.scaleY,
+          pose.groundPivot
+        );
+        drawEnemyRootOverlay(ctx, e, sx, sy);
+        drawEclipseEnemyMarks(ctx, sx, sy, e.radius, e.angelMarkTimer, e.demonMarkTimer, state.elapsedSeconds);
+        drawBossHpBar(ctx, e, sx, sy, drawH * frame.anchorY + 14);
+        continue;
+      }
+    }
+
+    if (usePixelArt && isStripEnemyKind(e.kind)) {
+      const pose = resolveStripEnemyPose(e, playerX);
+      const sprite = enemyStripStore.getFrame(e.kind, pose.frameIndex, variant);
+      if (sprite) {
+        const frame = STRIP_FRAME_METRICS[e.kind];
+        const drawH = frame.h * frame.scale;
+        const shadowOffset =
+          e.kind === 'bastion' || e.kind === 'brute' ? -3 : e.kind === 'hound' ? -2 : -1;
+        const shadowY = sy + drawH * (1 - frame.anchorY) + shadowOffset;
+        enemyGroundVfx.observeEnemy(
+          e.id,
+          e.kind,
+          e.x,
+          e.y + drawH * (1 - frame.anchorY) + shadowOffset,
+          e.animPhase,
+          e.attackAnimTimer,
+          pose.facingLeft,
+          state.elapsedSeconds
+        );
+
+        ctx.fillStyle = 'rgba(37, 33, 48, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(
+          sx,
+          shadowY,
+          e.radius * 0.92 * pose.shadowScale,
+          Math.max(4, e.radius * 0.3 * pose.shadowScale),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        drawAnchoredPixelSprite(
+          ctx,
+          sprite,
+          frame,
+          sx + pose.offsetX,
+          sy + pose.offsetY,
+          pose.facingLeft,
+          pose.tiltRad,
+          pose.scaleX,
+          pose.scaleY,
+          pose.groundPivot
+        );
+        drawStripEnemyAttackFx(ctx, e.kind, e, sx, sy, pose);
+        drawEnemyRootOverlay(ctx, e, sx, sy);
+        drawEclipseEnemyMarks(ctx, sx, sy, e.radius, e.angelMarkTimer, e.demonMarkTimer, state.elapsedSeconds);
+        continue;
+      }
+    } else if (usePixelArt) {
       const pose = resolveEnemyRenderPose(e, playerX);
       const sprite = pixelSpriteStore.getSprite(pose.spriteId, variant);
       if (sprite) {
@@ -706,7 +991,10 @@ function drawEnemiesCached(
               sx - e.dashDirX * 14,
               sy + pose.offsetY - e.dashDirY * 14,
               pose.facingLeft,
-              pose.tiltRad
+              pose.tiltRad,
+              pose.scaleX,
+              pose.scaleY,
+              pose.groundPivot
             );
             ctx.globalAlpha = 1;
           }
@@ -719,7 +1007,10 @@ function drawEnemiesCached(
           sx + pose.offsetX,
           sy + pose.offsetY,
           pose.facingLeft,
-          pose.tiltRad
+          pose.tiltRad,
+          pose.scaleX,
+          pose.scaleY,
+          pose.groundPivot
         );
         drawEnemyAttackFx(ctx, e, sx, sy, pose);
         drawEnemyRootOverlay(ctx, e, sx, sy);
@@ -1355,9 +1646,49 @@ function drawGlowingEnemyEyesAndTelegraphs(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    if (sx < -80 || sx > width + 80 || sy < -80 || sy > height + 80) continue;
+    const cull = e.isBoss ? 110 : 80;
+    if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
-    if (usePixelArt) {
+    if (usePixelArt && e.isBoss && hasBossStripSpec(e.bossArchetype)) {
+      const frameIdx = resolveBossStripFrameIndex(e);
+      const emissive = bossStripStore.getFrame(e.bossArchetype, frameIdx, 'emissive');
+      const frame = BOSS_STRIP_FRAME_METRICS[e.bossArchetype];
+      if (emissive && frame) {
+        const pose = resolveEnemyRenderPose(e, playerX);
+        drawAnchoredPixelSprite(
+          ctx,
+          emissive,
+          frame,
+          sx + pose.offsetX,
+          sy + pose.offsetY,
+          pose.facingLeft,
+          pose.tiltRad,
+          pose.scaleX,
+          pose.scaleY,
+          pose.groundPivot
+        );
+        continue;
+      }
+    }
+
+    if (usePixelArt && isStripEnemyKind(e.kind)) {
+      const pose = resolveStripEnemyPose(e, playerX);
+      const emissive = enemyStripStore.getFrame(e.kind, pose.frameIndex, 'emissive');
+      if (emissive) {
+        drawAnchoredPixelSprite(
+          ctx,
+          emissive,
+          STRIP_FRAME_METRICS[e.kind],
+          sx + pose.offsetX,
+          sy + pose.offsetY,
+          pose.facingLeft,
+          pose.tiltRad,
+          pose.scaleX,
+          pose.scaleY,
+          pose.groundPivot
+        );
+      }
+    } else if (usePixelArt) {
       const pose = resolveEnemyRenderPose(e, playerX);
       const emissive = pixelSpriteStore.getSprite(pose.spriteId, 'emissive');
       if (emissive) {
@@ -1368,13 +1699,23 @@ function drawGlowingEnemyEyesAndTelegraphs(
           sx + pose.offsetX,
           sy + pose.offsetY,
           pose.facingLeft,
-          pose.tiltRad
+          pose.tiltRad,
+          pose.scaleX,
+          pose.scaleY,
+          pose.groundPivot
         );
       }
     } else {
       const bob = Math.sin(e.animPhase) * (e.kind === 'eyebat' || e.isBoss ? 3.5 : 2.0);
       if (e.kind === 'eyebat') {
         ctx.fillRect(sx - 3.5, sy + bob - 3.5, 7, 7);
+      } else if (e.kind === 'hound') {
+        ctx.fillRect(sx + 4, sy + bob - 2, 3, 3);
+      } else if (e.kind === 'abyssal_leech') {
+        ctx.fillRect(sx - 2, sy + bob - 4, 4, 4);
+      } else if (e.kind === 'bastion') {
+        ctx.fillRect(sx - 7, sy + bob - 5, 4, 4);
+        ctx.fillRect(sx + 3, sy + bob - 5, 4, 4);
       } else {
         const eyeOffset = e.isBoss ? 8 : 4;
         const eyeSize = e.isBoss ? 6 : 4;
