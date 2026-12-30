@@ -15,6 +15,15 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-26] Marco curvo de monstruos aplastado en vertical, selector móvil con scroll y escala dispar entre retratos de tarot
+- **Síntoma:** En móvil vertical, los laterales de monstruos (`horde-edge-left/right.png`) se veían como columnas verticales rectas en lugar de mantener el arco curvo; el selector de personajes requería hacer scroll tanto en móvil vertical como en horizontal; e `Ishamel` lucía más grande/recta abajo que `Mago Errante`, `Aurel` y `Véspera`.
+- **Causa raíz:** `@media (max-width: 640px)` forzaba `width: 32vw` con `height: 100dvh` y `object-fit: cover` sobre sprites `90×180` (`1:2`), recortando la curva interna; las alturas fijas del selector (`tarot-scene: 504px` + grillas `4×3` en vertical / `310px` + grillas apiladas en horizontal) superaban `100dvh`; e `ishamel_v3` salió con corte recto abajo y hombros `109 px` (vs `86–92 px` en los demás retratos).
+- **Solución:**
+  - `styles.scss`: acotado a `@media (max-width: 640px) and (orientation: portrait)` el layout `Vertical A-1` (`width: 56vw; height: auto; left/right: -16vw; object-fit: contain` + fade vertical `mask-image`), dejando horizontal intacto; elevada la especificidad de las reglas de carta en móvil (`main.home-shell.home-shell--loadout app-hero-tarot-card`) para vencer `[_ngcontent]`; añadido `env(safe-area-inset-*)` + márgenes seguros en inicio y selector; convertido cada bloque `6×2` en carrusel horizontal de 1 fila en móvil (`home.page.html`/`.ts` `scrollSlotRow` con botones pixel-art `<`/`>`); centrado absoluto de `<` en `VOLVER`; y alineada `.selector-footer-bar` con `.selector-grid` para `ENTRAR A LA NOCHE` y el sprite `ARMA EQUIPADA` sin recortes.
+  - `hero-tarot-card.component.scss`: añadida normalización `--portrait-scale` (`mage 1`, `ishamel 0.86`, `aurel 1.05`, `vespera 1.07`) y movidos estilos compactos móviles a `styles.scss` para respetar el budget `< 12 kB`.
+  - `portrait-ishamel.png`: promovida la versión retocada `PSD (1)`, normalizados `8` px `#000000` → `#252130` (`5` colores exactos, alfa binario `100%`) y aplicado recorte elíptico curvo inferior (`542` px) igualando a los otros tres retratos.
+- **Verificación:** `ng build` OK (`0` warnings) y suite completa `npm.cmd test -- --watch=false` en verde.
+
 ### [FIXED-25] Fuego del suelo tapaba personajes y proyectiles y se mezclaba con sus colores
 - **Síntoma:** Al caminar o disparar sobre el camino de fuego (`fireTrails`), los personajes y proyectiles quedaban dibujados debajo de las llamas y las balas/orbes enemigos (`crimson`/`cream`) se confundían con el fuego del suelo.
 - **Causa raíz:** `drawFireTrailsEmissive` se ejecutaba después de `drawEnemiesCached`, `drawSummons`, `drawHero`, `drawBullets`, `drawNightHaloFast` y `drawGothicNightAtmosphere`. Además, ni las balas normales ni los orbes enemigos tenían contorno `#252130` (`void`), y el fuego de invocación compartía exactamente la misma disposición `crimson` exterior / `cream` interior que el fuego elemental.

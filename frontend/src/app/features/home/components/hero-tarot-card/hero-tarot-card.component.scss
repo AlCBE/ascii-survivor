@@ -83,6 +83,7 @@
   --tarot-accent: var(--dawn-sage);
   --tarot-ca: var(--dawn-cream);
   --tarot-cb: var(--dawn-cream);
+  --portrait-scale: 1;
   border: 2px solid var(--dawn-sage);
   box-shadow: inset 0 0 0 2px var(--dawn-void), inset 0 0 0 3px rgba(243, 215, 191, 0.45), inset 0 0 64px rgba(87, 112, 93, 0.26), 4px 4px 0 var(--dawn-void);
 }
@@ -91,6 +92,8 @@
   --tarot-accent: var(--dawn-crimson);
   --tarot-ca: var(--dawn-crimson);
   --tarot-cb: var(--dawn-crimson);
+  /* Compensación visual: hombros más anchos (109px) y sin sombrero/cuernos sobre la cabeza */
+  --portrait-scale: 0.86;
   border: 2px solid var(--dawn-crimson);
   box-shadow: inset 0 0 0 2px var(--dawn-void), inset 0 0 0 3px rgba(243, 215, 191, 0.52), inset 0 0 68px rgba(242, 80, 110, 0.22), 4px 4px 0 var(--dawn-void);
 }
@@ -99,16 +102,19 @@
   --tarot-accent: var(--dawn-cream);
   --tarot-ca: var(--dawn-crimson);
   --tarot-cb: var(--dawn-cream);
+  --portrait-scale: 1.05;
   border: 2px solid var(--dawn-cream);
   box-shadow: inset 0 0 0 2px var(--dawn-void), inset 0 0 0 3px rgba(242, 80, 110, 0.55), inset 34px 0 64px -26px rgba(242, 80, 110, 0.24), inset -34px 0 64px -26px rgba(87, 112, 93, 0.28), 4px 4px 0 var(--dawn-void);
 
   &.tarot-card--eclipse-angel {
     --tarot-accent: var(--dawn-cream);
+    --portrait-scale: 1.05;
     box-shadow: inset 0 0 0 2px var(--dawn-void), inset 0 0 0 3px rgba(243, 215, 191, 0.55), inset 0 0 66px rgba(243, 215, 191, 0.14), inset -24px 0 64px -24px rgba(87, 112, 93, 0.28), 4px 4px 0 var(--dawn-void);
   }
 
   &.tarot-card--eclipse-demon {
     --tarot-accent: var(--dawn-crimson);
+    --portrait-scale: 1.07;
     border-color: var(--dawn-crimson);
     box-shadow: inset 0 0 0 2px var(--dawn-void), inset 0 0 0 3px rgba(242, 80, 110, 0.58), inset 0 0 68px rgba(242, 80, 110, 0.2), 4px 4px 0 var(--dawn-void);
   }
@@ -176,9 +182,9 @@
 
 .tarot-portrait {
   width: auto;
-  height: 296px;
-  max-width: 94%;
-  max-height: 98%;
+  height: calc(var(--portrait-base-h, 278px) * var(--portrait-scale, 1));
+  max-width: 96%;
+  max-height: 100%;
   object-fit: contain;
   object-position: center bottom;
   &--dual { align-self: center; width: 96%; height: auto; max-height: 88%; }
@@ -314,18 +320,9 @@
 
 @media (max-width: 920px) {
   .tarot-scene { width: min(100%, 336px); height: 504px; }
-  .tarot-portrait { height: 248px; &--dual { height: auto; width: 96%; } }
+  .tarot-portrait { --portrait-base-h: 234px; &--dual { height: auto; width: 96%; } }
   .tarot-back { grid-template-rows: auto 156px auto auto auto; }
   .constellation-stage { max-width: 156px; max-height: 156px; }
-}
-
-@media (max-height: 520px) and (orientation: landscape) {
-  .tarot-scene { height: 310px; }
-  .tarot-portrait { height: 148px; &--dual { height: auto; width: 94%; } }
-  .tarot-face { padding: 0.55rem 0.65rem; }
-  .tarot-quote { min-height: 0; font-size: 0.62rem; }
-  .tarot-back { display: flex; flex-direction: column; overflow-y: auto; gap: 0.35rem; }
-  .constellation-stage { width: 132px; height: 132px; flex-shrink: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
