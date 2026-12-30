@@ -23,10 +23,11 @@ Fecha: 2026-12-23
   * 05:00 - 12:00: 18% -> manada de 3 desde el mismo flanco
   * 12:00 - 20:00: 22% -> manada de 3 desde el mismo flanco
   * Tope: 1 manada por tick de oleada y máx. 20 vivos (MAX_ACTIVE_HOUNDS = 20)
-- Arte requerido:
-  * 1 tira horizontal de 3 frames (trote, galope/paso, mordida) con
-    misma anatomía, estilo chunky 30x22-36x22 similar a `shadow` en
-    dawn-entities.png, paleta estricta de 5 colores sobre #FF00FF.
+- Arte generado y auditado (2026-12-30, pendiente de integrar en atlas/motor):
+  * `frontend/public/assets/sprites/enemies/hound/hound-strip-4f.png`
+    (`160×24` = 4 frames `40×24`, `1:1` nativo, 5 colores exactos,
+    alfa binario, galope A → suspensión aérea → galope B → mordida).
+  * Raw: `frontend/public/assets/sprites/enemies/hound/raw/hound-raw.jpg`.
 
 
 2. AJUSTE OPCIONAL DE JEFES (SOLO SI TRAS PROBARLO FALTAN RESISTENCIA)
@@ -46,10 +47,19 @@ Fecha: 2026-12-23
 
 3. ENEMIGOS PENDIENTES (PLANEADOS EN docs/GAME_BALANCE_GUIDE.md)
 --------------------------------------------------------------------
-- Espectro Volátil (06:00+): corre hacia el jugador y al morir telegrafía
-  explosión (0.75-0.80s, radio <= 62 px).
-- Bastión / Escudado (09:00+): -50% daño frontal directo (flanquear o usar
-  Rayos, Perforación o Invocaciones).
+- Espectro Volátil -> REEMPLAZADO POR Lamprea Abisal (`abyssal_leech`, 06:00+):
+  * Parásito orgánico segmentado sin patas; al morir telegrafía explosión
+    (0.75-0.80s, radio <= 62 px, 34 HP, 86 px/s).
+  * Arte generado y auditado (2026-12-30, pendiente de integrar):
+    `frontend/public/assets/sprites/enemies/abyssal-leech/abyssal-leech-strip-4f.png`
+    (`136×22` = 4 frames `34×22`, `1:1` nativo, 5 colores exactos).
+- Bastión del Umbral (`bastion`, 09:00+): caballero demoníaco lovecraftiano
+  SIN YELMO con gorguera, espada rota y escudo torre ocular; -50% daño frontal
+  directo (flanquear o usar Rayos, Perforación o Invocaciones; máx. 4-5 vivos).
+  * Arte generado y auditado (2026-12-30, pendiente de integrar):
+    `frontend/public/assets/sprites/enemies/bastion/bastion-strip-4f.png`
+    (`144×44` = 4 frames `36×44`, 5 colores exactos, ojos consistentes y
+    ribetes crema limpios; backup nativo `source/bastion-native-strip-4f.png`).
 - Acólito de Aura (10:30+): élite soporte que acelera +25% a enemigos cercanos.
 - Lancero del Eclipse (14:30+): línea láser telegrafiada (0.70-0.75s) + virote veloz.
 - Sub-Jefes raros (1-2 por run): Portador Carmesí y Relicario Errante
