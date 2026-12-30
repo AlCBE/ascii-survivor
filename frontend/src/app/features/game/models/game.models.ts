@@ -148,7 +148,15 @@ export type BossTomeId =
   | 'hungry_legion_pact'
   | 'elemental_crucible_pact';
 
-export type EnemyKind = 'shadow' | 'eyebat' | 'cultist' | 'brute' | 'boss';
+export type EnemyKind =
+  | 'shadow'
+  | 'eyebat'
+  | 'cultist'
+  | 'brute'
+  | 'hound'
+  | 'abyssal_leech'
+  | 'bastion'
+  | 'boss';
 
 export type BossArchetypeId =
   | 'abyssal_watcher'
@@ -172,7 +180,7 @@ export interface HazardZoneState {
   radius: number;
   telegraphTimer: number;
   maxTelegraph: number;
-  kind: 'curse' | 'leap';
+  kind: 'curse' | 'leap' | 'leech_burst';
 }
 
 export type GamePhase = 'playing' | 'paused' | 'level_up' | 'chest' | 'victory' | 'game_over';

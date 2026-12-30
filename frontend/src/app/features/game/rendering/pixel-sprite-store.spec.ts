@@ -1,6 +1,7 @@
-import { EnemyKind, PrimaryWeaponId } from '../models/game.models';
+import { PrimaryWeaponId } from '../models/game.models';
 import { DawnPixelSpriteStore } from './pixel-sprite-store';
 import {
+  AtlasEnemyKind,
   DAWN_SPRITE_ATLAS,
   DAWN_SPRITE_SHEET_HEIGHT,
   DAWN_SPRITE_SHEET_WIDTH,
@@ -13,7 +14,7 @@ import {
 describe('sprite-atlas & DawnPixelSpriteStore', () => {
   it('DAWN_SPRITE_ATLAS_TodosLosEnemigosYArmas_TienenFramesDeCaminarFlotarAtaqueYArmasValidos', () => {
     // Arrange
-    const enemies: EnemyKind[] = ['shadow', 'eyebat', 'cultist', 'brute', 'boss'];
+    const enemies: AtlasEnemyKind[] = ['shadow', 'eyebat', 'cultist', 'brute', 'boss'];
     const weapons: PrimaryWeaponId[] = ['revolver', 'shotgun', 'crossbow', 'smg'];
 
     // Act & Assert

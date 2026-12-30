@@ -297,15 +297,17 @@ export function updateHazardZones(
       zones[writeIdx++] = z;
       continue;
     }
-    state.shockwaves.push({
-      x: z.x,
-      y: z.y,
-      radius: 10,
-      maxRadius: z.radius,
-      color: DAWN_PALETTE.crimson,
-      life: 0.28,
-      maxLife: 0.28
-    });
+    if (z.kind !== 'leech_burst') {
+      state.shockwaves.push({
+        x: z.x,
+        y: z.y,
+        radius: 10,
+        maxRadius: z.radius,
+        color: DAWN_PALETTE.crimson,
+        life: 0.28,
+        maxLife: 0.28
+      });
+    }
     const dx = p.x - z.x;
     const dy = p.y - z.y;
     if (dx * dx + dy * dy <= z.radius * z.radius) {

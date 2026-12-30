@@ -1,0 +1,106 @@
+import {
+  BOSS_STRIP_SPECS,
+  BossStripFrameIndex,
+  BossStripStore,
+  hasBossStripSpec,
+  resolveBossStripFrameIndex
+} from './boss-strip-store';
+
+describe('BossStripStore', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('BOSS_STRIP_SPECS_LaTejedoraDelEclipse_DefineCincoFramesYDimensionesExactas', () => {
+    // Arrange
+    const spec = BOSS_STRIP_SPECS.eclipse_weaver;
+
+    // Act & Assert
+    expect(hasBossStripSpec('eclipse_weaver')).toBe(true);
+    expect(hasBossStripSpec('abyssal_watcher')).toBe(false);
+    expect(hasBossStripSpec(undefined)).toBe(false);
+    expect(spec?.frameCount).toBe(5);
+    expect(spec?.frameW).toBe(56);
+    expect(spec?.frameH).toBe(64);
+    expect(spec?.scale).toBe(2);
+  });
+
+  it('resolveBossStripFrameIndex_SegunEstadoDelJefe_EligeFrameDeAvisoAtaqueGlideOHover', () => {
+    // Arrange
+    const base = {
+      animPhase: 0,
+      attackAnimTimer: 0,
+      shootTelegraphTimer: 0,
+      telegraphTimer: 0,
+      vx: 0,
+      vy: 0
+    };
+
+    // Act & Assert
+    expect(resolveBossStripFrameIndex({ ...base, telegraphTimer: 0.4 })).toBe(3);
+    expect(resolveBossStripFrameIndex({ ...base, shootTelegraphTimer: 0.2 })).toBe(3);
+    expect(resolveBossStripFrameIndex({ ...base, attackAnimTimer: 0.15 })).toBe(4);
+    expect(resolveBossStripFrameIndex({ ...base, vx: 220, vy: 0 })).toBe(2);
+    expect(resolveBossStripFrameIndex({ ...base, animPhase: 0.1 })).toBe(0);
+    expect(resolveBossStripFrameIndex({ ...base, animPhase: Math.PI * 0.8 })).toBe(1);
+    expect(resolveBossStripFrameIndex({ ...base, animPhase: Math.PI * 1.5 })).toBe(2);
+    expect(resolveBossStripFrameIndex({ ...base, animPhase: Math.PI * 2.1 })).toBe(1);
+  });
+
+  it('BossStripStore_ConFuenteCanvasEnMemoria_HorneaCincoFramesYPrecalientaSinReadbacksExtra', () => {
+    // Arrange
+    const store = new BossStripStore();
+    const pixels = new Uint8ClampedArray([
+      0x25, 0x21, 0x30, 255,
+      0x2b, 0x33, 0x46, 255,
+      0xf3, 0xd7, 0xbf, 255,
+      0xf2, 0x50, 0x6e, 255
+    ]);
+    const drawImage = vi.fn();
+    const getImageData = vi.fn(() => ({ data: new Uint8ClampedArray(pixels) }) as unknown as ImageData);
+    const getContextCalls: (CanvasRenderingContext2DSettings | undefined)[] = [];
+    const fakeCtx = {
+      imageSmoothingEnabled: true,
+      drawImage,
+      getImageData,
+      putImageData: vi.fn()
+    };
+    const origCreate = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      if (tag === 'canvas') {
+        return {
+          width: 0,
+          height: 0,
+          getContext: (_type: string, opts?: CanvasRenderingContext2DSettings) => {
+            getContextCalls.push(opts);
+            return fakeCtx;
+          }
+        } as unknown as HTMLCanvasElement;
+      }
+      return origCreate(tag);
+    });
+
+    const source = {} as CanvasImageSource;
+    store.setSourceForTesting('eclipse_weaver', source);
+
+    // Act
+    store.prewarmBoss('eclipse_weaver');
+    const callsAfterPrewarm = getImageData.mock.calls.length;
+    const f4 = store.getFrame('eclipse_weaver', 4, 'emissive');
+    const f4Cached = store.getFrame('eclipse_weaver', 4, 'emissive');
+    const missing = store.getFrame('abyssal_watcher', 0 as BossStripFrameIndex, 'normal');
+
+    // Assert: 5 frames x 3 variantes con lectura = 15 getImageData, 20 contextos totales
+    expect(f4).not.toBeNull();
+    expect(f4Cached).toBe(f4);
+    expect(missing).toBeNull();
+    expect(fakeCtx.imageSmoothingEnabled).toBe(false);
+    expect(drawImage).toHaveBeenCalledWith(source, 224, 0, 56, 64, 0, 0, 56, 64);
+    expect(getContextCalls.length).toBe(20);
+    expect(getContextCalls.filter((o) => o?.willReadFrequently === true).length).toBe(15);
+    expect(callsAfterPrewarm).toBe(15);
+    expect(getImageData.mock.calls.length).toBe(15);
+
+    store.resetForTesting();
+  });
+});

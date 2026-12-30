@@ -86,7 +86,9 @@ export interface EnemyAnimationSet {
   readonly attack: DawnSpriteId;
 }
 
-export const ENEMY_SPRITE_MAP: Readonly<Record<EnemyKind, DawnSpriteId>> = {
+export type AtlasEnemyKind = Extract<EnemyKind, 'shadow' | 'eyebat' | 'cultist' | 'brute' | 'boss'>;
+
+export const ENEMY_SPRITE_MAP: Readonly<Record<AtlasEnemyKind, DawnSpriteId>> = {
   shadow: 'shadow',
   eyebat: 'eyebat',
   cultist: 'cultist',
@@ -94,7 +96,7 @@ export const ENEMY_SPRITE_MAP: Readonly<Record<EnemyKind, DawnSpriteId>> = {
   boss: 'boss'
 };
 
-export const ENEMY_ANIMATION_MAP: Readonly<Record<EnemyKind, EnemyAnimationSet>> = {
+export const ENEMY_ANIMATION_MAP: Readonly<Record<AtlasEnemyKind, EnemyAnimationSet>> = {
   shadow: { locMode: 'walk', frame0: 'shadow', frame1: 'shadow_1', attack: 'shadow_atk' },
   eyebat: { locMode: 'float', frame0: 'eyebat', frame1: 'eyebat_1', attack: 'eyebat_atk' },
   cultist: { locMode: 'walk', frame0: 'cultist', frame1: 'cultist_1', attack: 'cultist_atk' },

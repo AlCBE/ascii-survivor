@@ -76,7 +76,13 @@ import { updateSummons as updateSummonsState } from './summons-system';
 import { updateWeaponAndReload as updateWeaponAndReloadState } from './weapon-fire-system';
 import { calculateCombatStats } from './stats-calculator';
 import { applyUpgradeOption, generateUpgradeOptions } from './upgrade-system';
-import { createEnemyForWave, getSpawnIntervalSeconds, isRangedEnemyKind } from './wave-spawner';
+import {
+  createEnemyForWave,
+  createEnemyWithKind,
+  getHoundPackSize,
+  getSpawnIntervalSeconds,
+  isRangedEnemyKind
+} from './wave-spawner';
 
 export class GameEngine {
   private readonly config: GameConfig;
@@ -803,9 +809,38 @@ export class GameEngine {
     }
 
     let activeRanged = 0;
+    let activeHounds = 0;
+    let activeLeeches = 0;
+    let activeBastions = 0;
     for (const e of this.state.enemies) {
-      if (e.hp > 0 && isRangedEnemyKind(e.kind)) {
-        activeRanged += 1;
+      if (e.hp <= 0) continue;
+      if (isRangedEnemyKind(e.kind)) activeRanged += 1;
+      if (e.kind === 'hound') activeHounds += 1;
+      else if (e.kind === 'abyssal_leech') activeLeeches += 1;
+      else if (e.kind === 'bastion') activeBastions += 1;
+    }
+
+    // Manada flanqueadora de Sabuesos: máx. 1 manada por tick de oleada desde el mismo flanco
+    const packSize = getHoundPackSize(this.state.elapsedSeconds, this.rng, activeHounds);
+    if (packSize > 0) {
+      const flankAngle = this.rng.next() * Math.PI * 2;
+      const flankDist = 470 + this.rng.next() * 110;
+      const perpX = -Math.sin(flankAngle);
+      const perpY = Math.cos(flankAngle);
+      for (let h = 0; h < packSize; h++) {
+        if (this.state.enemies.length >= BALANCE_LIMITS.MAX_ENEMIES) break;
+        const offset = (h - (packSize - 1) * 0.5) * 26;
+        this.state.enemies.push(
+          createEnemyWithKind(
+            this.state.nextEntityId++,
+            'hound',
+            this.state.elapsedSeconds,
+            p.x + Math.cos(flankAngle) * flankDist + perpX * offset,
+            p.y + Math.sin(flankAngle) * flankDist + perpY * offset,
+            p.level,
+            this.rng
+          )
+        );
       }
     }
 
@@ -827,10 +862,17 @@ export class GameEngine {
         p.level,
         this.rng,
         false,
-        activeRanged
+        activeRanged,
+        undefined,
+        activeLeeches,
+        activeBastions
       );
       if (isRangedEnemyKind(spawned.kind)) {
         activeRanged += 1;
+      } else if (spawned.kind === 'abyssal_leech') {
+        activeLeeches += 1;
+      } else if (spawned.kind === 'bastion') {
+        activeBastions += 1;
       }
       this.state.enemies.push(spawned);
     }
@@ -926,15 +968,19 @@ export class GameEngine {
         : 1 - BALANCE_LIMITS.MAX_COMMON_CHILL_SLOW;
       const moveChillFactor = Math.max(minSpeedFactor, chillFactor * (1 - demonSlow));
       const animSpeed =
-        enemy.kind === 'shadow'
-          ? 9.2
-          : enemy.kind === 'eyebat'
-            ? 8.4
-            : enemy.kind === 'cultist'
-              ? 6.4
-              : enemy.kind === 'brute'
-                ? 4.8
-                : 4.2;
+        enemy.kind === 'hound'
+          ? 13.5
+          : enemy.kind === 'shadow'
+            ? 9.2
+            : enemy.kind === 'eyebat'
+              ? 8.4
+              : enemy.kind === 'abyssal_leech'
+                ? 6.8
+                : enemy.kind === 'cultist'
+                  ? 6.4
+                  : enemy.kind === 'brute'
+                    ? 4.8
+                    : 4.2;
       enemy.animPhase += dt * animSpeed * chillFactor;
       const toPx = p.x - enemy.x;
       const toPy = p.y - enemy.y;
@@ -957,15 +1003,32 @@ export class GameEngine {
         if (isRangedEnemyKind(enemy.kind)) {
           this.updateFairRangedEnemyAttack(enemy, dt, dist, toPx / dist, toPy / dist, stats, hasBossActive);
         } else if (dist <= enemy.radius + 54 && enemy.meleeAnimCooldown <= 0) {
-          enemy.attackAnimTimer = enemy.kind === 'brute' ? 0.36 : 0.28;
-          enemy.meleeAnimCooldown = enemy.kind === 'brute' ? 0.95 : 0.72;
+          enemy.attackAnimTimer =
+            enemy.kind === 'hound'
+              ? 0.24
+              : enemy.kind === 'bastion'
+                ? 0.4
+                : enemy.kind === 'brute'
+                  ? 0.36
+                  : 0.28;
+          enemy.meleeAnimCooldown =
+            enemy.kind === 'hound'
+              ? 0.55
+              : enemy.kind === 'bastion'
+                ? 1.05
+                : enemy.kind === 'brute'
+                  ? 0.95
+                  : 0.72;
         }
       }
 
       const touchDist = enemy.radius + BALANCE_LIMITS.PLAYER_HURT_HITBOX_RADIUS;
       if (toPx * toPx + toPy * toPy <= touchDist * touchDist) {
         if (!enemy.isBoss && !isRangedEnemyKind(enemy.kind)) {
-          enemy.attackAnimTimer = Math.max(enemy.attackAnimTimer, enemy.kind === 'brute' ? 0.36 : 0.28);
+          enemy.attackAnimTimer = Math.max(
+            enemy.attackAnimTimer,
+            enemy.kind === 'hound' ? 0.24 : enemy.kind === 'brute' ? 0.36 : 0.28
+          );
         }
         this.damagePlayer(sounds);
       }
@@ -1185,6 +1248,18 @@ export class GameEngine {
     }
 
     this.spawnParticles(enemy.x, enemy.y, DAWN_PALETTE.crimson, enemy.isBoss ? 14 : 6, 130);
+
+    // Lamprea Abisal: al morir telegrafía explosión justa (0.78s, radio 60px) reutilizando hazardZones
+    if (enemy.kind === 'abyssal_leech') {
+      this.state.hazardZones.push({
+        x: enemy.x,
+        y: enemy.y,
+        radius: BALANCE_LIMITS.LEECH_BURST_RADIUS,
+        telegraphTimer: BALANCE_LIMITS.LEECH_BURST_TELEGRAPH_SECONDS,
+        maxTelegraph: BALANCE_LIMITS.LEECH_BURST_TELEGRAPH_SECONDS,
+        kind: 'leech_burst'
+      });
+    }
 
     // Astillas (T2a Balística) + Lluvia de Astillas (Sinergia)
     if (this.hasUpgrade('splinter')) {

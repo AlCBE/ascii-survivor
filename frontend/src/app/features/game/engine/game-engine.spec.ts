@@ -1278,4 +1278,169 @@ describe('GameEngine (Till Dawn)', () => {
     // Y el suelo que YA tenía fuego sí aplica Quemadura al 100% (incluso con roll=0.5)
     expect(walker.burnTimer).toBeGreaterThan(0);
   });
+
+  it('step_LampreaAbisalAlMorir_TelegrafiaLeechBurstYSeLimpiaAlMorirJefe', () => {
+    // Arrange
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+    const mut = engine.getState() as {
+      spawnTimer: number;
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+      hazardZones: { kind: string; radius: number; telegraphTimer: number; maxTelegraph: number }[];
+    };
+    mut.spawnTimer = 999;
+    mut.enemies.push(
+      GameMother.crearEnemy({
+        id: 501,
+        kind: 'abyssal_leech',
+        x: 65,
+        y: 0,
+        hp: 10,
+        maxHp: 34,
+        xpValue: 0,
+        speed: 0
+      })
+    );
+
+    // Act 1: abatir a la Lamprea Abisal
+    engine.step(0.02, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+    for (let i = 0; i < 10; i++) {
+      engine.step(0.03, GameMother.crearInput());
+      if (mut.hazardZones.length > 0) break;
+    }
+
+    // Assert 1: genera zona telegrafiada justa de 0.78s y radio 60px
+    expect(mut.hazardZones.length).toBe(1);
+    expect(mut.hazardZones[0].kind).toBe('leech_burst');
+    expect(mut.hazardZones[0].radius).toBe(BALANCE_LIMITS.LEECH_BURST_RADIUS);
+    expect(mut.hazardZones[0].maxTelegraph).toBe(BALANCE_LIMITS.LEECH_BURST_TELEGRAPH_SECONDS);
+
+    // Act 2: abatir a un Jefe mientras existe la zona activa
+    mut.enemies.push(
+      GameMother.crearEnemy({
+        id: 502,
+        kind: 'boss',
+        isBoss: true,
+        x: 70,
+        y: 0,
+        hp: 10,
+        maxHp: 720,
+        speed: 0
+      })
+    );
+    for (let i = 0; i < 20; i++) {
+      engine.step(0.04, GameMother.crearInput({ firing: true, aimAngle: 0 }));
+      if (mut.enemies.every((e) => !e.isBoss)) break;
+    }
+
+    // Assert 2: el Jefe murió y limpió el hazard pendiente
+    expect(mut.enemies.every((e) => !e.isBoss)).toBe(true);
+    expect(mut.hazardZones.length).toBe(0);
+  });
+
+  it('step_BastionEscudoFrontal_ReduceDanoFrontal50PorCientoYNoBloqueaFlancoNiPerforantesNiFantasmas', () => {
+    // Arrange
+    const createScenario = (opts: {
+      bulletX: number;
+      bulletY: number;
+      vx: number;
+      vy: number;
+      pierce?: number;
+      fromGhost?: boolean;
+      isFireball?: boolean;
+    }) => {
+      const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver');
+      const mut = engine.getState() as {
+        spawnTimer: number;
+        enemies: ReturnType<typeof GameMother.crearEnemy>[];
+        bullets: {
+          id: number;
+          x: number;
+          y: number;
+          prevX: number;
+          prevY: number;
+          vx: number;
+          vy: number;
+          radius: number;
+          damage: number;
+          life: number;
+          pierce: number;
+          bouncesLeft: number;
+          knockback: number;
+          fromGhost: boolean;
+          isFireball: boolean;
+          amplifiedByLens: boolean;
+          hitEnemyIds: number[];
+        }[];
+      };
+      mut.spawnTimer = 999;
+      const bastion = GameMother.crearEnemy({
+        id: 601,
+        kind: 'bastion',
+        x: 120,
+        y: 0,
+        radius: 22,
+        hp: 200,
+        maxHp: 200,
+        speed: 0
+      });
+      mut.enemies.push(bastion);
+      mut.bullets.push({
+        id: 901,
+        x: opts.bulletX,
+        y: opts.bulletY,
+        prevX: opts.bulletX,
+        prevY: opts.bulletY,
+        vx: opts.vx,
+        vy: opts.vy,
+        radius: 6,
+        damage: 40,
+        life: 1,
+        pierce: opts.pierce ?? 1,
+        bouncesLeft: 0,
+        knockback: 4,
+        fromGhost: opts.fromGhost ?? false,
+        isFireball: opts.isFireball ?? false,
+        amplifiedByLens: false,
+        hitEnemyIds: []
+      });
+      engine.step(0.016, GameMother.crearInput());
+      return bastion;
+    };
+
+    // Act: frontal normal vs flanco vs perforante vs invocación fantasma vs bola de fuego
+    const frontal = createScenario({ bulletX: 98, bulletY: 0, vx: 500, vy: 0 });
+    const flank = createScenario({ bulletX: 120, bulletY: -22, vx: 0, vy: 500 });
+    const piercing = createScenario({ bulletX: 98, bulletY: 0, vx: 500, vy: 0, pierce: 2 });
+    const ghost = createScenario({ bulletX: 98, bulletY: 0, vx: 500, vy: 0, fromGhost: true });
+    const fireball = createScenario({ bulletX: 98, bulletY: 0, vx: 500, vy: 0, isFireball: true });
+
+    // Assert
+    expect(frontal.maxHp - frontal.hp).toBe(20);
+    expect(frontal.attackAnimTimer).toBeGreaterThan(0);
+    expect(flank.maxHp - flank.hp).toBe(40);
+    expect(piercing.maxHp - piercing.hp).toBe(40);
+    expect(ghost.maxHp - ghost.hp).toBe(40);
+    // La bola de fuego no es bloqueada por el escudo (además añade daño AoE)
+    expect(fireball.maxHp - fireball.hp).toBeGreaterThanOrEqual(40);
+  });
+
+  it('step_ManadaDeSabuesos_ApareceDesdeElMismoFlancoEnOleadaDeActo', () => {
+    // Arrange: RNG 0.05 activa manada de 3 sabuesos en Acto 2 (elapsedSeconds = 360) sin disparar Jefe
+    const engine = new GameEngine({}, GameMother.crearRng([0.05, 0.25, 0.5, 0.5, 0.5, 0.5]), 'revolver');
+    const mut = engine.getState() as { elapsedSeconds: number; spawnTimer: number; nextBossAtSeconds: number };
+    mut.elapsedSeconds = 360;
+    mut.spawnTimer = 0.01;
+    mut.nextBossAtSeconds = 9999;
+
+    // Act
+    engine.step(0.02, GameMother.crearInput());
+
+    // Assert: los 3 sabuesos comparten flanco (distancia entre ellos muy inferior a la distancia al jugador)
+    const hounds = engine.getState().enemies.filter((e) => e.kind === 'hound');
+    expect(hounds.length).toBe(3);
+    const pairDist = Math.hypot(hounds[1].x - hounds[0].x, hounds[1].y - hounds[0].y);
+    const playerDist = Math.hypot(hounds[0].x, hounds[0].y);
+    expect(pairDist).toBeLessThan(80);
+    expect(playerDist).toBeGreaterThanOrEqual(450);
+  });
 });

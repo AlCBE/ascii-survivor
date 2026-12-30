@@ -31,6 +31,75 @@ function shouldPrewarmSprite(id: DawnSpriteId): boolean {
 }
 
 /**
+ * Aplica in-place una variante cromática de la paleta oficial (`flash`, `chill` o `emissive`)
+ * reutilizada tanto por el atlas principal como por las tiras de 4 frames de enemigos nuevos.
+ */
+export function applyPixelVariantToCanvas(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  variant: PixelSpriteVariant
+): HTMLCanvasElement | null {
+  if (variant === 'normal') {
+    return canvas;
+  }
+
+  let imgData: ImageData;
+  try {
+    imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  } catch {
+    return variant === 'emissive' ? null : canvas;
+  }
+
+  const data = imgData.data;
+  let hasVisiblePixels = false;
+
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) {
+      continue;
+    }
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+
+    if (variant === 'emissive') {
+      if (isCrimsonAccent(r, g, b)) {
+        hasVisiblePixels = true;
+      } else {
+        data[i + 3] = 0;
+      }
+    } else if (variant === 'flash') {
+      hasVisiblePixels = true;
+      if (!isVoidOutline(r, g, b)) {
+        data[i] = CREAM_R;
+        data[i + 1] = CREAM_G;
+        data[i + 2] = CREAM_B;
+      }
+    } else if (variant === 'chill') {
+      hasVisiblePixels = true;
+      if (!isVoidOutline(r, g, b) && !isCrimsonAccent(r, g, b)) {
+        const isAlreadySage = Math.abs(r - SAGE_R) <= 10 && Math.abs(g - SAGE_G) <= 10;
+        if (isAlreadySage) {
+          data[i] = CREAM_R;
+          data[i + 1] = CREAM_G;
+          data[i + 2] = CREAM_B;
+        } else {
+          data[i] = SAGE_R;
+          data[i + 1] = SAGE_G;
+          data[i + 2] = SAGE_B;
+        }
+      }
+    }
+  }
+
+  if (variant === 'emissive' && !hasVisiblePixels) {
+    return null;
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+/**
  * Carga el Sprite Sheet pixel-art oficial (`/assets/sprites/dawn-entities.png`)
  * una sola vez y pre-hornea TODAS las variantes (`normal`, `flash`, `chill`, `emissive`)
  * al terminar la carga usando `{ willReadFrequently: true }`, evitando cualquier stall
@@ -140,65 +209,7 @@ export class DawnPixelSpriteStore {
 
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.source, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
-
-    if (variant === 'normal') {
-      return canvas;
-    }
-
-    let imgData: ImageData;
-    try {
-      imgData = ctx.getImageData(0, 0, frame.w, frame.h);
-    } catch {
-      return variant === 'emissive' ? null : canvas;
-    }
-
-    const data = imgData.data;
-    let hasVisiblePixels = false;
-
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] === 0) {
-        continue;
-      }
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-
-      if (variant === 'emissive') {
-        if (isCrimsonAccent(r, g, b)) {
-          hasVisiblePixels = true;
-        } else {
-          data[i + 3] = 0;
-        }
-      } else if (variant === 'flash') {
-        hasVisiblePixels = true;
-        if (!isVoidOutline(r, g, b)) {
-          data[i] = CREAM_R;
-          data[i + 1] = CREAM_G;
-          data[i + 2] = CREAM_B;
-        }
-      } else if (variant === 'chill') {
-        hasVisiblePixels = true;
-        if (!isVoidOutline(r, g, b) && !isCrimsonAccent(r, g, b)) {
-          const isAlreadySage = Math.abs(r - SAGE_R) <= 10 && Math.abs(g - SAGE_G) <= 10;
-          if (isAlreadySage) {
-            data[i] = CREAM_R;
-            data[i + 1] = CREAM_G;
-            data[i + 2] = CREAM_B;
-          } else {
-            data[i] = SAGE_R;
-            data[i + 1] = SAGE_G;
-            data[i + 2] = SAGE_B;
-          }
-        }
-      }
-    }
-
-    if (variant === 'emissive' && !hasVisiblePixels) {
-      return null;
-    }
-
-    ctx.putImageData(imgData, 0, 0);
-    return canvas;
+    return applyPixelVariantToCanvas(canvas, ctx, variant);
   }
 }
 
