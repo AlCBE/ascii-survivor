@@ -35,10 +35,10 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
       }
     };
 
-    // Act & Assert: cada uno de los 4 Jefes pasa a Fase 2 y emite sus patrones propios
+    // Act & Assert: Vigía/Tejedora/Heraldo pasan a Fase 2 y Coloso a Fase 2 (66%)
     for (const def of BOSS_SCHEDULE) {
       const boss = createEnemyForWave(nextId++, def.spawnSeconds, 180, 0, 18, GameMother.crearRng([0.5]), true, 0, def.id);
-      boss.hp = Math.round(boss.maxHp * 0.45);
+      boss.hp = Math.round(boss.maxHp * (def.id === 'thorn_colossus' ? 0.6 : 0.45));
       boss.dashTimer = 0.01;
       updateUniqueBossAI(boss, 0.05, -1, 0, 1, ctx);
       expect(boss.bossPhase).toBe(2);
@@ -89,12 +89,13 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
     expect(engine.getState().gems.length).toBeGreaterThanOrEqual(8);
   });
 
-  it('updateUniqueBossAI_ColosoFase1YFase2_EjecutaSaltoYEncadenaDobleEmbestidaConOrbes', () => {
+  it('updateUniqueBossAI_ColosoFase1Fase2YFase3_SaltaEnArcoRompeArmaduraYDisparaLateralmente', () => {
     // Arrange
     const player = GameMother.crearPlayer({ x: 200, y: 0 });
     const enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[] = [];
     const hazardZones: { x: number; y: number; radius: number; telegraphTimer: number; maxTelegraph: number; kind: 'curse' | 'leap' }[] = [];
     let nextId = 1;
+    const phaseBanners: string[] = [];
     const ctx = {
       player,
       enemyBullets,
@@ -102,7 +103,9 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
       rng: GameMother.crearRng([0.3, 0.7]),
       nextEntityId: () => nextId++,
       spawnMinion: () => undefined,
-      onPhaseTwo: () => undefined
+      onPhaseTwo: (name: string) => {
+        phaseBanners.push(name);
+      }
     };
 
     const boss = createEnemyForWave(99, 540, 0, 0, 20, GameMother.crearRng([0.5]), true, 0, 'thorn_colossus');
@@ -110,30 +113,48 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
     boss.y = 0;
     boss.dashTimer = 0.01;
 
-    // Act 1: step 0 en Fase 1 -> salto sísmico con zona 'leap' + anillo de 8 orbes
-    for (let i = 0; i < 20; i++) {
+    // Act 1: step 0 en Fase 1 -> salto parabólico A -> B (coil -> air con z>0 -> aterrizaje en 200 con 8 orbes)
+    let sawMidAir = false;
+    for (let i = 0; i < 24; i++) {
       updateUniqueBossAI(boss, 0.05, 1, 0, 1, ctx);
+      if (boss.bossLeapPhase === 'air' && (boss.bossLeapZ ?? 0) > 20 && boss.x > 0 && boss.x < 200) {
+        sawMidAir = true;
+      }
     }
 
     // Assert 1
     expect(hazardZones.some((z) => z.kind === 'leap')).toBe(true);
+    expect(sawMidAir).toBe(true);
+    expect(boss.bossLeapPhase).toBeUndefined();
     expect(boss.x).toBe(200);
     expect(enemyBullets.length).toBe(8);
 
-    // Act 2: bajar a Fase 2 (<50%), paso 1 -> doble embestida encadenada + 4 orbes laterales cada vez
-    boss.hp = Math.round(boss.maxHp * 0.4);
+    // Act 2: bajar a Fase 2 (<= 66%) -> explosión radial de 10 orbes + doble embestida con disparos ±90°
+    enemyBullets.length = 0;
+    boss.hp = Math.round(boss.maxHp * 0.6);
     boss.bossPunishTimer = 0;
-    boss.dashTimer = 0.01;
     let sawChainedDash = false;
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 90; i++) {
       updateUniqueBossAI(boss, 0.05, 1, 0, 1, ctx);
       if (boss.bossDashedOnce) sawChainedDash = true;
     }
 
-    // Assert 2
+    // Assert 2: 10 orbes por cambio de fase + disparos laterales + 4 orbes finales, <= MAX_BOSS_ENEMY_BULLETS
     expect(boss.bossPhase).toBe(2);
+    expect(phaseBanners[0]).toContain('ARMADURA ROTA');
     expect(sawChainedDash).toBe(true);
-    expect(enemyBullets.length).toBeGreaterThanOrEqual(16);
+    expect(enemyBullets.length).toBeGreaterThanOrEqual(20);
+    expect(enemyBullets.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
+
+    // Act 3: bajar a Fase 3 (<= 33%) -> segunda explosión radial y aceleración
+    enemyBullets.length = 0;
+    boss.hp = Math.round(boss.maxHp * 0.3);
+    updateUniqueBossAI(boss, 0.05, 1, 0, 1, ctx);
+
+    // Assert 3
+    expect(boss.bossPhase).toBe(3);
+    expect(phaseBanners[1]).toContain('NÚCLEO EXPUESTO');
+    expect(enemyBullets.length).toBe(12);
   });
 
   it('updateUniqueBossAI_TejedoraYHeraldo_CubrenMaldicionesTeletransporteCruzYEspiral', () => {

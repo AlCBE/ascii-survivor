@@ -1,6 +1,5 @@
 import { BALANCE_LIMITS } from '../engine/combat-balance';
 import {
-  BossArchetypeId,
   DAWN_PALETTE,
   EnemyKind,
   EnemyState,
@@ -48,6 +47,7 @@ import {
 } from './enemy-strip-store';
 import {
   BOSS_STRIP_SPECS,
+  BossStripKey,
   bossStripStore,
   hasBossStripSpec,
   resolveBossStripFrameIndex
@@ -626,13 +626,41 @@ const STRIP_FRAME_METRICS: Readonly<Record<StripEnemyKind, SpriteFrameMetrics>> 
   }
 };
 
-const BOSS_STRIP_FRAME_METRICS: Readonly<Partial<Record<BossArchetypeId, SpriteFrameMetrics>>> = {
+const BOSS_STRIP_FRAME_METRICS: Readonly<Record<BossStripKey, SpriteFrameMetrics>> = {
+  thorn_colossus: {
+    w: BOSS_STRIP_SPECS.thorn_colossus.frameW,
+    h: BOSS_STRIP_SPECS.thorn_colossus.frameH,
+    scale: BOSS_STRIP_SPECS.thorn_colossus.scale,
+    anchorX: BOSS_STRIP_SPECS.thorn_colossus.anchorX,
+    anchorY: BOSS_STRIP_SPECS.thorn_colossus.anchorY
+  },
+  thorn_colossus_p2: {
+    w: BOSS_STRIP_SPECS.thorn_colossus_p2.frameW,
+    h: BOSS_STRIP_SPECS.thorn_colossus_p2.frameH,
+    scale: BOSS_STRIP_SPECS.thorn_colossus_p2.scale,
+    anchorX: BOSS_STRIP_SPECS.thorn_colossus_p2.anchorX,
+    anchorY: BOSS_STRIP_SPECS.thorn_colossus_p2.anchorY
+  },
+  thorn_colossus_p3: {
+    w: BOSS_STRIP_SPECS.thorn_colossus_p3.frameW,
+    h: BOSS_STRIP_SPECS.thorn_colossus_p3.frameH,
+    scale: BOSS_STRIP_SPECS.thorn_colossus_p3.scale,
+    anchorX: BOSS_STRIP_SPECS.thorn_colossus_p3.anchorX,
+    anchorY: BOSS_STRIP_SPECS.thorn_colossus_p3.anchorY
+  },
   eclipse_weaver: {
-    w: BOSS_STRIP_SPECS.eclipse_weaver!.frameW,
-    h: BOSS_STRIP_SPECS.eclipse_weaver!.frameH,
-    scale: BOSS_STRIP_SPECS.eclipse_weaver!.scale,
-    anchorX: BOSS_STRIP_SPECS.eclipse_weaver!.anchorX,
-    anchorY: BOSS_STRIP_SPECS.eclipse_weaver!.anchorY
+    w: BOSS_STRIP_SPECS.eclipse_weaver.frameW,
+    h: BOSS_STRIP_SPECS.eclipse_weaver.frameH,
+    scale: BOSS_STRIP_SPECS.eclipse_weaver.scale,
+    anchorX: BOSS_STRIP_SPECS.eclipse_weaver.anchorX,
+    anchorY: BOSS_STRIP_SPECS.eclipse_weaver.anchorY
+  },
+  night_herald: {
+    w: BOSS_STRIP_SPECS.night_herald.frameW,
+    h: BOSS_STRIP_SPECS.night_herald.frameH,
+    scale: BOSS_STRIP_SPECS.night_herald.scale,
+    anchorX: BOSS_STRIP_SPECS.night_herald.anchorX,
+    anchorY: BOSS_STRIP_SPECS.night_herald.anchorY
   }
 };
 
@@ -819,6 +847,76 @@ function drawChests(
   }
 }
 
+function resolveHeavyGroundBossPose(
+  e: EnemyState,
+  facingLeft: boolean
+): EnemyMotionPose {
+  const base = resolveAtlasEnemyMotion(e, facingLeft, {
+    locMode: 'walk',
+    isBossDashing: e.vx !== 0 || e.vy !== 0,
+    isAttacking: e.attackAnimTimer > 0
+  });
+  const step = Math.abs(Math.sin(e.animPhase));
+  const impact = 1 - step;
+  if (e.bossLeapPhase === 'coil') {
+    return {
+      ...base,
+      offsetY: 6,
+      tiltRad: 0,
+      scaleX: 1.14,
+      scaleY: 0.84,
+      shadowScale: 1.14,
+      groundPivot: true
+    };
+  }
+  if (e.bossLeapPhase === 'air') {
+    const dur = e.bossLeapDuration ?? 0.54;
+    const u = dur > 0 ? 1 - (e.bossLeapTimer ?? 0) / dur : 0;
+    const rising = u < 0.5;
+    const maxH = Math.max(1, e.bossLeapHeight ?? 120);
+    return {
+      ...base,
+      offsetY: -(e.bossLeapZ ?? 0),
+      tiltRad: (facingLeft ? -1 : 1) * (rising ? -0.11 : 0.14),
+      scaleX: rising ? 0.9 : 0.93,
+      scaleY: rising ? 1.12 : 1.09,
+      shadowScale: Math.max(0.45, 1 - ((e.bossLeapZ ?? 0) / maxH) * 0.52),
+      groundPivot: true
+    };
+  }
+  if (e.telegraphTimer > 0 || e.shootTelegraphTimer > 0) {
+    return {
+      ...base,
+      offsetY: -5,
+      tiltRad: 0,
+      scaleX: 0.96,
+      scaleY: 1.06,
+      shadowScale: 0.94,
+      groundPivot: true
+    };
+  }
+  if (e.attackAnimTimer > 0) {
+    return {
+      ...base,
+      offsetY: 3,
+      tiltRad: 0,
+      scaleX: 1.1,
+      scaleY: 0.9,
+      shadowScale: 1.18,
+      groundPivot: true
+    };
+  }
+  return {
+    ...base,
+    offsetY: -Math.pow(step, 0.48) * 5.6,
+    tiltRad: Math.sin(e.animPhase) * 0.065,
+    scaleX: 1 + impact * 0.11,
+    scaleY: 1 - impact * 0.09,
+    shadowScale: 0.95 + impact * 0.14,
+    groundPivot: true
+  };
+}
+
 function drawEnemiesCached(
   ctx: CanvasRenderingContext2D,
   state: Readonly<GameState>,
@@ -841,27 +939,54 @@ function drawEnemiesCached(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    const cull = e.isBoss ? 110 : 80;
+    const cull = e.isBoss ? 120 : 80;
     if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
     const variant = e.hitFlashTimer > 0 ? 'flash' : e.chillTimer > 0 ? 'chill' : 'normal';
 
     if (usePixelArt && e.isBoss && hasBossStripSpec(e.bossArchetype)) {
       const frameIdx = resolveBossStripFrameIndex(e);
-      const bossSprite = bossStripStore.getFrame(e.bossArchetype, frameIdx, variant);
-      const frame = BOSS_STRIP_FRAME_METRICS[e.bossArchetype];
-      if (bossSprite && frame) {
-        const pose = resolveEnemyRenderPose(e, playerX);
+      const resolved = bossStripStore.getBossFrameWithFallback(
+        e.bossArchetype,
+        e.bossPhase,
+        frameIdx,
+        variant
+      );
+      if (resolved) {
+        const frame = BOSS_STRIP_FRAME_METRICS[resolved.key];
+        const bossSprite = resolved.sprite;
+        const isGroundBoss = e.bossArchetype === 'thorn_colossus';
+        const facingLeft = playerX < e.x;
+        const pose = isGroundBoss
+          ? resolveHeavyGroundBossPose(e, facingLeft)
+          : resolveEnemyRenderPose(e, playerX);
         const drawH = frame.h * frame.scale;
-        const shadowY = sy + drawH * (1 - frame.anchorY) + 4;
+        const shadowOffset = isGroundBoss ? -2 : 4;
+        const shadowY = sy + drawH * (1 - frame.anchorY) + shadowOffset;
 
-        ctx.fillStyle = 'rgba(37, 33, 48, 0.55)';
+        if (isGroundBoss) {
+          enemyGroundVfx.observeThornColossus(
+            e.id,
+            e.x,
+            e.y + drawH * (1 - frame.anchorY) + shadowOffset,
+            e.animPhase,
+            e.attackAnimTimer,
+            e.telegraphTimer > 0 || e.shootTelegraphTimer > 0,
+            facingLeft,
+            state.elapsedSeconds,
+            e.bossPhase ?? 1,
+            e.bossLeapPhase === 'air'
+          );
+        }
+
+        ctx.fillStyle =
+          e.bossLeapPhase === 'air' ? 'rgba(37, 33, 48, 0.4)' : 'rgba(37, 33, 48, 0.55)';
         ctx.beginPath();
         ctx.ellipse(
           sx,
           shadowY,
-          e.radius * 0.96 * pose.shadowScale,
-          Math.max(5, e.radius * 0.3 * pose.shadowScale),
+          e.radius * (isGroundBoss ? 1.15 : 0.96) * pose.shadowScale,
+          Math.max(5, e.radius * (isGroundBoss ? 0.34 : 0.3) * pose.shadowScale),
           0,
           0,
           Math.PI * 2
@@ -869,12 +994,17 @@ function drawEnemiesCached(
         ctx.fill();
 
         if (e.vx !== 0 || e.vy !== 0) {
-          const echo = bossStripStore.getFrame(e.bossArchetype, frameIdx, 'emissive');
-          if (echo) {
+          const echoResolved = bossStripStore.getBossFrameWithFallback(
+            e.bossArchetype,
+            e.bossPhase,
+            frameIdx,
+            'emissive'
+          );
+          if (echoResolved) {
             ctx.globalAlpha = 0.42;
             drawAnchoredPixelSprite(
               ctx,
-              echo,
+              echoResolved.sprite,
               frame,
               sx - e.dashDirX * 14,
               sy + pose.offsetY - e.dashDirY * 14,
@@ -902,7 +1032,7 @@ function drawEnemiesCached(
         );
         drawEnemyRootOverlay(ctx, e, sx, sy);
         drawEclipseEnemyMarks(ctx, sx, sy, e.radius, e.angelMarkTimer, e.demonMarkTimer, state.elapsedSeconds);
-        drawBossHpBar(ctx, e, sx, sy, drawH * frame.anchorY + 14);
+        drawBossHpBar(ctx, e, sx, sy, drawH * frame.anchorY + 14 + (e.bossLeapZ ?? 0));
         continue;
       }
     }
@@ -1646,18 +1776,26 @@ function drawGlowingEnemyEyesAndTelegraphs(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    const cull = e.isBoss ? 110 : 80;
+    const cull = e.isBoss ? 120 : 80;
     if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
     if (usePixelArt && e.isBoss && hasBossStripSpec(e.bossArchetype)) {
       const frameIdx = resolveBossStripFrameIndex(e);
-      const emissive = bossStripStore.getFrame(e.bossArchetype, frameIdx, 'emissive');
-      const frame = BOSS_STRIP_FRAME_METRICS[e.bossArchetype];
-      if (emissive && frame) {
-        const pose = resolveEnemyRenderPose(e, playerX);
+      const resolved = bossStripStore.getBossFrameWithFallback(
+        e.bossArchetype,
+        e.bossPhase,
+        frameIdx,
+        'emissive'
+      );
+      if (resolved) {
+        const frame = BOSS_STRIP_FRAME_METRICS[resolved.key];
+        const pose =
+          e.bossArchetype === 'thorn_colossus'
+            ? resolveHeavyGroundBossPose(e, playerX < e.x)
+            : resolveEnemyRenderPose(e, playerX);
         drawAnchoredPixelSprite(
           ctx,
-          emissive,
+          resolved.sprite,
           frame,
           sx + pose.offsetX,
           sy + pose.offsetY,

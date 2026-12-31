@@ -48,6 +48,8 @@ interface TrackedEnemyFootState {
   prevAttacking: boolean;
   prevSlamWindup: boolean;
   lastSeenTime: number;
+  lastPhase?: number;
+  wasAirborne?: boolean;
 }
 
 const MAX_SPECKS = 240;
@@ -167,6 +169,62 @@ export class EnemyGroundVfxSystem {
     prev.prevAttacking = isAttacking;
     prev.prevSlamWindup = isSlamWindup;
     prev.lastSeenTime = elapsedSeconds;
+  }
+
+  observeThornColossus(
+    id: number,
+    worldX: number,
+    groundY: number,
+    animPhase: number,
+    attackAnimTimer: number,
+    telegraphing: boolean,
+    facingLeft: boolean,
+    elapsedSeconds: number,
+    bossPhase: 1 | 2 | 3 = 1,
+    isAirborne = false
+  ): void {
+    const curSin = Math.sin(animPhase);
+    const isAttacking = attackAnimTimer > 0;
+    const prev = this.tracked.get(id);
+
+    if (!prev) {
+      this.tracked.set(id, {
+        prevSin: curSin,
+        prevAttacking: isAttacking,
+        prevSlamWindup: telegraphing,
+        lastSeenTime: elapsedSeconds,
+        lastPhase: bossPhase,
+        wasAirborne: isAirborne
+      });
+      return;
+    }
+
+    const dir = facingLeft ? -1 : 1;
+    if (prev.lastPhase !== undefined && bossPhase > prev.lastPhase) {
+      this.emitColossusArmorShed(worldX, groundY, bossPhase === 3);
+    }
+    if (!prev.wasAirborne && isAirborne) {
+      this.emitColossusStep(worldX, groundY, dir);
+    }
+    if (
+      !isAttacking &&
+      !telegraphing &&
+      !isAirborne &&
+      prev.prevSin * curSin <= 0 &&
+      Math.abs(prev.prevSin - curSin) > 0.02
+    ) {
+      this.emitColossusStep(worldX, groundY, dir);
+    }
+    if (!prev.prevAttacking && isAttacking) {
+      this.emitColossusSlam(worldX + dir * 10, groundY);
+    }
+
+    prev.prevSin = curSin;
+    prev.prevAttacking = isAttacking;
+    prev.prevSlamWindup = telegraphing;
+    prev.lastSeenTime = elapsedSeconds;
+    prev.lastPhase = bossPhase;
+    prev.wasAirborne = isAirborne;
   }
 
   observeLeechBurstZones(zones: readonly HazardZoneState[]): void {
@@ -615,6 +673,132 @@ export class EnemyGroundVfxSystem {
               ? DAWN_PALETTE.void
               : DAWN_PALETTE.sage,
         baseAlpha: 0.94,
+        isDust: false,
+        bounced: false
+      });
+    }
+  }
+
+  private emitColossusStep(x: number, groundY: number, dir: number): void {
+    // 4 nubes bajas y gruesas de polvo pixelado para transmitir peso de Jefe
+    for (let i = 0; i < 4; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const r = this.nextRand();
+      this.pushSpeck({
+        x: x + side * (12 + r * 14),
+        y: groundY - 2,
+        groundY,
+        vx: side * (26 + r * 36) - dir * 8,
+        vy: -(12 + this.nextRand() * 20),
+        gravity: 34,
+        size: i < 2 ? 5 : 4,
+        life: 0.4 + this.nextRand() * 0.18,
+        maxLife: 0.58,
+        color: DAWN_PALETTE.sage,
+        baseAlpha: 0.68,
+        isDust: true,
+        bounced: false
+      });
+    }
+    // 8 piedritas/terrón pixelados que saltan y rebotan a ambos lados de cada pisada
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const r = this.nextRand();
+      const isHeavyStone = i % 3 === 0;
+      this.pushSpeck({
+        x: x + side * (10 + r * 16),
+        y: groundY - 1,
+        groundY,
+        vx: side * (28 + r * 62),
+        vy: -(38 + this.nextRand() * 54),
+        gravity: 300,
+        size: isHeavyStone ? 3 : 2,
+        life: 0.48 + this.nextRand() * 0.22,
+        maxLife: 0.7,
+        color:
+          i === 0 || i === 5
+            ? DAWN_PALETTE.cream
+            : r > 0.42
+              ? DAWN_PALETTE.void
+              : DAWN_PALETTE.sage,
+        baseAlpha: 0.94,
+        isDust: false,
+        bounced: false
+      });
+    }
+  }
+
+  private emitColossusArmorShed(x: number, groundY: number, heavier: boolean): void {
+    // Placas rotas de armadura (#2B3346 / #57705D / #F3D7BF) saltando al romper cada fase
+    const plates = heavier ? 22 : 14;
+    for (let i = 0; i < plates; i++) {
+      const a = (i / plates) * Math.PI * 2 + (this.nextRand() - 0.5) * 0.28;
+      const spd = (heavier ? 68 : 48) + this.nextRand() * 88;
+      this.pushSpeck({
+        x: x + Math.cos(a) * 16,
+        y: groundY - 40 + Math.sin(a) * 12,
+        groundY: groundY + Math.sin(a) * 14,
+        vx: Math.cos(a) * spd,
+        vy: -(55 + this.nextRand() * 85),
+        gravity: 340,
+        size: i % 3 === 0 ? 5 : 4,
+        life: 0.72 + this.nextRand() * 0.34,
+        maxLife: 1.06,
+        color:
+          i % 4 === 0
+            ? DAWN_PALETTE.cream
+            : i % 2 === 0
+              ? DAWN_PALETTE.slate
+              : DAWN_PALETTE.sage,
+        baseAlpha: 0.96,
+        isDust: false,
+        bounced: false
+      });
+    }
+    this.emitColossusSlam(x, groundY);
+  }
+
+  private emitColossusSlam(x: number, groundY: number): void {
+    // 8 nubes pesadas rasas + 18 cascotes y piedras grandes en el impacto sísmico
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const r = this.nextRand();
+      this.pushSpeck({
+        x: x + side * (12 + r * 20),
+        y: groundY - 3,
+        groundY,
+        vx: side * (40 + r * 72),
+        vy: -(16 + this.nextRand() * 30),
+        gravity: 38,
+        size: i < 4 ? 5 : 4,
+        life: 0.5 + this.nextRand() * 0.2,
+        maxLife: 0.7,
+        color: i < 6 ? DAWN_PALETTE.sage : DAWN_PALETTE.cream,
+        baseAlpha: i < 6 ? 0.74 : 0.54,
+        isDust: true,
+        bounced: false
+      });
+    }
+    for (let i = 0; i < 18; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const r = this.nextRand();
+      this.pushSpeck({
+        x: x + side * (8 + r * 22),
+        y: groundY - 2,
+        groundY,
+        vx: side * (36 + r * 92),
+        vy: -(52 + this.nextRand() * 76),
+        gravity: 315,
+        size: i % 4 === 0 ? 4 : i % 2 === 0 ? 3 : 2,
+        life: 0.58 + this.nextRand() * 0.26,
+        maxLife: 0.84,
+        color:
+          i % 4 === 0
+            ? DAWN_PALETTE.cream
+            : i % 2 === 0
+              ? DAWN_PALETTE.void
+              : DAWN_PALETTE.sage,
+        baseAlpha: 0.96,
         isDust: false,
         bounced: false
       });

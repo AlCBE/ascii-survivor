@@ -140,8 +140,29 @@ export function updateUniqueBossAI(
   const def = BOSS_DEFINITIONS_BY_ID[archetype];
   const baseAngle = Math.atan2(ny, nx);
 
-  // Cambio a Fase 2 (< 50% HP)
-  if ((boss.bossPhase ?? 1) === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.5) {
+  // Transiciones de fase: Coloso tiene 3 fases (66% y 33% rompiendo armadura); el resto 2 (<50%)
+  const currentPhase = boss.bossPhase ?? 1;
+  if (archetype === 'thorn_colossus') {
+    if (currentPhase === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.66) {
+      boss.bossPhase = 2;
+      boss.bossPunishTimer = Math.max(boss.bossPunishTimer ?? 0, 0.35);
+      boss.bossLeapPhase = undefined;
+      boss.bossLeapZ = 0;
+      boss.dashTimer = Math.min(boss.dashTimer, 0.45);
+      boss.bossPatternIndex = 1; // Próximo patrón: doble dash con disparos laterales ±90°
+      spawnRing(ctx, boss.x, boss.y, 10, baseAngle, 140);
+      ctx.onPhaseTwo(`${def.name} · ARMADURA ROTA`);
+    } else if (currentPhase === 2 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.33) {
+      boss.bossPhase = 3;
+      boss.bossPunishTimer = Math.max(boss.bossPunishTimer ?? 0, 0.35);
+      boss.bossLeapPhase = undefined;
+      boss.bossLeapZ = 0;
+      boss.dashTimer = Math.min(boss.dashTimer, 0.4);
+      boss.bossPatternIndex = 1;
+      spawnRing(ctx, boss.x, boss.y, 12, baseAngle, 156);
+      ctx.onPhaseTwo(`${def.name} · NÚCLEO EXPUESTO`);
+    }
+  } else if (currentPhase === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.5) {
     boss.bossPhase = 2;
     boss.bossPunishTimer = Math.max(boss.bossPunishTimer ?? 0, 0.35);
     ctx.onPhaseTwo(def.name);
@@ -154,7 +175,47 @@ export function updateUniqueBossAI(
     }
   }
 
-  const phase2 = (boss.bossPhase ?? 1) === 2;
+  const phaseNum = boss.bossPhase ?? 1;
+  const phase2 = phaseNum >= 2;
+  const phase3 = phaseNum === 3;
+
+  // Salto parabólico real A -> B del Coloso de Espinas (sin teletransporte ni daño aéreo)
+  if (archetype === 'thorn_colossus' && boss.bossLeapPhase) {
+    if (boss.bossLeapPhase === 'coil') {
+      boss.bossLeapTimer = Math.max(0, (boss.bossLeapTimer ?? 0) - dt);
+      if (boss.bossLeapTimer <= 0) {
+        const airDur = phase3 ? 0.42 : 0.54;
+        boss.bossLeapPhase = 'air';
+        boss.bossLeapDuration = airDur;
+        boss.bossLeapTimer = airDur;
+        boss.bossLeapZ = 0;
+      }
+      return;
+    }
+
+    const airDur = boss.bossLeapDuration ?? 0.54;
+    boss.bossLeapTimer = Math.max(0, (boss.bossLeapTimer ?? 0) - dt);
+    const u = Math.max(0, Math.min(1, 1 - boss.bossLeapTimer / airDur));
+    const sx = boss.bossLeapStartX ?? boss.x;
+    const sy = boss.bossLeapStartY ?? boss.y;
+    const tx = boss.bossTargetX ?? sx;
+    const ty = boss.bossTargetY ?? sy;
+    boss.x = sx + (tx - sx) * u;
+    boss.y = sy + (ty - sy) * u;
+    boss.bossLeapZ = 4 * u * (1 - u) * (boss.bossLeapHeight ?? 120);
+
+    if (boss.bossLeapTimer <= 0) {
+      boss.x = tx;
+      boss.y = ty;
+      boss.bossLeapPhase = undefined;
+      boss.bossLeapZ = 0;
+      boss.attackAnimTimer = phase3 ? 0.36 : 0.46;
+      spawnRing(ctx, boss.x, boss.y, phase3 ? 10 : 8, baseAngle, phase3 ? 165 : 160);
+      boss.bossPunishTimer = phase3 ? def.punishSeconds * 0.6 : def.punishSeconds;
+      boss.dashTimer = def.baseCooldown * (phase3 ? 0.62 : phase2 ? 0.8 : 1);
+    }
+    return;
+  }
 
   // Ventana vulnerable tras cada ataque (recompensa esquivar con Dash / movimiento)
   if ((boss.bossPunishTimer ?? 0) > 0) {
@@ -167,6 +228,25 @@ export function updateUniqueBossAI(
     boss.x += boss.vx * dt;
     boss.y += boss.vy * dt;
     boss.dashTimer -= dt;
+
+    // En Fase 2/3, el Coloso dispara pares perpendiculares (±90°) hacia ambos costados en pleno dash
+    if (archetype === 'thorn_colossus' && phase2) {
+      boss.bossDashSideShotTimer = (boss.bossDashSideShotTimer ?? 0.05) - dt;
+      if (boss.bossDashSideShotTimer <= 0) {
+        boss.bossDashSideShotTimer = phase3 ? 0.08 : 0.1;
+        const perp = Math.atan2(boss.dashDirY, boss.dashDirX) + Math.PI / 2;
+        const sideSpeed = phase3 ? 195 : 172;
+        pushBossOrb(ctx, boss.x + Math.cos(perp) * 14, boss.y + Math.sin(perp) * 14, perp, sideSpeed);
+        pushBossOrb(
+          ctx,
+          boss.x - Math.cos(perp) * 14,
+          boss.y - Math.sin(perp) * 14,
+          perp + Math.PI,
+          sideSpeed
+        );
+      }
+    }
+
     if (boss.dashTimer <= 0) {
       if (archetype === 'thorn_colossus') {
         const perp = Math.atan2(boss.dashDirY, boss.dashDirX) + Math.PI / 2;
@@ -186,13 +266,13 @@ export function updateUniqueBossAI(
         boss.dashDirX = nx;
         boss.dashDirY = ny;
         boss.bossPendingAction = 'dash';
-        boss.telegraphTimer = 0.55;
+        boss.telegraphTimer = phase3 ? 0.38 : 0.55;
         return;
       }
 
       boss.bossDashedOnce = false;
-      boss.bossPunishTimer = def.punishSeconds;
-      boss.dashTimer = def.baseCooldown * (phase2 ? 0.85 : 1);
+      boss.bossPunishTimer = phase3 ? def.punishSeconds * 0.65 : def.punishSeconds;
+      boss.dashTimer = def.baseCooldown * (phase3 ? 0.62 : phase2 ? 0.8 : 1);
     }
     return;
   }
@@ -206,9 +286,11 @@ export function updateUniqueBossAI(
     return;
   }
 
-  // Movimiento base + selección de próximo patrón
-  boss.x += nx * boss.speed * chillFactor * dt;
-  boss.y += ny * boss.speed * chillFactor * dt;
+  // Movimiento base (Coloso acelera al perder armadura) + selección de próximo patrón
+  const phaseSpeedFactor =
+    archetype === 'thorn_colossus' ? (phase3 ? 1.55 : phase2 ? 1.28 : 1) : 1;
+  boss.x += nx * boss.speed * phaseSpeedFactor * chillFactor * dt;
+  boss.y += ny * boss.speed * phaseSpeedFactor * chillFactor * dt;
   boss.dashTimer -= dt;
 
   if (boss.dashTimer > 0) {
@@ -234,21 +316,32 @@ export function updateUniqueBossAI(
 
   if (archetype === 'thorn_colossus') {
     if (step % 2 === 0) {
-      boss.bossPendingAction = 'leap';
+      const coilDur = phase3 ? 0.28 : 0.38;
+      const airDur = phase3 ? 0.42 : 0.54;
+      const totalTele = coilDur + airDur;
+      boss.bossLeapPhase = 'coil';
+      boss.bossLeapStartX = boss.x;
+      boss.bossLeapStartY = boss.y;
       boss.bossTargetX = ctx.player.x;
       boss.bossTargetY = ctx.player.y;
-      boss.telegraphTimer = 0.75;
+      const dist = Math.hypot(boss.bossTargetX - boss.x, boss.bossTargetY - boss.y);
+      boss.bossLeapHeight = Math.min(142, 74 + dist * 0.2);
+      boss.bossLeapDuration = coilDur;
+      boss.bossLeapTimer = coilDur;
+      boss.bossLeapZ = 0;
+      boss.telegraphTimer = 0;
       ctx.hazardZones.push({
         x: boss.bossTargetX,
         y: boss.bossTargetY,
         radius: 64,
-        telegraphTimer: 0.75,
-        maxTelegraph: 0.75,
+        telegraphTimer: totalTele,
+        maxTelegraph: totalTele,
         kind: 'leap'
       });
     } else {
       boss.bossPendingAction = 'dash';
-      boss.telegraphTimer = 0.7;
+      boss.bossDashSideShotTimer = 0.04;
+      boss.telegraphTimer = phase3 ? 0.5 : 0.65;
     }
     return;
   }
@@ -301,9 +394,14 @@ function executePendingBossAction(
   boss.bossPendingAction = undefined;
 
   if (action === 'dash') {
-    boss.vx = boss.dashDirX * 365;
-    boss.vy = boss.dashDirY * 365;
-    boss.dashTimer = 0.52;
+    const dashSpeed =
+      boss.bossArchetype === 'thorn_colossus'
+        ? (boss.bossPhase === 3 ? 420 : boss.bossPhase === 2 ? 385 : 365)
+        : 365;
+    boss.vx = boss.dashDirX * dashSpeed;
+    boss.vy = boss.dashDirY * dashSpeed;
+    boss.bossDashSideShotTimer = 0.04;
+    boss.dashTimer = boss.bossArchetype === 'thorn_colossus' && boss.bossPhase === 3 ? 0.44 : 0.52;
     return;
   }
 

@@ -505,7 +505,7 @@ export interface EnemyState {
   dashDirY: number;
   isBoss: boolean;
   bossArchetype?: BossArchetypeId;
-  bossPhase?: 1 | 2;
+  bossPhase?: 1 | 2 | 3;
   bossPatternIndex?: number;
   bossPunishTimer?: number;
   bossDashedOnce?: boolean;
@@ -513,6 +513,14 @@ export interface EnemyState {
   bossMinionsSummoned?: boolean;
   bossTargetX?: number;
   bossTargetY?: number;
+  bossLeapPhase?: 'coil' | 'air';
+  bossLeapStartX?: number;
+  bossLeapStartY?: number;
+  bossLeapDuration?: number;
+  bossLeapTimer?: number;
+  bossLeapHeight?: number;
+  bossLeapZ?: number;
+  bossDashSideShotTimer?: number;
 }
 
 export interface BulletState {

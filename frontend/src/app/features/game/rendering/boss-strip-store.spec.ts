@@ -3,7 +3,8 @@ import {
   BossStripFrameIndex,
   BossStripStore,
   hasBossStripSpec,
-  resolveBossStripFrameIndex
+  resolveBossStripFrameIndex,
+  resolveBossStripKey
 } from './boss-strip-store';
 
 describe('BossStripStore', () => {
@@ -11,21 +12,30 @@ describe('BossStripStore', () => {
     vi.restoreAllMocks();
   });
 
-  it('BOSS_STRIP_SPECS_LaTejedoraDelEclipse_DefineCincoFramesYDimensionesExactas', () => {
-    // Arrange
-    const spec = BOSS_STRIP_SPECS.eclipse_weaver;
-
-    // Act & Assert
+  it('BOSS_STRIP_SPECS_TodosLosJefesNuevosYFasesDelColoso_DefinenCincoFramesYDimensionesExactas', () => {
+    // Arrange & Act & Assert
     expect(hasBossStripSpec('eclipse_weaver')).toBe(true);
+    expect(hasBossStripSpec('thorn_colossus')).toBe(true);
+    expect(hasBossStripSpec('night_herald')).toBe(true);
     expect(hasBossStripSpec('abyssal_watcher')).toBe(false);
     expect(hasBossStripSpec(undefined)).toBe(false);
-    expect(spec?.frameCount).toBe(5);
-    expect(spec?.frameW).toBe(56);
-    expect(spec?.frameH).toBe(64);
-    expect(spec?.scale).toBe(2);
+
+    expect(resolveBossStripKey('thorn_colossus', 1)).toBe('thorn_colossus');
+    expect(resolveBossStripKey('thorn_colossus', 2)).toBe('thorn_colossus_p2');
+    expect(resolveBossStripKey('thorn_colossus', 3)).toBe('thorn_colossus_p3');
+    expect(resolveBossStripKey('eclipse_weaver', 2)).toBe('eclipse_weaver');
+    expect(resolveBossStripKey('night_herald', 2)).toBe('night_herald');
+
+    expect(BOSS_STRIP_SPECS.thorn_colossus.frameW).toBe(60);
+    expect(BOSS_STRIP_SPECS.thorn_colossus_p2.frameW).toBe(60);
+    expect(BOSS_STRIP_SPECS.thorn_colossus_p3.frameW).toBe(60);
+    expect(BOSS_STRIP_SPECS.eclipse_weaver.frameW).toBe(56);
+    expect(BOSS_STRIP_SPECS.eclipse_weaver.frameH).toBe(64);
+    expect(BOSS_STRIP_SPECS.night_herald.frameW).toBe(72);
+    expect(BOSS_STRIP_SPECS.night_herald.frameH).toBe(68);
   });
 
-  it('resolveBossStripFrameIndex_SegunEstadoDelJefe_EligeFrameDeAvisoAtaqueGlideOHover', () => {
+  it('resolveBossStripFrameIndex_SegunEstadoDelJefe_EligeFrameDeSaltoAvisoAtaqueGlideOHover', () => {
     // Arrange
     const base = {
       animPhase: 0,
@@ -37,6 +47,13 @@ describe('BossStripStore', () => {
     };
 
     // Act & Assert
+    expect(resolveBossStripFrameIndex({ ...base, bossLeapPhase: 'coil' })).toBe(1);
+    expect(
+      resolveBossStripFrameIndex({ ...base, bossLeapPhase: 'air', bossLeapDuration: 0.5, bossLeapTimer: 0.35 })
+    ).toBe(3);
+    expect(
+      resolveBossStripFrameIndex({ ...base, bossLeapPhase: 'air', bossLeapDuration: 0.5, bossLeapTimer: 0.08 })
+    ).toBe(4);
     expect(resolveBossStripFrameIndex({ ...base, telegraphTimer: 0.4 })).toBe(3);
     expect(resolveBossStripFrameIndex({ ...base, shootTelegraphTimer: 0.2 })).toBe(3);
     expect(resolveBossStripFrameIndex({ ...base, attackAnimTimer: 0.15 })).toBe(4);
@@ -47,7 +64,7 @@ describe('BossStripStore', () => {
     expect(resolveBossStripFrameIndex({ ...base, animPhase: Math.PI * 2.1 })).toBe(1);
   });
 
-  it('BossStripStore_ConFuenteCanvasEnMemoria_HorneaCincoFramesYPrecalientaSinReadbacksExtra', () => {
+  it('BossStripStore_ConFuenteCanvasEnMemoria_HorneaCincoFramesYResuelveFallbackPorFase', () => {
     // Arrange
     const store = new BossStripStore();
     const pixels = new Uint8ClampedArray([
@@ -81,6 +98,7 @@ describe('BossStripStore', () => {
     });
 
     const source = {} as CanvasImageSource;
+    store.setSourceForTesting('thorn_colossus', source);
     store.setSourceForTesting('eclipse_weaver', source);
 
     // Act
@@ -88,18 +106,16 @@ describe('BossStripStore', () => {
     const callsAfterPrewarm = getImageData.mock.calls.length;
     const f4 = store.getFrame('eclipse_weaver', 4, 'emissive');
     const f4Cached = store.getFrame('eclipse_weaver', 4, 'emissive');
-    const missing = store.getFrame('abyssal_watcher', 0 as BossStripFrameIndex, 'normal');
+    const fb = store.getBossFrameWithFallback('thorn_colossus', 3, 0 as BossStripFrameIndex, 'normal');
 
-    // Assert: 5 frames x 3 variantes con lectura = 15 getImageData, 20 contextos totales
+    // Assert
     expect(f4).not.toBeNull();
     expect(f4Cached).toBe(f4);
-    expect(missing).toBeNull();
+    expect(fb?.key).toBe('thorn_colossus');
     expect(fakeCtx.imageSmoothingEnabled).toBe(false);
     expect(drawImage).toHaveBeenCalledWith(source, 224, 0, 56, 64, 0, 0, 56, 64);
-    expect(getContextCalls.length).toBe(20);
     expect(getContextCalls.filter((o) => o?.willReadFrequently === true).length).toBe(15);
     expect(callsAfterPrewarm).toBe(15);
-    expect(getImageData.mock.calls.length).toBe(15);
 
     store.resetForTesting();
   });

@@ -1023,7 +1023,7 @@ export class GameEngine {
       }
 
       const touchDist = enemy.radius + BALANCE_LIMITS.PLAYER_HURT_HITBOX_RADIUS;
-      if (toPx * toPx + toPy * toPy <= touchDist * touchDist) {
+      if (enemy.bossLeapPhase !== 'air' && toPx * toPx + toPy * toPy <= touchDist * touchDist) {
         if (!enemy.isBoss && !isRangedEnemyKind(enemy.kind)) {
           enemy.attackAnimTimer = Math.max(
             enemy.attackAnimTimer,

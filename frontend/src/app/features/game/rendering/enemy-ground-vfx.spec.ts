@@ -113,4 +113,29 @@ describe('EnemyGroundVfxSystem', () => {
     }
     expect(sys.splats.length).toBeGreaterThan(initialSplats);
   });
+
+  it('observeThornColossus_PisadaPesadaYSlam_EmitePiedritasRebotandoYPolvo', () => {
+    // Arrange
+    const sys = new EnemyGroundVfxSystem();
+
+    // Act 1: pisada pesada al caminar
+    sys.observeThornColossus(9, 240, 120, 0.4, 0, false, false, 1.0);
+    sys.observeThornColossus(9, 246, 120, 3.3, 0, false, false, 1.15);
+    const stepSpecks = sys.specks.length;
+    const stepDust = sys.specks.filter((s) => s.isDust).length;
+    const stepStones = sys.specks.filter((s) => !s.isDust).length;
+
+    // Act 2: impacto sísmico (entra en attackAnimTimer > 0)
+    sys.observeThornColossus(9, 250, 120, 3.5, 0.45, false, false, 1.3);
+
+    // Assert: 4 polvo + 8 piedritas por paso, + 8 polvo + 18 cascotes al golpear
+    expect(stepSpecks).toBe(12);
+    expect(stepDust).toBe(4);
+    expect(stepStones).toBe(8);
+    expect(sys.specks.length).toBe(38);
+
+    // Act 3: despegue y ruptura de armadura (Fase 1 -> Fase 2 -> Fase 3)
+    sys.observeThornColossus(9, 252, 120, 3.6, 0, false, false, 1.4, 2, true);
+    expect(sys.specks.length).toBe(38 + 14 + 26 + 12);
+  });
 });

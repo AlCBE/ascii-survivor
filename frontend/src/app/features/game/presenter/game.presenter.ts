@@ -181,7 +181,7 @@ export class GamePresenter {
   readonly eclipseHighlight = signal(false);
   readonly activeBossName = signal<string | null>(null);
   readonly activeBossHpPct = signal(0);
-  readonly activeBossPhase = signal<1 | 2>(1);
+  readonly activeBossPhase = signal<1 | 2 | 3>(1);
   readonly activeBossVulnerable = signal(false);
   readonly empoweredMagShots = signal(0);
   private readonly buildVersion = signal(0);

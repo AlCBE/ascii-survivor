@@ -3,6 +3,13 @@ import { applyPixelVariantToCanvas, PixelSpriteVariant } from './pixel-sprite-st
 
 export type BossStripFrameIndex = 0 | 1 | 2 | 3 | 4;
 
+export type BossStripKey =
+  | 'thorn_colossus'
+  | 'thorn_colossus_p2'
+  | 'thorn_colossus_p3'
+  | 'eclipse_weaver'
+  | 'night_herald';
+
 export interface BossStripSpec {
   readonly url: string;
   readonly frameW: number;
@@ -13,7 +20,34 @@ export interface BossStripSpec {
   readonly anchorY: number;
 }
 
-export const BOSS_STRIP_SPECS: Readonly<Partial<Record<BossArchetypeId, BossStripSpec>>> = {
+export const BOSS_STRIP_SPECS: Readonly<Record<BossStripKey, BossStripSpec>> = {
+  thorn_colossus: {
+    url: '/assets/sprites/bosses/thorn-colossus/thorn-colossus-strip-5f.png',
+    frameW: 60,
+    frameH: 64,
+    frameCount: 5,
+    scale: 2,
+    anchorX: 0.5,
+    anchorY: 0.68
+  },
+  thorn_colossus_p2: {
+    url: '/assets/sprites/bosses/thorn-colossus/thorn-colossus-p2-strip-5f.png',
+    frameW: 60,
+    frameH: 64,
+    frameCount: 5,
+    scale: 2,
+    anchorX: 0.5,
+    anchorY: 0.68
+  },
+  thorn_colossus_p3: {
+    url: '/assets/sprites/bosses/thorn-colossus/thorn-colossus-p3-strip-5f.png',
+    frameW: 60,
+    frameH: 64,
+    frameCount: 5,
+    scale: 2,
+    anchorX: 0.5,
+    anchorY: 0.68
+  },
   eclipse_weaver: {
     url: '/assets/sprites/bosses/eclipse-weaver/eclipse-weaver-strip-5f.png',
     frameW: 56,
@@ -22,23 +56,63 @@ export const BOSS_STRIP_SPECS: Readonly<Partial<Record<BossArchetypeId, BossStri
     scale: 2,
     anchorX: 0.5,
     anchorY: 0.56
+  },
+  night_herald: {
+    url: '/assets/sprites/bosses/night-herald/night-herald-strip-5f.png',
+    frameW: 72,
+    frameH: 68,
+    frameCount: 5,
+    scale: 2,
+    anchorX: 0.5,
+    anchorY: 0.56
   }
 };
 
 const ALL_VARIANTS: readonly PixelSpriteVariant[] = ['normal', 'flash', 'chill', 'emissive'];
-const BOSS_STRIP_IDS: readonly BossArchetypeId[] = Object.keys(
-  BOSS_STRIP_SPECS
-) as BossArchetypeId[];
+const BOSS_STRIP_KEYS: readonly BossStripKey[] = Object.keys(BOSS_STRIP_SPECS) as BossStripKey[];
+
+export function resolveBossStripKey(
+  archetype: BossArchetypeId | undefined,
+  bossPhase: 1 | 2 | 3 = 1
+): BossStripKey | null {
+  if (archetype === 'thorn_colossus') {
+    if (bossPhase === 3) return 'thorn_colossus_p3';
+    if (bossPhase === 2) return 'thorn_colossus_p2';
+    return 'thorn_colossus';
+  }
+  if (archetype === 'eclipse_weaver') return 'eclipse_weaver';
+  if (archetype === 'night_herald') return 'night_herald';
+  return null;
+}
 
 export function hasBossStripSpec(
   archetype: BossArchetypeId | undefined
 ): archetype is BossArchetypeId {
-  return archetype !== undefined && BOSS_STRIP_SPECS[archetype] !== undefined;
+  return resolveBossStripKey(archetype, 1) !== null;
 }
 
 export function resolveBossStripFrameIndex(
-  e: Pick<EnemyState, 'animPhase' | 'attackAnimTimer' | 'shootTelegraphTimer' | 'telegraphTimer' | 'vx' | 'vy'>
+  e: Pick<
+    EnemyState,
+    | 'animPhase'
+    | 'attackAnimTimer'
+    | 'shootTelegraphTimer'
+    | 'telegraphTimer'
+    | 'vx'
+    | 'vy'
+    | 'bossLeapPhase'
+    | 'bossLeapTimer'
+    | 'bossLeapDuration'
+  >
 ): BossStripFrameIndex {
+  if (e.bossLeapPhase === 'coil') {
+    return 1;
+  }
+  if (e.bossLeapPhase === 'air') {
+    const dur = e.bossLeapDuration ?? 0.54;
+    const u = dur > 0 ? 1 - (e.bossLeapTimer ?? 0) / dur : 0;
+    return u < 0.72 ? 3 : 4;
+  }
   if (e.telegraphTimer > 0 || e.shootTelegraphTimer > 0) {
     return 3;
   }
@@ -53,20 +127,20 @@ export function resolveBossStripFrameIndex(
 }
 
 /**
- * Carga y pre-hornea las tiras horizontales de 5 frames para Jefes únicos
- * (`normal`, `flash`, `chill`, `emissive`) manteniendo el atlas base como fallback.
+ * Carga y pre-hornea las tiras horizontales de 5 frames para Jefes únicos (incluidas fases
+ * con pérdida de armadura del Coloso) manteniendo el atlas base como fallback.
  */
 export class BossStripStore {
-  private readonly sources = new Map<BossArchetypeId, CanvasImageSource>();
-  private readonly loadStarted = new Set<BossArchetypeId>();
+  private readonly sources = new Map<BossStripKey, CanvasImageSource>();
+  private readonly loadStarted = new Set<BossStripKey>();
   private readonly cache = new Map<string, HTMLCanvasElement | null>();
 
-  ensureLoaded(archetype: BossArchetypeId): void {
-    const spec = BOSS_STRIP_SPECS[archetype];
-    if (!spec || this.loadStarted.has(archetype) || this.sources.has(archetype)) {
+  ensureLoaded(key: BossStripKey): void {
+    const spec = BOSS_STRIP_SPECS[key];
+    if (!spec || this.loadStarted.has(key) || this.sources.has(key)) {
       return;
     }
-    this.loadStarted.add(archetype);
+    this.loadStarted.add(key);
     if (typeof Image === 'undefined' || typeof document === 'undefined') {
       return;
     }
@@ -75,60 +149,75 @@ export class BossStripStore {
     img.decoding = 'async';
     img.onload = () => {
       if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-        this.sources.set(archetype, img);
-        this.prewarmBoss(archetype);
+        this.sources.set(key, img);
+        this.prewarmBoss(key);
       }
     };
     img.onerror = () => {
-      this.sources.delete(archetype);
+      this.sources.delete(key);
     };
     img.src = spec.url;
   }
 
   ensureAllLoaded(): void {
-    for (let i = 0; i < BOSS_STRIP_IDS.length; i++) {
-      this.ensureLoaded(BOSS_STRIP_IDS[i]);
+    for (let i = 0; i < BOSS_STRIP_KEYS.length; i++) {
+      this.ensureLoaded(BOSS_STRIP_KEYS[i]);
     }
   }
 
   getFrame(
-    archetype: BossArchetypeId,
+    key: BossStripKey,
     frameIndex: BossStripFrameIndex,
     variant: PixelSpriteVariant = 'normal'
   ): HTMLCanvasElement | null {
-    if (!hasBossStripSpec(archetype)) {
+    if (!this.sources.has(key)) {
+      this.ensureLoaded(key);
       return null;
     }
-    if (!this.sources.has(archetype)) {
-      this.ensureLoaded(archetype);
-      return null;
+    const cacheKey = `${key}:${frameIndex}:${variant}`;
+    if (this.cache.has(cacheKey)) {
+      return this.cache.get(cacheKey) ?? null;
     }
-    const key = `${archetype}:${frameIndex}:${variant}`;
-    if (this.cache.has(key)) {
-      return this.cache.get(key) ?? null;
-    }
-    const baked = this.bakeFrame(archetype, frameIndex, variant);
-    this.cache.set(key, baked);
+    const baked = this.bakeFrame(key, frameIndex, variant);
+    this.cache.set(cacheKey, baked);
     return baked;
   }
 
-  prewarmBoss(archetype: BossArchetypeId): void {
-    if (!hasBossStripSpec(archetype) || !this.sources.has(archetype)) {
+  getBossFrameWithFallback(
+    archetype: BossArchetypeId | undefined,
+    bossPhase: 1 | 2 | 3 | undefined,
+    frameIndex: BossStripFrameIndex,
+    variant: PixelSpriteVariant = 'normal'
+  ): { readonly key: BossStripKey; readonly sprite: HTMLCanvasElement } | null {
+    const primary = resolveBossStripKey(archetype, bossPhase ?? 1);
+    if (!primary) return null;
+    const direct = this.getFrame(primary, frameIndex, variant);
+    if (direct) return { key: primary, sprite: direct };
+    const base = resolveBossStripKey(archetype, 1);
+    if (base && base !== primary) {
+      const fb = this.getFrame(base, frameIndex, variant);
+      if (fb) return { key: base, sprite: fb };
+    }
+    return null;
+  }
+
+  prewarmBoss(key: BossStripKey): void {
+    if (!this.sources.has(key)) {
       return;
     }
     for (let f = 0 as BossStripFrameIndex; f < 5; f = (f + 1) as BossStripFrameIndex) {
       for (let v = 0; v < ALL_VARIANTS.length; v++) {
-        this.getFrame(archetype, f, ALL_VARIANTS[v]);
+        this.getFrame(key, f, ALL_VARIANTS[v]);
       }
     }
   }
 
-  setSourceForTesting(archetype: BossArchetypeId, source: CanvasImageSource | null): void {
-    this.loadStarted.add(archetype);
+  setSourceForTesting(key: BossStripKey, source: CanvasImageSource | null): void {
+    this.loadStarted.add(key);
     if (source) {
-      this.sources.set(archetype, source);
+      this.sources.set(key, source);
     } else {
-      this.sources.delete(archetype);
+      this.sources.delete(key);
     }
     this.cache.clear();
   }
@@ -140,12 +229,12 @@ export class BossStripStore {
   }
 
   private bakeFrame(
-    archetype: BossArchetypeId,
+    key: BossStripKey,
     frameIndex: BossStripFrameIndex,
     variant: PixelSpriteVariant
   ): HTMLCanvasElement | null {
-    const source = this.sources.get(archetype);
-    const spec = BOSS_STRIP_SPECS[archetype];
+    const source = this.sources.get(key);
+    const spec = BOSS_STRIP_SPECS[key];
     if (typeof document === 'undefined' || !source || !spec) {
       return null;
     }

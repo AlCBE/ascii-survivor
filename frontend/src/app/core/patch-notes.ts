@@ -19,9 +19,32 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2026-12-31',
+    title: 'Coloso de Espinas (3 Fases) y Heraldo de la Noche',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Nuevo diseño de Jefe 2 — `El Coloso de Espinas` (`09:00`, 3 fases):** tres tiras pixel-art de `5 frames` (`60×64 @ 2×`, 5 colores exactos) que pierden armadura al `66%` y `33%` de vida (`F1` acorazado, `F2` con venas carmesí y grietas de hueso, `F3` con cráneo y costillar expuestos).',
+          '**Nuevo diseño de Jefe Final — `Heraldo de la Noche` (`18:30`):** tira horizontal de `5 frames` (`72×68 @ 2×`, 5 colores exactos) con halo flotante, máscara eclipse `#F2506E` luminosa en `F0-F4`, runas en la alabarda y tajo final completo.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Combate renovado del Coloso:** salto parabólico real `A -> B` con sombra anclada (sin teletransporte ni daño en el aire), pisadas pesadas con polvo/piedritas pixel-art, estallido radial + desprendimiento de placas de armadura al cambiar de fase, velocidad `1.0x / 1.28x / 1.55x` y doble dash en `F2/F3` disparando pares laterales perpendiculares (`±90°`).',
+          '**Compatibilidad y nitidez:** `boss-strip-store.ts` precarga las fases del Coloso con fallback limpio y `canvas-renderer.ts` amplía el margen de cull de jefes (`110 -> 120 px`) para el Heraldo `72×68 @ 2×`. `La Tejedora del Eclipse` mantiene su sprite de `v0.15.0` sin cambios.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.15.0',
     date: '2026-12-30',
     title: 'Bestiario Expandido, La Tejedora del Eclipse y VFX Pixel-Art',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'added',
