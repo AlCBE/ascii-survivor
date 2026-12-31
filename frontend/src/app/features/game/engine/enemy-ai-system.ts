@@ -244,7 +244,10 @@ export function updateBossBehavior(
   dt: number,
   nx: number,
   ny: number,
-  chillFactor: number
+  chillFactor: number,
+  sounds?: GameSoundEvent[],
+  onPerfectDodge?: () => void,
+  onPlayerHit?: (sounds: GameSoundEvent[]) => void
 ): void {
   updateUniqueBossAI(boss, dt, nx, ny, chillFactor, {
     player: state.player,
@@ -274,6 +277,17 @@ export function updateBossBehavior(
       state.lastSynergyBanner = `FASE 2: ${bossName}`;
       state.synergyBannerTimer = 2.6;
       addShake(state, 6);
+    },
+    onPlayerHazardHit: () => {
+      if (state.player.dashIframesTimer > 0) {
+        onPerfectDodge?.();
+      } else if (sounds && onPlayerHit) {
+        onPlayerHit(sounds);
+      }
+    },
+    onCentaurImpact: (shake, hitStop) => {
+      if (shake > 0) addShake(state, shake);
+      if (hitStop > 0) state.bossHitStopTimer = Math.max(state.bossHitStopTimer, hitStop);
     }
   });
 }

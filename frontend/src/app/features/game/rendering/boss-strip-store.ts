@@ -7,7 +7,7 @@ export type BossStripKey =
   | 'thorn_colossus'
   | 'thorn_colossus_p2'
   | 'thorn_colossus_p3'
-  | 'eclipse_weaver'
+  | 'eclipse_centaur'
   | 'night_herald';
 
 export interface BossStripSpec {
@@ -48,14 +48,14 @@ export const BOSS_STRIP_SPECS: Readonly<Record<BossStripKey, BossStripSpec>> = {
     anchorX: 0.5,
     anchorY: 0.68
   },
-  eclipse_weaver: {
-    url: '/assets/sprites/bosses/eclipse-weaver/eclipse-weaver-strip-5f.png',
-    frameW: 56,
-    frameH: 64,
+  eclipse_centaur: {
+    url: '/assets/sprites/bosses/eclipse-centaur/eclipse-centaur-strip-5f.png',
+    frameW: 76,
+    frameH: 68,
     frameCount: 5,
     scale: 2,
     anchorX: 0.5,
-    anchorY: 0.56
+    anchorY: 0.68
   },
   night_herald: {
     url: '/assets/sprites/bosses/night-herald/night-herald-strip-5f.png',
@@ -80,7 +80,7 @@ export function resolveBossStripKey(
     if (bossPhase === 2) return 'thorn_colossus_p2';
     return 'thorn_colossus';
   }
-  if (archetype === 'eclipse_weaver') return 'eclipse_weaver';
+  if (archetype === 'eclipse_centaur') return 'eclipse_centaur';
   if (archetype === 'night_herald') return 'night_herald';
   return null;
 }
@@ -103,8 +103,26 @@ export function resolveBossStripFrameIndex(
     | 'bossLeapPhase'
     | 'bossLeapTimer'
     | 'bossLeapDuration'
+    | 'centaur'
   >
 ): BossStripFrameIndex {
+  if (e.centaur) {
+    const st = e.centaur.phaseState;
+    if (st === 'dash' || st === 'dash_recover' || st === 'dash_xB1' || st === 'dash_xB2') {
+      return 4;
+    }
+    if (st.startsWith('tele_')) {
+      return 3;
+    }
+    if (e.attackAnimTimer > 0 || st === 'cone') {
+      return 4;
+    }
+    if (st === 'idle' && (e.centaur.punish ?? 0) <= 0) {
+      const cycle = Math.floor(Math.max(0, e.animPhase) / (Math.PI * 0.55)) % 3;
+      return cycle === 2 ? 2 : (cycle as 0 | 1);
+    }
+    return 0;
+  }
   if (e.bossLeapPhase === 'coil') {
     return 1;
   }

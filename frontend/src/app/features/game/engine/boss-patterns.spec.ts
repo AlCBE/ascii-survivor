@@ -12,7 +12,7 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
     expect(new Set(BOSS_SCHEDULE.map((b) => b.id)).size).toBe(4);
   });
 
-  it('updateUniqueBossAI_VigiaColosoTejedoraYHeraldo_ActivanFase2YPatronesSinExcederTopeBalas', () => {
+  it('updateUniqueBossAI_VigiaColosoCentauroYHeraldo_ActivanFase2YPatronesSinExcederTopeBalas', () => {
     // Arrange
     const player = GameMother.crearPlayer({ x: 0, y: 0 });
     const enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[] = [];
@@ -35,7 +35,7 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
       }
     };
 
-    // Act & Assert: Vigía/Tejedora/Heraldo pasan a Fase 2 y Coloso a Fase 2 (66%)
+    // Act & Assert: Vigía/Centauro/Heraldo pasan a Fase 2 y Coloso a Fase 2 (66%)
     for (const def of BOSS_SCHEDULE) {
       const boss = createEnemyForWave(nextId++, def.spawnSeconds, 180, 0, 18, GameMother.crearRng([0.5]), true, 0, def.id);
       boss.hp = Math.round(boss.maxHp * (def.id === 'thorn_colossus' ? 0.6 : 0.45));
@@ -52,7 +52,7 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
 
     expect(phase2Count).toBe(4);
     expect(minionCount).toBeGreaterThanOrEqual(3); // Vigía invoca 3 eyebats en Fase 2
-    expect(hazardZones.length).toBeGreaterThanOrEqual(1); // Coloso/Tejedora/Heraldo generan zonas de aviso
+    expect(hazardZones.length).toBeGreaterThanOrEqual(1); // Coloso/Heraldo generan zonas de aviso
   });
 
   it('GameEngine_InvocacionesPriorizanJefeYMuerteDeJefeLimpiaBalasYSueltaRespiro', () => {
@@ -157,37 +157,35 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
     expect(enemyBullets.length).toBe(12);
   });
 
-  it('updateUniqueBossAI_TejedoraYHeraldo_CubrenMaldicionesTeletransporteCruzYEspiral', () => {
+  it('updateUniqueBossAI_CentauroYHeraldo_CubrenGuadañaDashXCruzYEspiral', () => {
     // Arrange
     const player = GameMother.crearPlayer({ x: 0, y: 0 });
     const enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[] = [];
     const hazardZones: { x: number; y: number; radius: number; telegraphTimer: number; maxTelegraph: number; kind: 'curse' | 'leap' }[] = [];
     let nextId = 1;
-    let shadowsSummoned = 0;
     const ctx = {
       player,
       enemyBullets,
       hazardZones,
       rng: GameMother.crearRng([0.25, 0.5, 0.75]),
       nextEntityId: () => nextId++,
-      spawnMinion: (kind: string) => {
-        if (kind === 'shadow') shadowsSummoned += 1;
-      },
+      spawnMinion: () => undefined,
       onPhaseTwo: () => undefined
     };
 
-    // Act 1: Tejedora en Fase 1 recorre curse (step 0) y teleport + 4 sombras (step 1)
-    const weaver = createEnemyForWave(200, 840, 160, 0, 22, GameMother.crearRng([0.5]), true, 0, 'eclipse_weaver');
-    weaver.bossPhase = 1;
-    weaver.dashTimer = 0.01;
-    for (let i = 0; i < 35; i++) updateUniqueBossAI(weaver, 0.05, -1, 0, 1, ctx);
-    weaver.bossPunishTimer = 0;
-    weaver.dashTimer = 0.01;
-    for (let i = 0; i < 35; i++) updateUniqueBossAI(weaver, 0.05, -1, 0, 1, ctx);
+    // Act 1: Centauro en Fase 1 lanza guadaña y realiza dash de recuperación con 0 disparos enemigos
+    const centaur = createEnemyForWave(200, 840, 220, 0, 22, GameMother.crearRng([0.5]), true, 0, 'eclipse_centaur');
+    centaur.bossPhase = 1;
+    centaur.dashTimer = 0.01;
+    let sawScythe = false;
+    for (let i = 0; i < 55; i++) {
+      updateUniqueBossAI(centaur, 0.05, -1, 0, 1, ctx);
+      if (centaur.centaur?.scythe) sawScythe = true;
+    }
 
     // Assert 1
-    expect(hazardZones.filter((z) => z.kind === 'curse').length).toBe(3);
-    expect(shadowsSummoned).toBe(4);
+    expect(sawScythe).toBe(true);
+    expect(enemyBullets.length).toBe(0);
 
     // Act 2: Heraldo en Fase 2 recorre los 3 pasos (cross + maldiciones, doble dash, spiral)
     enemyBullets.length = 0;
@@ -203,7 +201,7 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
     expect(herald.bossPhase).toBe(2);
     expect(enemyBullets.length).toBeGreaterThanOrEqual(18);
     expect(enemyBullets.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
-    expect(hazardZones.filter((z) => z.kind === 'curse').length).toBeGreaterThanOrEqual(5);
+    expect(hazardZones.filter((z) => z.kind === 'curse').length).toBeGreaterThanOrEqual(2);
   });
 
   it('updateUniqueBossAI_VigiaFase1YTopeDeBalas_EjecutaAbanicoSimpleYRespetaCap', () => {

@@ -161,8 +161,101 @@ export type EnemyKind =
 export type BossArchetypeId =
   | 'abyssal_watcher'
   | 'thorn_colossus'
-  | 'eclipse_weaver'
+  | 'eclipse_centaur'
   | 'night_herald';
+
+export type CentaurActionState =
+  | 'idle'
+  | 'tele_throw'
+  | 'wait_scythe'
+  | 'tele_recover'
+  | 'dash_recover'
+  | 'tele_dash'
+  | 'dash'
+  | 'tele_xA'
+  | 'tele_xB1'
+  | 'dash_xB1'
+  | 'tele_xB2'
+  | 'dash_xB2'
+  | 'tele_cone'
+  | 'cone';
+
+export interface CentaurScytheState {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  flying: boolean;
+  spin: number;
+}
+
+export interface CentaurXMarkState {
+  x: number;
+  y: number;
+  half: number;
+  t: number;
+  max: number;
+}
+
+export interface CentaurXCutState {
+  x: number;
+  y: number;
+  half: number;
+  thick: number;
+  isHeavy: boolean;
+  t: number;
+  max: number;
+  hit1: boolean;
+  hit2: boolean;
+}
+
+export interface CentaurFloorScarState {
+  x: number;
+  y: number;
+  half: number;
+  life: number;
+  max: number;
+}
+
+export interface CentaurConeWaveState {
+  x: number;
+  y: number;
+  ang: number;
+  r: number;
+  maxR: number;
+  life: number;
+  max: number;
+  crimson: boolean;
+  thick: number;
+  arc: number;
+}
+
+export interface CentaurAfterimageState {
+  x: number;
+  y: number;
+  life: number;
+  max: number;
+  frame: 0 | 1 | 2 | 3 | 4;
+  facingLeft: boolean;
+}
+
+export interface CentaurRuntimeState {
+  phaseState: CentaurActionState;
+  timer: number;
+  punish: number;
+  ang: number;
+  targetX: number;
+  targetY: number;
+  facingLeft: boolean;
+  scythe?: CentaurScytheState;
+  xMarks: CentaurXMarkState[];
+  xCuts: CentaurXCutState[];
+  floorScars: CentaurFloorScarState[];
+  coneFlurry?: { ang: number; reach: number; halfArc: number; tick: number; count: number };
+  coneWaves: CentaurConeWaveState[];
+  afterimages: CentaurAfterimageState[];
+}
 
 export type BossPendingAction =
   | 'dash'
@@ -521,6 +614,7 @@ export interface EnemyState {
   bossLeapHeight?: number;
   bossLeapZ?: number;
   bossDashSideShotTimer?: number;
+  centaur?: CentaurRuntimeState;
 }
 
 export interface BulletState {

@@ -20,8 +20,31 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2026-12-31',
-    title: 'Coloso de Espinas (3 Fases) y Heraldo de la Noche',
+    title: 'Nuevo Jefe 3: El Centauro del Velo (0 Orbes)',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Nuevo Jefe 3 (`14:00`) — `El Centauro del Velo`:** reemplaza a `La Tejedora del Eclipse` con una tira pixel-art de `5 frames` (`76×68 @ 2×`, 5 colores exactos, sin halo magenta): velo fúnebre `#57705D` con banda ritual `#F2506E`, anatomía equina sutilmente lovecraftiana y guadaña colosal con runa.',
+          '**Kit de combate 100% cuerpo a cuerpo (0 orbes enemigos):** en `Fase 1` arroja la guadaña girando, se clava en el suelo y embiste a gran velocidad por un carril con flechas para recuperarla; en `Fase 2` (`< 50% HP`) suma **Doble Dash cruzado en `X`**, **Tajo `X` secuencial** tras recuperar/cerrar distancia y **Ráfaga frontal de ondas curvas** (con dirección congelada para castigar por la espalda).',
+          '**VFX afilados (`centaur-vfx-renderer.ts`):** cortes curvos con puntas de aguja, destello central de 4 puntas, grietas oscuras persistentes en el suelo, guadaña pixel-art rotando con estela y ecos carmesí en dash.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Lectura en combate y esquivas perfectas:** todos los ataques del Centauro respetan i-frames del Dash (`ESQUIVA`), activan `hit-stop` y ampliaron el margen de cull de jefes (`120 -> 136 px`) para `76×68 @ 2×`.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.16.0',
+    date: '2026-12-31',
+    title: 'Coloso de Espinas (3 Fases) y Heraldo de la Noche',
     sections: [
       {
         kind: 'added',

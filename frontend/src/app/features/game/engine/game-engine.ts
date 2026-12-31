@@ -994,7 +994,7 @@ export class GameEngine {
       }
 
       if (enemy.isBoss) {
-        this.updateBossBehavior(enemy, dt, toPx / dist, toPy / dist, chillFactor);
+        this.updateBossBehavior(enemy, dt, toPx / dist, toPy / dist, chillFactor, sounds);
       } else {
         const moveFactor = enemy.rootTimer > 0 ? 0 : moveChillFactor;
         enemy.x += (toPx / dist) * enemy.speed * moveFactor * dt;
@@ -1068,9 +1068,21 @@ export class GameEngine {
     dt: number,
     nx: number,
     ny: number,
-    chillFactor: number
+    chillFactor: number,
+    sounds: GameSoundEvent[]
   ): void {
-    updateBossBehaviorState(this.state, this.rng, boss, dt, nx, ny, chillFactor);
+    updateBossBehaviorState(
+      this.state,
+      this.rng,
+      boss,
+      dt,
+      nx,
+      ny,
+      chillFactor,
+      sounds,
+      () => this.registerPerfectDashDodge(),
+      (snd) => this.damagePlayer(snd)
+    );
   }
 
   private updateHazardZones(dt: number, sounds: GameSoundEvent[]): void {

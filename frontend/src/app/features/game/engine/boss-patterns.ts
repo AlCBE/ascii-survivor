@@ -7,6 +7,7 @@ import {
   PlayerState,
   Rng
 } from '../models/game.models';
+import { updateCentaurBossAI } from './boss-centaur';
 import { BALANCE_LIMITS } from './combat-balance';
 
 export interface BossDefinition {
@@ -33,11 +34,11 @@ export const BOSS_SCHEDULE: readonly BossDefinition[] = [
     baseCooldown: 2.4
   },
   {
-    id: 'eclipse_weaver',
-    name: 'LA TEJEDORA DEL ECLIPSE',
+    id: 'eclipse_centaur',
+    name: 'EL CENTAURO DEL VELO',
     spawnSeconds: 840, // 14:00
-    punishSeconds: 1.0,
-    baseCooldown: 2.5
+    punishSeconds: 0.95,
+    baseCooldown: 2.0
   },
   {
     id: 'night_herald',
@@ -51,7 +52,7 @@ export const BOSS_SCHEDULE: readonly BossDefinition[] = [
 export const BOSS_DEFINITIONS_BY_ID: Readonly<Record<BossArchetypeId, BossDefinition>> = {
   abyssal_watcher: BOSS_SCHEDULE[0],
   thorn_colossus: BOSS_SCHEDULE[1],
-  eclipse_weaver: BOSS_SCHEDULE[2],
+  eclipse_centaur: BOSS_SCHEDULE[2],
   night_herald: BOSS_SCHEDULE[3]
 };
 
@@ -63,6 +64,8 @@ export interface BossAIContext {
   nextEntityId: () => number;
   spawnMinion: (kind: EnemyKind, x: number, y: number) => void;
   onPhaseTwo: (bossName: string) => void;
+  onPlayerHazardHit?: () => void;
+  onCentaurImpact?: (shake: number, hitStop: number, x: number, y: number, heavy: boolean) => void;
 }
 
 function pushBossOrb(
@@ -178,6 +181,12 @@ export function updateUniqueBossAI(
   const phaseNum = boss.bossPhase ?? 1;
   const phase2 = phaseNum >= 2;
   const phase3 = phaseNum === 3;
+
+  // Jefe 3 (El Centauro del Velo): 0 disparos enemigos, guadaña arrojadiza, dash X y ráfaga frontal E
+  if (archetype === 'eclipse_centaur') {
+    updateCentaurBossAI(boss, dt, nx, ny, chillFactor, phase2, def, ctx);
+    return;
+  }
 
   // Salto parabólico real A -> B del Coloso de Espinas (sin teletransporte ni daño aéreo)
   if (archetype === 'thorn_colossus' && boss.bossLeapPhase) {
@@ -346,27 +355,8 @@ export function updateUniqueBossAI(
     return;
   }
 
-  if (archetype === 'eclipse_weaver') {
-    if (step % 2 === 0) {
-      boss.bossPendingAction = 'curse';
-      boss.telegraphTimer = 0.65;
-      spawnCurseArc(ctx, 3, phase2 ? 0.78 : 0.85, 52);
-    } else {
-      boss.bossPendingAction = phase2 ? 'spiral' : 'teleport';
-      boss.telegraphTimer = 0.6;
-      if (step % 4 === 1 && !boss.bossMinionsSummoned) {
-        boss.bossMinionsSummoned = true;
-        for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2;
-          ctx.spawnMinion('shadow', ctx.player.x + Math.cos(a) * 190, ctx.player.y + Math.sin(a) * 190);
-        }
-      }
-    }
-    void baseAngle;
-    return;
-  }
-
   // night_herald (Jefe Final 18:30)
+  void baseAngle;
   const mod = step % 3;
   if (mod === 0) {
     boss.bossPendingAction = 'cross';

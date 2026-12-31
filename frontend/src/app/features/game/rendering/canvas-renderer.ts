@@ -52,6 +52,7 @@ import {
   hasBossStripSpec,
   resolveBossStripFrameIndex
 } from './boss-strip-store';
+import { drawCentaurFloorVfx, drawCentaurOverlayVfx } from './centaur-vfx-renderer';
 import { pixelSpriteStore } from './pixel-sprite-store';
 import {
   drawDiegeticDashIndicator,
@@ -648,12 +649,12 @@ const BOSS_STRIP_FRAME_METRICS: Readonly<Record<BossStripKey, SpriteFrameMetrics
     anchorX: BOSS_STRIP_SPECS.thorn_colossus_p3.anchorX,
     anchorY: BOSS_STRIP_SPECS.thorn_colossus_p3.anchorY
   },
-  eclipse_weaver: {
-    w: BOSS_STRIP_SPECS.eclipse_weaver.frameW,
-    h: BOSS_STRIP_SPECS.eclipse_weaver.frameH,
-    scale: BOSS_STRIP_SPECS.eclipse_weaver.scale,
-    anchorX: BOSS_STRIP_SPECS.eclipse_weaver.anchorX,
-    anchorY: BOSS_STRIP_SPECS.eclipse_weaver.anchorY
+  eclipse_centaur: {
+    w: BOSS_STRIP_SPECS.eclipse_centaur.frameW,
+    h: BOSS_STRIP_SPECS.eclipse_centaur.frameH,
+    scale: BOSS_STRIP_SPECS.eclipse_centaur.scale,
+    anchorX: BOSS_STRIP_SPECS.eclipse_centaur.anchorX,
+    anchorY: BOSS_STRIP_SPECS.eclipse_centaur.anchorY
   },
   night_herald: {
     w: BOSS_STRIP_SPECS.night_herald.frameW,
@@ -939,7 +940,7 @@ function drawEnemiesCached(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    const cull = e.isBoss ? 120 : 80;
+    const cull = e.isBoss ? 136 : 80;
     if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
     const variant = e.hitFlashTimer > 0 ? 'flash' : e.chillTimer > 0 ? 'chill' : 'normal';
@@ -955,8 +956,9 @@ function drawEnemiesCached(
       if (resolved) {
         const frame = BOSS_STRIP_FRAME_METRICS[resolved.key];
         const bossSprite = resolved.sprite;
-        const isGroundBoss = e.bossArchetype === 'thorn_colossus';
-        const facingLeft = playerX < e.x;
+        const isGroundBoss =
+          e.bossArchetype === 'thorn_colossus' || e.bossArchetype === 'eclipse_centaur';
+        const facingLeft = e.centaur ? e.centaur.facingLeft : playerX < e.x;
         const pose = isGroundBoss
           ? resolveHeavyGroundBossPose(e, facingLeft)
           : resolveEnemyRenderPose(e, playerX);
@@ -964,7 +966,11 @@ function drawEnemiesCached(
         const shadowOffset = isGroundBoss ? -2 : 4;
         const shadowY = sy + drawH * (1 - frame.anchorY) + shadowOffset;
 
-        if (isGroundBoss) {
+        if (e.bossArchetype === 'eclipse_centaur') {
+          drawCentaurFloorVfx(ctx, e, camX, camY, state.elapsedSeconds);
+        }
+
+        if (isGroundBoss && e.bossArchetype === 'thorn_colossus') {
           enemyGroundVfx.observeThornColossus(
             e.id,
             e.x,
@@ -1030,6 +1036,9 @@ function drawEnemiesCached(
           pose.scaleY,
           pose.groundPivot
         );
+        if (e.bossArchetype === 'eclipse_centaur') {
+          drawCentaurOverlayVfx(ctx, e, camX, camY);
+        }
         drawEnemyRootOverlay(ctx, e, sx, sy);
         drawEclipseEnemyMarks(ctx, sx, sy, e.radius, e.angelMarkTimer, e.demonMarkTimer, state.elapsedSeconds);
         drawBossHpBar(ctx, e, sx, sy, drawH * frame.anchorY + 14 + (e.bossLeapZ ?? 0));
@@ -1776,7 +1785,7 @@ function drawGlowingEnemyEyesAndTelegraphs(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    const cull = e.isBoss ? 120 : 80;
+    const cull = e.isBoss ? 136 : 80;
     if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
     if (usePixelArt && e.isBoss && hasBossStripSpec(e.bossArchetype)) {
@@ -1790,8 +1799,8 @@ function drawGlowingEnemyEyesAndTelegraphs(
       if (resolved) {
         const frame = BOSS_STRIP_FRAME_METRICS[resolved.key];
         const pose =
-          e.bossArchetype === 'thorn_colossus'
-            ? resolveHeavyGroundBossPose(e, playerX < e.x)
+          e.bossArchetype === 'thorn_colossus' || e.bossArchetype === 'eclipse_centaur'
+            ? resolveHeavyGroundBossPose(e, e.centaur ? e.centaur.facingLeft : playerX < e.x)
             : resolveEnemyRenderPose(e, playerX);
         drawAnchoredPixelSprite(
           ctx,
@@ -1805,6 +1814,9 @@ function drawGlowingEnemyEyesAndTelegraphs(
           pose.scaleY,
           pose.groundPivot
         );
+        if (e.bossArchetype === 'eclipse_centaur') {
+          drawCentaurOverlayVfx(ctx, e, camX, camY);
+        }
         continue;
       }
     }
