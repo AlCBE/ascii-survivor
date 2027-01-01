@@ -177,9 +177,9 @@ describe('Balance Invariants (GAME_BALANCE_GUIDE)', () => {
 
     // Assert
     expect(min0).toBeCloseTo(1, 2);
-    expect(min5).toBeCloseTo(3.05, 2);
-    expect(min10).toBeCloseTo(6.7, 2);
-    expect(min20).toBeCloseTo(18.8, 2);
+    expect(min5).toBeCloseTo(3.2, 2);
+    expect(min10).toBeCloseTo(7.3, 2);
+    expect(min20).toBeCloseTo(21.2, 2);
   });
 
   it('step_MultiplesTiradoresActivos_RespetaTopeDeBalasSinDisparosAQuemarropa', () => {

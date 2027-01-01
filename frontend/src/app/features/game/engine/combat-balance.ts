@@ -38,6 +38,7 @@ export const BALANCE_LIMITS = {
   MIN_SHIELD_COOLDOWN: 22,
   DASH_BASE_COOLDOWN: 4.5,
   DASH_TWO_CHARGE_COOLDOWN: 4.8,
+  ECLIPSE_DASH_COOLDOWN: 6.5,
   DASH_MIN_COOLDOWN: 2.4,
   DASH_DURATION: 0.18,
   DASH_IFRAMES: 0.22,
@@ -65,9 +66,9 @@ export const BALANCE_LIMITS = {
   ECLIPSE_VOW_SWAP_HIT: 28,
   ECLIPSE_VOW_CROSS_MARK: 8,
   ECLIPSE_VOW_PERFECT_DODGE: 30,
-  ECLIPSE_UNION_DURATION: 10.0,
-  ECLIPSE_UNION_COOLDOWN: 5.0,
-  ECLIPSE_UNION_CLEAR_RADIUS: 96,
+  ECLIPSE_UNION_DURATION: 7.0,
+  ECLIPSE_UNION_COOLDOWN: 8.0,
+  ECLIPSE_UNION_CLEAR_RADIUS: 64,
   ECLIPSE_CROSS_PROC_COOLDOWN: 0.35,
   ECLIPSE_ANGEL_VULN_BONUS: 0.15,
   ECLIPSE_ANGEL_MARK_DURATION: 1.8,
@@ -85,12 +86,12 @@ export const BALANCE_LIMITS = {
   ROOT_BOSS_COOLDOWN: 4.0,
   ROOT_TICK_COOLDOWN: 0.5,
   // Progenie Dracónica, Lanzas del Vacío y Naturaleza (13 ramas)
-  BABY_DRAGON_COOLDOWN: 1.05,
-  BABY_DRAGON_BASE_DAMAGE: 20,
+  BABY_DRAGON_COOLDOWN: 0.85,
+  BABY_DRAGON_BASE_DAMAGE: 30,
   EMBER_SCALE_BLAST_COOLDOWN: 0.5,
-  DAGGER_COOLDOWN: 0.9,
-  DAGGER_BASE_DAMAGE: 18,
-  REBOUND_ECHO_COOLDOWN: 0.35,
+  DAGGER_COOLDOWN: 0.72,
+  DAGGER_BASE_DAMAGE: 26,
+  REBOUND_ECHO_COOLDOWN: 0.18,
   SPECTRAL_HARVEST_COOLDOWN: 0.45,
   THORN_SEED_COOLDOWN: 1.6,
   NIGHT_JUNGLE_COOLDOWN: 1.2,
@@ -118,7 +119,7 @@ export const BALANCE_LIMITS = {
   CHAIN_LIGHTNING_COOLDOWN: 0.22,
   SMG_SPARK_COOLDOWN: 0.22,
   ENERGIZED_COOLDOWN: 0.45,
-  FIREBALL_COOLDOWN: 0.55,
+  FIREBALL_COOLDOWN: 0.45,
   LAST_STAND_COOLDOWN: 0.8,
   FIRE_HEAL_COOLDOWN: 25,
   SCYTHE_HIT_COOLDOWN: 0.45,
@@ -194,12 +195,12 @@ export function calculateElementalDamage(
 }
 
 /**
- * Curva polinómica calibrada de dificultad media-alta por minuto: baseHp * (1 + 0.25*m + 0.032*m²).
- * Mantiene el arranque ágil (min 0-2) y sube la exigencia en Actos II-IV (incluidos Jefes +16%..+48%).
+ * Curva polinómica calibrada de dificultad media-alta por minuto: baseHp * (1 + 0.25*m + 0.038*m²).
+ * Mantiene el arranque ágil (min 0-2) y sube la exigencia progresiva en Actos II-IV (+13% HP a los 20m).
  */
 export function calculateEnemyHpScale(elapsedSeconds: number): number {
   const minutes = Math.max(0, elapsedSeconds) / 60;
-  return 1 + 0.25 * minutes + 0.032 * minutes * minutes;
+  return 1 + 0.25 * minutes + 0.038 * minutes * minutes;
 }
 
 /**

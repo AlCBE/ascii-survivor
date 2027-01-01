@@ -8,6 +8,7 @@ import {
   Rng
 } from '../models/game.models';
 import { updateCentaurBossAI } from './boss-centaur';
+import { updateHeraldBossAI } from './boss-herald';
 import { BALANCE_LIMITS } from './combat-balance';
 
 export interface BossDefinition {
@@ -105,30 +106,8 @@ function spawnRing(ctx: BossAIContext, x: number, y: number, count: number, angl
   }
 }
 
-function spawnCurseArc(ctx: BossAIContext, count: number, telegraphSeconds: number, radius = 52): void {
-  // Dejar siempre al menos un sector >= 120° libre alrededor del jugador (GAME_BALANCE_GUIDE §2.2.1)
-  const p = ctx.player;
-  const openCenter = ctx.rng.next() * Math.PI * 2;
-  const arcStart = openCenter + Math.PI / 2.2;
-  const usableArc = Math.PI * 2 - Math.PI / 1.1;
-
-  for (let i = 0; i < count; i++) {
-    const f = count === 1 ? 0.5 : i / (count - 1);
-    const angle = arcStart + f * usableArc;
-    const dist = i === 0 ? 10 : 72 + ctx.rng.next() * 28;
-    ctx.hazardZones.push({
-      x: p.x + Math.cos(angle) * dist,
-      y: p.y + Math.sin(angle) * dist,
-      radius,
-      telegraphTimer: telegraphSeconds,
-      maxTelegraph: telegraphSeconds,
-      kind: 'curse'
-    });
-  }
-}
-
 /**
- * Máquina de estados limpia de 2 Fases (Aviso -> Ataque -> Ventana Vulnerable)
+ * Máquina de estados limpia de 2 y 3 Fases (Aviso -> Ataque -> Ventana Vulnerable)
  * para los 4 Jefes únicos de ASCII SURVIVOR (v0.11.0).
  */
 export function updateUniqueBossAI(
@@ -165,6 +144,20 @@ export function updateUniqueBossAI(
       spawnRing(ctx, boss.x, boss.y, 12, baseAngle, 156);
       ctx.onPhaseTwo(`${def.name} · NÚCLEO EXPUESTO`);
     }
+  } else if (archetype === 'night_herald') {
+    if (currentPhase === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.66) {
+      boss.bossPhase = 2;
+      boss.bossPunishTimer = Math.max(boss.bossPunishTimer ?? 0, 0.3);
+      boss.bossPatternIndex = 0;
+      ctx.onPhaseTwo(`${def.name} · ARCÁNGEL CAÍDO`);
+    } else if (currentPhase === 2 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.33) {
+      boss.bossPhase = 3;
+      boss.bossPunishTimer = Math.max(boss.bossPunishTimer ?? 0, 0.3);
+      boss.bossPatternIndex = 1;
+      ctx.onPhaseTwo(`${def.name} · ECLIPSE TOTAL`);
+      updateHeraldBossAI(boss, dt, nx, ny, chillFactor, 3, def, ctx, true);
+      return;
+    }
   } else if (currentPhase === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.5) {
     boss.bossPhase = 2;
     boss.bossPunishTimer = Math.max(boss.bossPunishTimer ?? 0, 0.35);
@@ -182,9 +175,15 @@ export function updateUniqueBossAI(
   const phase2 = phaseNum >= 2;
   const phase3 = phaseNum === 3;
 
-  // Jefe 3 (El Centauro del Velo): 0 disparos enemigos, guadaña arrojadiza, dash X y ráfaga frontal E
+  // Jefe 3 (El Centauro del Velo): 0 disparos enemigos, guadaña arrojadiza, dash X y corte curvo gigante
   if (archetype === 'eclipse_centaur') {
     updateCentaurBossAI(boss, dt, nx, ny, chillFactor, phase2, def, ctx);
+    return;
+  }
+
+  // Jefe Final (18:30 — Heraldo de la Noche): 3 fases, 6 ataques signature y Descenso Doble en F3
+  if (archetype === 'night_herald') {
+    updateHeraldBossAI(boss, dt, nx, ny, chillFactor, phaseNum, def, ctx);
     return;
   }
 
@@ -242,9 +241,9 @@ export function updateUniqueBossAI(
     if (archetype === 'thorn_colossus' && phase2) {
       boss.bossDashSideShotTimer = (boss.bossDashSideShotTimer ?? 0.05) - dt;
       if (boss.bossDashSideShotTimer <= 0) {
-        boss.bossDashSideShotTimer = phase3 ? 0.08 : 0.1;
+        boss.bossDashSideShotTimer = phase3 ? 0.11 : 0.1;
         const perp = Math.atan2(boss.dashDirY, boss.dashDirX) + Math.PI / 2;
-        const sideSpeed = phase3 ? 195 : 172;
+        const sideSpeed = phase3 ? 172 : 168;
         pushBossOrb(ctx, boss.x + Math.cos(perp) * 14, boss.y + Math.sin(perp) * 14, perp, sideSpeed);
         pushBossOrb(
           ctx,
@@ -268,8 +267,7 @@ export function updateUniqueBossAI(
       boss.attackAnimTimer = 0.24;
 
       const chainSecondDash =
-        !boss.bossDashedOnce &&
-        ((archetype === 'thorn_colossus' && phase2) || archetype === 'night_herald');
+        !boss.bossDashedOnce && archetype === 'thorn_colossus' && phase2;
       if (chainSecondDash) {
         boss.bossDashedOnce = true;
         boss.dashDirX = nx;
@@ -355,22 +353,8 @@ export function updateUniqueBossAI(
     return;
   }
 
-  // night_herald (Jefe Final 18:30)
+  // Todos los arquetipos restantes ya retornaron arriba; mantener cierre explícito
   void baseAngle;
-  const mod = step % 3;
-  if (mod === 0) {
-    boss.bossPendingAction = 'cross';
-    boss.telegraphTimer = 0.6;
-    if (phase2) {
-      spawnCurseArc(ctx, 2, 0.85, 50);
-    }
-  } else if (mod === 1) {
-    boss.bossPendingAction = 'dash';
-    boss.telegraphTimer = 0.65;
-  } else {
-    boss.bossPendingAction = 'spiral';
-    boss.telegraphTimer = 0.65;
-  }
 }
 
 function executePendingBossAction(

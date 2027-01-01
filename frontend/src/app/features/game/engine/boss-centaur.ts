@@ -15,11 +15,22 @@ export const CENTAUR_CONSTANTS = {
   XB_HALF_LEN: 108,
   XA_THICK: 24,
   XB_THICK: 30,
-  CONE_REACH: 146,
-  CONE_HALF_ARC: 0.68,
-  CONE_DURATION: 0.84,
-  CONE_TICK: 0.12
+  SWEEP_TELEGRAPH: 0.62,
+  SWEEP_RADIUS: 158,
+  SWEEP_INNER_RADIUS: 28,
+  SWEEP_OUTER_RADIUS: 192,
+  SWEEP_HALF_ARC: 1.38,
+  SWEEP_ACTIVE_DURATION: 0.14,
+  SWEEP_VISUAL_LIFE: 0.5,
+  SWEEP_SCAR_LIFE: 2.4
 } as const;
+
+function normalizeAngleDiff(angle: number, reference: number): number {
+  let diff = angle - reference;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
 
 export function pointToSegmentDist(
   px: number,
@@ -52,7 +63,7 @@ export function ensureCentaurState(boss: EnemyState): CentaurRuntimeState {
       xMarks: [],
       xCuts: [],
       floorScars: [],
-      coneWaves: [],
+      sweeps: [],
       afterimages: []
     };
   }
@@ -74,13 +85,12 @@ function launchSequentialX(
 function startCentaurMove(
   boss: EnemyState,
   cs: CentaurRuntimeState,
-  kind: 'throw' | 'dash' | 'xA' | 'xB' | 'cone',
+  kind: 'throw' | 'dash' | 'xA' | 'xB' | 'sweep',
   angToPlayer: number,
   px: number,
   py: number
 ): void {
   cs.scythe = undefined;
-  cs.coneFlurry = undefined;
   boss.vx = 0;
   boss.vy = 0;
   cs.punish = 0;
@@ -111,11 +121,12 @@ function startCentaurMove(
     cs.xMarks.push({ x: cx, y: cy, half: 88, t: 0.45, max: 0.45 });
     return;
   }
-  if (kind === 'cone') {
-    cs.phaseState = 'tele_cone';
-    cs.timer = 0.54;
+  if (kind === 'sweep') {
+    cs.phaseState = 'tele_sweep';
+    cs.timer = CENTAUR_CONSTANTS.SWEEP_TELEGRAPH;
     cs.ang = angToPlayer;
     cs.facingLeft = Math.cos(angToPlayer) < 0;
+    cs.sweepDir = Math.cos(angToPlayer) >= 0 ? 1 : -1;
     return;
   }
   cs.phaseState = 'tele_dash';
@@ -172,12 +183,34 @@ function tickCentaurVfx(
     }
   }
 
-  for (let i = cs.coneWaves.length - 1; i >= 0; i--) {
-    const cw = cs.coneWaves[i];
-    cw.life -= dt;
-    const u = 1 - Math.max(0, cw.life / cw.max);
-    cw.r = 38 + (cw.maxR - 38) * Math.pow(u, 0.72);
-    if (cw.life <= 0) cs.coneWaves.splice(i, 1);
+  for (let i = cs.sweeps.length - 1; i >= 0; i--) {
+    const sw = cs.sweeps[i];
+    sw.t += dt;
+    const u = Math.min(1, sw.t / sw.activeDur);
+    if (u >= 0.45 && !sw.peakImpactDone) {
+      sw.peakImpactDone = true;
+      ctx.onCentaurImpact?.(
+        14,
+        0.07,
+        sw.x + Math.cos(sw.ang) * sw.radius,
+        sw.y + Math.sin(sw.ang) * sw.radius,
+        true
+      );
+    }
+    if (!sw.hit && sw.t <= sw.activeDur + 0.03) {
+      const d = Math.hypot(px - sw.x, py - sw.y);
+      if (d >= sw.innerRadius - heroHitR && d <= sw.outerRadius + heroHitR) {
+        const signed = normalizeAngleDiff(Math.atan2(py - sw.y, px - sw.x), sw.ang) * sw.sweepDir;
+        const head = -sw.halfArc + sw.halfArc * 2 * u;
+        if (signed >= -sw.halfArc && signed <= head) {
+          sw.hit = true;
+          ctx.onPlayerHazardHit?.();
+        }
+      }
+    }
+    if (sw.t >= sw.max) {
+      cs.sweeps.splice(i, 1);
+    }
   }
   for (let i = cs.floorScars.length - 1; i >= 0; i--) {
     cs.floorScars[i].life -= dt;
@@ -253,7 +286,7 @@ export function updateCentaurBossAI(
       return;
     }
     if (dist <= 165) {
-      startCentaurMove(boss, cs, step % 2 === 0 ? 'xA' : 'cone', angTo, px, py);
+      startCentaurMove(boss, cs, step % 2 === 0 ? 'xA' : 'sweep', angTo, px, py);
     } else {
       startCentaurMove(boss, cs, step % 2 === 0 ? 'xB' : 'throw', angTo, px, py);
     }
@@ -429,55 +462,51 @@ export function updateCentaurBossAI(
     return;
   }
 
-  if (cs.phaseState === 'tele_cone') {
+  if (cs.phaseState === 'tele_sweep') {
     if (cs.timer <= 0) {
-      cs.phaseState = 'cone';
-      cs.timer = CENTAUR_CONSTANTS.CONE_DURATION;
-      cs.coneFlurry = {
+      const sweepDir = cs.sweepDir ?? 1;
+      const sx = boss.x;
+      const sy = boss.y - 6;
+      cs.sweeps.push({
+        x: sx,
+        y: sy,
         ang: cs.ang,
-        reach: CENTAUR_CONSTANTS.CONE_REACH,
-        halfArc: CENTAUR_CONSTANTS.CONE_HALF_ARC,
-        tick: 0,
-        count: 0
-      };
+        radius: CENTAUR_CONSTANTS.SWEEP_RADIUS,
+        innerRadius: CENTAUR_CONSTANTS.SWEEP_INNER_RADIUS,
+        outerRadius: CENTAUR_CONSTANTS.SWEEP_OUTER_RADIUS,
+        halfArc: CENTAUR_CONSTANTS.SWEEP_HALF_ARC,
+        sweepDir,
+        t: 0,
+        activeDur: CENTAUR_CONSTANTS.SWEEP_ACTIVE_DURATION,
+        max: CENTAUR_CONSTANTS.SWEEP_VISUAL_LIFE,
+        hit: false,
+        peakImpactDone: false
+      });
+      cs.floorScars.push({
+        kind: 'arc',
+        x: sx,
+        y: boss.y - 2,
+        half: CENTAUR_CONSTANTS.SWEEP_OUTER_RADIUS,
+        ang: cs.ang,
+        halfArc: CENTAUR_CONSTANTS.SWEEP_HALF_ARC,
+        radius: CENTAUR_CONSTANTS.SWEEP_RADIUS + 8,
+        sweepDir,
+        life: CENTAUR_CONSTANTS.SWEEP_SCAR_LIFE,
+        max: CENTAUR_CONSTANTS.SWEEP_SCAR_LIFE
+      });
+      ctx.onCentaurImpact?.(6, 0, sx, sy, false);
+      boss.attackAnimTimer = 0.42;
+      cs.phaseState = 'sweep';
+      cs.timer = CENTAUR_CONSTANTS.SWEEP_ACTIVE_DURATION + 0.14;
     }
     return;
   }
 
-  if (cs.phaseState === 'cone') {
-    if (cs.coneFlurry) {
-      cs.coneFlurry.tick -= dt;
-      if (cs.coneFlurry.tick <= 0) {
-        cs.coneFlurry.tick = CENTAUR_CONSTANTS.CONE_TICK;
-        cs.coneFlurry.count += 1;
-        boss.attackAnimTimer = 0.14;
-        const alt = cs.coneFlurry.count % 2 === 0;
-        const spread = (alt ? 1 : -1) * (0.14 + ctx.rng.next() * 0.12);
-        cs.coneWaves.push({
-          x: boss.x + Math.cos(cs.coneFlurry.ang) * 20,
-          y: boss.y - 8 + Math.sin(cs.coneFlurry.ang) * 14,
-          ang: cs.coneFlurry.ang + spread * 0.4,
-          r: 42,
-          maxR: 138,
-          life: 0.24,
-          max: 0.24,
-          crimson: alt,
-          thick: alt ? 13 : 16,
-          arc: 1.08 + (alt ? 0.18 : 0)
-        });
-        let diff = Math.atan2(py - boss.y, px - boss.x) - cs.coneFlurry.ang;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        if (dist <= cs.coneFlurry.reach && Math.abs(diff) <= cs.coneFlurry.halfArc) {
-          ctx.onPlayerHazardHit?.();
-        }
-      }
-    }
+  if (cs.phaseState === 'sweep') {
     if (cs.timer <= 0) {
-      cs.coneFlurry = undefined;
       cs.phaseState = 'idle';
-      cs.punish = def.punishSeconds * 0.92;
-      boss.dashTimer = def.baseCooldown * 0.56;
+      cs.punish = def.punishSeconds * 0.95;
+      boss.dashTimer = def.baseCooldown * 0.6;
     }
   }
 }

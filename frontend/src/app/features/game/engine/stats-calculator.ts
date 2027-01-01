@@ -1,6 +1,7 @@
 import {
   BossTomeId,
   EffectiveCombatStats,
+  HeroId,
   PrimaryWeaponId,
   SynergyId,
   UpgradeId
@@ -22,6 +23,7 @@ export interface DynamicCombatContext {
   isFullHp?: boolean;
   synergies?: readonly SynergyId[];
   bossTomes?: readonly BossTomeId[];
+  heroId?: HeroId;
 }
 
 export function calculateCombatStats(
@@ -49,7 +51,7 @@ export function calculateCombatStats(
   if (has('spectral_harvest')) summonBonusPct += 0.3;
   if (hasSyn('spectral_fortress') && dynamic.shieldActive) summonBonusPct += 0.2;
   if (hasSyn('spectral_volley')) summonBonusPct += 0.3;
-  if (hasTome('spectral_legion')) summonBonusPct += 0.4;
+  if (hasTome('spectral_legion')) summonBonusPct += 0.6;
   if (hasTome('hungry_legion_pact')) summonBonusPct += 0.55;
   if (hasTome('double_crown_tome')) summonBonusPct += 0.22;
   if (hasTome('pact_of_blind_eclipse')) summonBonusPct += 0.55;
@@ -67,7 +69,7 @@ export function calculateCombatStats(
   if (has('soul_choir')) damageBonusPct -= 0.08;
 
   // Ramas de intercambio (Pacto de Cristal y Sobremarcha)
-  if (has('crystal_edge')) damageBonusPct += 0.42;
+  if (has('crystal_edge')) damageBonusPct += 0.55;
   if (has('heavy_cannon')) damageBonusPct += 0.6;
   if (has('cold_blood') && dynamic.isFullHp) damageBonusPct += 0.32;
   if (has('frenzy_trigger')) damageBonusPct -= 0.18;
@@ -96,8 +98,8 @@ export function calculateCombatStats(
 
   // 2. Cadencia de disparo (aditiva con piso seguro MIN_FIRE_RATE_PER_SECOND = 0.45)
   let fireRateBonusPct = 0;
-  if (has('double_shot')) fireRateBonusPct -= 0.1;
-  if (has('fan_fire')) fireRateBonusPct += 0.1;
+  if (has('double_shot')) fireRateBonusPct -= 0.15;
+  if (has('fan_fire')) fireRateBonusPct += 0.05;
   if (has('full_barrage')) fireRateBonusPct += 0.22;
   if (has('quick_hands')) fireRateBonusPct += 0.15;
   if (has('run_and_gun') && dynamic.isMoving) fireRateBonusPct += 0.15;
@@ -249,10 +251,14 @@ export function calculateCombatStats(
     BALANCE_LIMITS.MIN_SHIELD_COOLDOWN,
     Math.round(BALANCE_LIMITS.BASE_SHIELD_COOLDOWN * cooldownMultiplier)
   );
-  const dashMaxCharges = hasTome('spectral_step') ? 2 : 1;
-  const baseDashCd = hasTome('spectral_step')
-    ? BALANCE_LIMITS.DASH_TWO_CHARGE_COOLDOWN
-    : BALANCE_LIMITS.DASH_BASE_COOLDOWN;
+  const baseDashCharges = dynamic.heroId === 'eclipse' ? 2 : 1;
+  const dashMaxCharges = Math.min(3, baseDashCharges + (hasTome('spectral_step') ? 1 : 0));
+  const baseDashCd =
+    dynamic.heroId === 'eclipse'
+      ? BALANCE_LIMITS.ECLIPSE_DASH_COOLDOWN
+      : dashMaxCharges >= 2
+        ? BALANCE_LIMITS.DASH_TWO_CHARGE_COOLDOWN
+        : BALANCE_LIMITS.DASH_BASE_COOLDOWN;
   const dashCooldown = Math.max(
     BALANCE_LIMITS.DASH_MIN_COOLDOWN,
     Number((baseDashCd * cooldownMultiplier * (hasTome('swift_shadow_pact') ? 0.65 : 1)).toFixed(2))
@@ -277,6 +283,7 @@ export function calculateCombatStats(
   for (const t3 of ['electro_mastery', 'soothing_heat', 'glacial_shatter', 'night_jungle'] as UpgradeId[]) {
     if (has(t3)) elemBonusPct += 0.12;
   }
+  if (has('crystal_edge')) elemBonusPct += 0.2;
   if (hasSyn('draconic_pyre')) elemBonusPct += 0.2;
   if (hasTome('elemental_cataclysm')) elemBonusPct += 0.35;
   if (hasTome('elemental_crucible_pact')) elemBonusPct += 0.5;
@@ -333,10 +340,10 @@ export function calculateCombatStats(
       BALANCE_LIMITS.PLAYER_INVULNERABLE_SECONDS + (hasTome('living_bastion') ? 0.35 : 0),
     magicLensDamageMultiplier: hasTome('spectral_legion') ? 1.75 : 1.5,
     ricochetDamageFactor: hasSyn('lethal_pinball')
-      ? 1.15
+      ? 1.1
       : hasTome('pact_of_pinball')
         ? 0.85
-        : 0.75,
+        : 0.68,
     pierceBonusPerHit: hasSyn('piercing_cannon') ? 0.2 : 0,
     summonDamageMultiplier,
     summonFireRateMultiplier,

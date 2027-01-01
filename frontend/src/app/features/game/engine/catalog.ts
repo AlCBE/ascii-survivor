@@ -91,7 +91,7 @@ export const HERO_CATALOG: Record<HeroId, HeroDefinition> = {
       'Dos guardianas que relevan para descansar: Aurel (Ángel) y Véspera (Demonio). Aunque si es necesario lucharan juntos a la par.',
     passiveName: 'Relevo y Espalda con Espalda',
     passiveDescription:
-      'Dash releva al compañero (Ángel: +1 perf. y marca Juicio +15% daño; Demonio: empuje, micro-área y marca Ceniza/lento). Llenar el Voto (100) arma 10s disparando juntos en 180° con tus efectos de bala (sin clonar invocaciones).',
+      'Dash releva al compañero (Ángel: +1 perf. y marca Juicio +15% daño; Demonio: empuje, micro-área y marca Ceniza/lento). Llenar el Voto (100) arma 7s disparando juntos en 180° (70% daño en el espejo, con tus efectos de bala y sin clonar invocaciones).',
     accent: 'crimson',
     tarot: {
       arcanaNumeral: 'XIV',
@@ -180,12 +180,12 @@ export const WEAPON_CATALOG: Record<PrimaryWeaponId, PrimaryWeaponDefinition> = 
     description: 'Virotes pesados de alto daño que atraviesan 3 enemigos.',
     passiveName: 'Vórtice Lunar',
     passiveDescription:
-      'Al quedarte sin balas invoca un agujero negro acumulable (1.75s, radio 80px) que agrupa la horda sin bucle infinito.',
+      'Al quedarte sin balas invoca un agujero negro acumulable (1.75s, radio 80px) que agrupa la horda sin bucle infinito. Sus virotes pesados cargan más rápido efectos elementales.',
     startingRerollsBonus: 0,
     damage: 46,
     fireRate: 1.4,
     magazineSize: 2,
-    reloadTime: 1.25,
+    reloadTime: 1.18,
     projectilesPerShot: 1,
     spreadRad: 0.02,
     bulletSpeed: 760,
@@ -280,7 +280,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     tier: 1,
     name: 'Doble Disparo',
     tag: '+PROY',
-    description: '+1 proyectil extra (+2 en escopeta) con leve abanico y -10% cadencia.',
+    description: '+1 proyectil extra (+2 en escopeta) con leve abanico y -15% cadencia.',
     maxLevel: 1,
     accent: 'cream'
   },
@@ -293,7 +293,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     requiresAny: ['double_shot'],
     name: 'Fuego en Abanico',
     tag: 'ABAN',
-    description: 'Cada 2do disparo añade +2 proyectiles en abanico y +10% cadencia.',
+    description: 'Cada 2do disparo añade +1 proyectil (+2 en escopeta) en abanico y +5% cadencia.',
     maxLevel: 1,
     accent: 'cream'
   },
@@ -306,7 +306,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     requiresAny: ['double_shot'],
     name: 'Rebote Arcano',
     tag: 'REBO',
-    description: 'Las balas rebotan 2 veces hacia otro enemigo cercano (75% daño).',
+    description: 'Las balas rebotan 2 veces hacia otro enemigo cercano (68% daño).',
     maxLevel: 1,
     accent: 'cream'
   },
@@ -465,7 +465,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     requiresAny: ['crimson_flame'],
     name: 'Bola de Fuego',
     tag: 'BOLA',
-    description: 'Cada 5 disparos lanza bola explosiva (34 base, CD 0.55s) y +6% elem.',
+    description: 'Cada 4 disparos lanza bola explosiva (44 base, CD 0.45s) y +6% elem.',
     maxLevel: 1,
     accent: 'crimson'
   },
@@ -651,8 +651,8 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     tier: 1,
     name: 'Filo de Cristal',
     tag: 'CRIST',
-    description: '+42% daño de arma y +20% empuje a cambio de reducir tu vida máxima en 1 corazón (mín. 1).',
-    upside: '+42% daño · +20% empuje',
+    description: '+55% daño de arma, +20% elem. y +20% empuje a cambio de reducir tu vida máxima en 1 corazón (mín. 1).',
+    upside: '+55% daño · +20% elem. · +20% empuje',
     downside: '-1 corazón máximo (mín. 1)',
     maxLevel: 1,
     accent: 'crimson'
@@ -879,7 +879,7 @@ export const UPGRADE_CATALOG: Record<UpgradeId, UpgradeDefinition> = {
     tier: 1,
     name: 'Dagas Errantes',
     tag: 'DAGA',
-    description: '2 dagas espectrales buscan enemigos cada 0.9s (+15% daño de invocación).',
+    description: '2 dagas espectrales perforantes buscan enemigos cada 0.72s (+15% daño de invocación).',
     maxLevel: 1,
     accent: 'cream'
   },
@@ -983,7 +983,7 @@ export const SYNERGY_CATALOG: readonly SynergyDefinition[] = [
   {
     id: 'lethal_pinball',
     name: 'Pinball Letal',
-    description: 'Los rebotes ganan +15% daño por salto en vez de bajar y suman +1 rebote extra.',
+    description: 'Los rebotes ganan +10% daño por salto en vez de bajar y suman +1 rebote extra.',
     requires: ['chaos_ricochet', 'ricochet']
   },
   {
@@ -1025,7 +1025,7 @@ export const SYNERGY_CATALOG: readonly SynergyDefinition[] = [
   {
     id: 'rebound_echo',
     name: 'Eco de Rebote',
-    description: 'Cada rebote de bala dispara una daga espectral extra (CD 0.35s).',
+    description: 'Cada rebote de bala dispara una daga espectral extra (CD 0.18s).',
     requires: ['predator_echo', 'chaos_ricochet']
   },
   {

@@ -15,6 +15,13 @@
 
 ## 2. Errores Solucionados (Historial Completo con Verificación)
 
+### [FIXED-28] Exceso de proyectiles enemigos con Jefe (`32 > 26`) y prefijo `FASE 2:` erróneo en Fase 3 del Heraldo
+- **Síntoma:** Durante duelos contra Jefes, el total de proyectiles enemigos en pantalla llegaba a `32` (superando el límite duro `MAX_BOSS_ENEMY_BULLETS = 26`); además, la transición de `Fase 3` del Heraldo mostraba `FASE 2:` delante del título.
+- **Causa raíz:** `emitRangedEnemyProjectiles` en `enemy-ai-system.ts` solo verificaba el tope de proyectiles comunes (`countCommonEnemyBullets(state) < 16`) sin comprobar el total global `state.enemyBullets.length < (hasActiveBoss ? 26 : 16)`; el formateador de banner de transición anteponía `FASE 2:` a cualquier título que no contuviera `FASE 2`.
+- **Solución:**
+  - `enemy-ai-system.ts`: añadido el guard global `state.enemyBullets.length < (hasActiveBoss ? BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS : BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS)` en `emitRangedEnemyProjectiles` y preservados los títulos con `'·'` para `FASE 2` / `FASE 3` sin prefijo duplicado.
+- **Verificación:** Test de regresión en `boss-patterns.spec.ts` y `maxEB = 26` exacto en **`>2,500` partidas simuladas** (`unresolved: 0`).
+
 ### [FIXED-27] Manchas en pies de `Bruto`/`Bastión`, barra verde flotante en bloqueo y charco/telegrafiado engañosos en `Lamprea Abisal`
 - **Síntoma:** En `F2` y `SLAM`, `Bruto` y `Bastión` mostraban bloques oscuros bajo los pies; el `Bastión` en bloqueo mostraba una barra verde flotante sobre el escudo; `brute-strip-4f.png` contenía 3 píxeles `#F2506E` sueltos; y la explosión `leech_burst` de la `Lamprea Abisal` mostraba un aviso elíptico poco claro y dejaba un charco cuadrado en el suelo.
 - **Causa raíz:** `drawStepDustFx` y rects estáticos de `SLAM` en `enemy-motion-renderer.ts` producían bloques duros; `bastion` dibujaba un rectángulo verde suelto al bloquear; el muestreo de `brute` dejó 3 puntos carmesí aislados; y `leech_burst` reutilizaba la onda circular genérica y 2 rectángulos anidados para el charco.

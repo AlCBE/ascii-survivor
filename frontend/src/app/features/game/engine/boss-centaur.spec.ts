@@ -59,13 +59,15 @@ describe('boss-centaur (El Centauro del Velo)', () => {
     expect(enemyBullets.length).toBe(0);
   });
 
-  it('updateCentaurBossAI_Fase2Cercano_EjecutaTajoXYRafagaFrontalConOndas', () => {
+  it('updateCentaurBossAI_Fase2Cercano_EjecutaCorteGiganteCurvoUnaSolaVezYCeroOrbes', () => {
     // Arrange
-    const player = GameMother.crearPlayer({ x: 95, y: 0 });
+    const player = GameMother.crearPlayer({ x: 135, y: 0 });
+    const enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[] = [];
     let hazardHits = 0;
+    let impacts = 0;
     const ctx = {
       player,
-      enemyBullets: [],
+      enemyBullets,
       hazardZones: [],
       rng: GameMother.crearRng([0.2, 0.6]),
       nextEntityId: () => 1,
@@ -74,25 +76,92 @@ describe('boss-centaur (El Centauro del Velo)', () => {
       onPlayerHazardHit: () => {
         hazardHits += 1;
       },
-      onCentaurImpact: () => undefined
+      onCentaurImpact: () => {
+        impacts += 1;
+      }
     };
     const boss = createEnemyForWave(2, 840, 0, 0, 22, GameMother.crearRng([0.5]), true, 0, 'eclipse_centaur');
     boss.x = 0;
     boss.y = 0;
     boss.bossPhase = 2;
-    boss.bossPatternIndex = 1; // step impar <= 165px -> ráfaga frontal tipo E
+    boss.bossPatternIndex = 1; // step impar <= 165px -> corte gigante curvo
     boss.dashTimer = 0.01;
     const def = BOSS_DEFINITIONS_BY_ID.eclipse_centaur;
 
     // Act
-    let sawConeWaves = false;
-    for (let i = 0; i < 32; i++) {
+    let sawSweep = false;
+    let sawArcScar = false;
+    for (let i = 0; i < 40; i++) {
       updateCentaurBossAI(boss, 0.04, 1, 0, 1, true, def, ctx);
-      if ((boss.centaur?.coneWaves.length ?? 0) > 0) sawConeWaves = true;
+      if ((boss.centaur?.sweeps.length ?? 0) > 0) sawSweep = true;
+      if (boss.centaur?.floorScars.some((s) => s.kind === 'arc')) sawArcScar = true;
     }
 
     // Assert
-    expect(sawConeWaves).toBe(true);
-    expect(hazardHits).toBeGreaterThanOrEqual(1);
+    expect(sawSweep).toBe(true);
+    expect(sawArcScar).toBe(true);
+    expect(hazardHits).toBe(1);
+    expect(impacts).toBeGreaterThanOrEqual(2);
+    expect(enemyBullets.length).toBe(0);
+  });
+
+  it('updateCentaurBossAI_CorteGiganteCurvo_NoGolpeaDetrasNiFueraDeAlcance', () => {
+    // Arrange
+    const player = GameMother.crearPlayer({ x: -110, y: 0 });
+    let hazardHits = 0;
+    const ctx = {
+      player,
+      enemyBullets: [],
+      hazardZones: [],
+      rng: GameMother.crearRng([0.3]),
+      nextEntityId: () => 1,
+      spawnMinion: () => undefined,
+      onPhaseTwo: () => undefined,
+      onPlayerHazardHit: () => {
+        hazardHits += 1;
+      },
+      onCentaurImpact: () => undefined
+    };
+    const boss = createEnemyForWave(3, 840, 0, 0, 22, GameMother.crearRng([0.5]), true, 0, 'eclipse_centaur');
+    boss.x = 0;
+    boss.y = 0;
+    boss.bossPhase = 2;
+    boss.bossPatternIndex = 1;
+    boss.dashTimer = 0.01;
+    const def = BOSS_DEFINITIONS_BY_ID.eclipse_centaur;
+
+    // Act — esperar a que fije tele_sweep mirando hacia x=-110 y luego salir a su espalda
+    for (let i = 0; i < 15 && boss.centaur?.phaseState !== 'tele_sweep'; i++) {
+      updateCentaurBossAI(boss, 0.04, -1, 0, 1, true, def, ctx);
+    }
+    expect(boss.centaur?.phaseState).toBe('tele_sweep');
+
+    player.x = 95;
+    for (let i = 0; i < 24; i++) {
+      updateCentaurBossAI(boss, 0.04, 1, 0, 1, true, def, ctx);
+    }
+
+    // Assert — ni golpeó por detrás ni reorientó el arco bloqueado
+    expect(hazardHits).toBe(0);
+
+    // Arrange / Act — segundo corte mirando a +x, el jugador se aleja fuera de alcance (>192px)
+    boss.bossPatternIndex = 1;
+    boss.dashTimer = 0.01;
+    boss.x = 0;
+    boss.y = 0;
+    player.x = 120;
+    if (boss.centaur) {
+      boss.centaur.phaseState = 'idle';
+      boss.centaur.punish = 0;
+    }
+    updateCentaurBossAI(boss, 0.04, 1, 0, 1, true, def, ctx);
+    expect(boss.centaur?.phaseState).toBe('tele_sweep');
+    player.x = 240;
+    for (let i = 0; i < 24; i++) {
+      updateCentaurBossAI(boss, 0.04, 1, 0, 1, true, def, ctx);
+    }
+
+    // Assert
+    expect(hazardHits).toBe(0);
   });
 });

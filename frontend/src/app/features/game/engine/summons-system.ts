@@ -117,7 +117,7 @@ export function spawnHomingDagger(
       radius: 4.5,
       damage: dmg,
       life: 0.9,
-      pierce: 1,
+      pierce: 2,
       bouncesLeft: 0,
       knockback: 9,
       fromGhost: true,

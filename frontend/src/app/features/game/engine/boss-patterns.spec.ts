@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameMother } from '../game.mother';
 import { BOSS_SCHEDULE, updateUniqueBossAI } from './boss-patterns';
 import { BALANCE_LIMITS } from './combat-balance';
+import { emitRangedEnemyProjectiles } from './enemy-ai-system';
 import { GameEngine } from './game-engine';
 import { createEnemyForWave } from './wave-spawner';
 
@@ -52,7 +53,7 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
 
     expect(phase2Count).toBe(4);
     expect(minionCount).toBeGreaterThanOrEqual(3); // Vigía invoca 3 eyebats en Fase 2
-    expect(hazardZones.length).toBeGreaterThanOrEqual(1); // Coloso/Heraldo generan zonas de aviso
+    expect(enemyBullets.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
   });
 
   it('GameEngine_InvocacionesPriorizanJefeYMuerteDeJefeLimpiaBalasYSueltaRespiro', () => {
@@ -187,21 +188,20 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
     expect(sawScythe).toBe(true);
     expect(enemyBullets.length).toBe(0);
 
-    // Act 2: Heraldo en Fase 2 recorre los 3 pasos (cross + maldiciones, doble dash, spiral)
+    // Act 2: Heraldo en Fase 2 -> Fase 3 abre con Sol Negro (16 orbes lentos <= MAX_BOSS_ENEMY_BULLETS)
     enemyBullets.length = 0;
     const herald = createEnemyForWave(300, 1110, 180, 0, 25, GameMother.crearRng([0.5]), true, 0, 'night_herald');
-    herald.hp = Math.round(herald.maxHp * 0.4);
-    for (let cycle = 0; cycle < 3; cycle++) {
-      herald.bossPunishTimer = 0;
-      herald.dashTimer = 0.01;
-      for (let i = 0; i < 65; i++) updateUniqueBossAI(herald, 0.05, -1, 0, 1, ctx);
-    }
-
-    // Assert 2: cruz (8) + dash + espiral (10) acotados por MAX_BOSS_ENEMY_BULLETS (26)
+    herald.hp = Math.round(herald.maxHp * 0.58);
+    updateUniqueBossAI(herald, 0.05, -1, 0, 1, ctx);
     expect(herald.bossPhase).toBe(2);
-    expect(enemyBullets.length).toBeGreaterThanOrEqual(18);
+
+    herald.hp = Math.round(herald.maxHp * 0.25);
+    for (let i = 0; i < 65; i++) updateUniqueBossAI(herald, 0.05, -1, 0, 1, ctx);
+
+    // Assert 2: 16 orbes en 2 brazos espirales acotados por MAX_BOSS_ENEMY_BULLETS (26)
+    expect(herald.bossPhase).toBe(3);
+    expect(enemyBullets.length).toBeGreaterThanOrEqual(16);
     expect(enemyBullets.length).toBeLessThanOrEqual(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
-    expect(hazardZones.filter((z) => z.kind === 'curse').length).toBeGreaterThanOrEqual(2);
   });
 
   it('updateUniqueBossAI_VigiaFase1YTopeDeBalas_EjecutaAbanicoSimpleYRespetaCap', () => {
@@ -237,5 +237,28 @@ describe('boss-patterns (4 Jefes Únicos de 2 Fases)', () => {
 
     // Assert 2
     expect(enemyBullets.length).toBe(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
+  });
+
+  it('emitRangedEnemyProjectiles_ConJefeActivo_RespetaTopeTotalDeVeintiseisProyectiles', () => {
+    // Arrange
+    const engine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'ishamel');
+    const state = engine.getState() as {
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+      enemyBullets: { id: number; x: number; y: number; vx: number; vy: number; radius: number; life: number; fromBoss: boolean }[];
+    };
+    const boss = createEnemyForWave(1, 540, 200, 0, 18, GameMother.crearRng([0.5]), true, 0, 'thorn_colossus');
+    const cultist = GameMother.crearEnemy({ id: 2, kind: 'cultist', x: 180, y: 0 });
+    cultist.telegraphAimX = -1;
+    cultist.telegraphAimY = 0;
+    state.enemies.push(boss, cultist);
+    for (let i = 0; i < 25; i++) {
+      state.enemyBullets.push({ id: 100 + i, x: 50, y: i, vx: 0, vy: 0, radius: 6, life: 3, fromBoss: i < 20 });
+    }
+
+    // Act — cultista intenta emitir 3 proyectiles cuando ya hay 25 totales (20 boss + 5 comunes)
+    emitRangedEnemyProjectiles(engine.getState() as never, cultist);
+
+    // Assert — solo cabe 1 proyectil para no superar MAX_BOSS_ENEMY_BULLETS (26)
+    expect(engine.getState().enemyBullets.length).toBe(BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS);
   });
 });

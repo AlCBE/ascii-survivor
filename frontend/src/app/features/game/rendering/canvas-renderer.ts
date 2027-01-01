@@ -53,6 +53,7 @@ import {
   resolveBossStripFrameIndex
 } from './boss-strip-store';
 import { drawCentaurFloorVfx, drawCentaurOverlayVfx } from './centaur-vfx-renderer';
+import { drawHeraldFloorVfx, drawHeraldOverlayVfx } from './herald-vfx-renderer';
 import { pixelSpriteStore } from './pixel-sprite-store';
 import {
   drawDiegeticDashIndicator,
@@ -940,7 +941,12 @@ function drawEnemiesCached(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    const cull = e.isBoss ? 136 : 80;
+    const cull =
+      e.bossArchetype === 'eclipse_centaur' || e.bossArchetype === 'night_herald'
+        ? 260
+        : e.isBoss
+          ? 136
+          : 80;
     if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
     const variant = e.hitFlashTimer > 0 ? 'flash' : e.chillTimer > 0 ? 'chill' : 'normal';
@@ -958,7 +964,7 @@ function drawEnemiesCached(
         const bossSprite = resolved.sprite;
         const isGroundBoss =
           e.bossArchetype === 'thorn_colossus' || e.bossArchetype === 'eclipse_centaur';
-        const facingLeft = e.centaur ? e.centaur.facingLeft : playerX < e.x;
+        const facingLeft = e.centaur ? e.centaur.facingLeft : e.herald ? e.herald.facingLeft : playerX < e.x;
         const pose = isGroundBoss
           ? resolveHeavyGroundBossPose(e, facingLeft)
           : resolveEnemyRenderPose(e, playerX);
@@ -968,6 +974,8 @@ function drawEnemiesCached(
 
         if (e.bossArchetype === 'eclipse_centaur') {
           drawCentaurFloorVfx(ctx, e, camX, camY, state.elapsedSeconds);
+        } else if (e.bossArchetype === 'night_herald') {
+          drawHeraldFloorVfx(ctx, e, camX, camY, state.elapsedSeconds);
         }
 
         if (isGroundBoss && e.bossArchetype === 'thorn_colossus') {
@@ -985,21 +993,29 @@ function drawEnemiesCached(
           );
         }
 
+        if (e.herald?.hidden) {
+          drawBossHpBar(ctx, e, sx, sy, drawH * frame.anchorY + 14 + e.herald.z);
+          continue;
+        }
+
+        const heraldOffsetY = e.herald ? -e.herald.z : 0;
+        const heraldScale = e.herald ? e.herald.scale : 1;
+
         ctx.fillStyle =
           e.bossLeapPhase === 'air' ? 'rgba(37, 33, 48, 0.4)' : 'rgba(37, 33, 48, 0.55)';
         ctx.beginPath();
         ctx.ellipse(
           sx,
           shadowY,
-          e.radius * (isGroundBoss ? 1.15 : 0.96) * pose.shadowScale,
-          Math.max(5, e.radius * (isGroundBoss ? 0.34 : 0.3) * pose.shadowScale),
+          e.radius * (isGroundBoss ? 1.15 : 0.96) * pose.shadowScale * (e.herald ? Math.max(0.42, 1 - e.herald.z / 260) : 1),
+          Math.max(5, e.radius * (isGroundBoss ? 0.34 : 0.3) * pose.shadowScale * (e.herald ? Math.max(0.42, 1 - e.herald.z / 260) : 1)),
           0,
           0,
           Math.PI * 2
         );
         ctx.fill();
 
-        if (e.vx !== 0 || e.vy !== 0) {
+        if (e.vx !== 0 || e.vy !== 0 || e.herald?.aura) {
           const echoResolved = bossStripStore.getBossFrameWithFallback(
             e.bossArchetype,
             e.bossPhase,
@@ -1007,17 +1023,17 @@ function drawEnemiesCached(
             'emissive'
           );
           if (echoResolved) {
-            ctx.globalAlpha = 0.42;
+            ctx.globalAlpha = e.herald?.aura ? 0.5 : 0.42;
             drawAnchoredPixelSprite(
               ctx,
               echoResolved.sprite,
               frame,
-              sx - e.dashDirX * 14,
-              sy + pose.offsetY - e.dashDirY * 14,
+              sx - e.dashDirX * (e.herald?.aura ? 4 : 14),
+              sy + pose.offsetY + heraldOffsetY - e.dashDirY * (e.herald?.aura ? 2 : 14),
               pose.facingLeft,
               pose.tiltRad,
-              pose.scaleX,
-              pose.scaleY,
+              pose.scaleX * heraldScale,
+              pose.scaleY * heraldScale,
               pose.groundPivot
             );
             ctx.globalAlpha = 1;
@@ -1029,15 +1045,17 @@ function drawEnemiesCached(
           bossSprite,
           frame,
           sx + pose.offsetX,
-          sy + pose.offsetY,
+          sy + pose.offsetY + heraldOffsetY,
           pose.facingLeft,
           pose.tiltRad,
-          pose.scaleX,
-          pose.scaleY,
+          pose.scaleX * heraldScale,
+          pose.scaleY * heraldScale,
           pose.groundPivot
         );
         if (e.bossArchetype === 'eclipse_centaur') {
           drawCentaurOverlayVfx(ctx, e, camX, camY);
+        } else if (e.bossArchetype === 'night_herald') {
+          drawHeraldOverlayVfx(ctx, e, camX, camY);
         }
         drawEnemyRootOverlay(ctx, e, sx, sy);
         drawEclipseEnemyMarks(ctx, sx, sy, e.radius, e.angelMarkTimer, e.demonMarkTimer, state.elapsedSeconds);
@@ -1785,7 +1803,12 @@ function drawGlowingEnemyEyesAndTelegraphs(
     const e = enemies[i];
     const sx = e.x - camX;
     const sy = e.y - camY;
-    const cull = e.isBoss ? 136 : 80;
+    const cull =
+      e.bossArchetype === 'eclipse_centaur' || e.bossArchetype === 'night_herald'
+        ? 260
+        : e.isBoss
+          ? 136
+          : 80;
     if (sx < -cull || sx > width + cull || sy < -cull || sy > height + cull) continue;
 
     if (usePixelArt && e.isBoss && hasBossStripSpec(e.bossArchetype)) {
@@ -1802,20 +1825,24 @@ function drawGlowingEnemyEyesAndTelegraphs(
           e.bossArchetype === 'thorn_colossus' || e.bossArchetype === 'eclipse_centaur'
             ? resolveHeavyGroundBossPose(e, e.centaur ? e.centaur.facingLeft : playerX < e.x)
             : resolveEnemyRenderPose(e, playerX);
-        drawAnchoredPixelSprite(
-          ctx,
-          resolved.sprite,
-          frame,
-          sx + pose.offsetX,
-          sy + pose.offsetY,
-          pose.facingLeft,
-          pose.tiltRad,
-          pose.scaleX,
-          pose.scaleY,
-          pose.groundPivot
-        );
+        if (!e.herald?.hidden) {
+          drawAnchoredPixelSprite(
+            ctx,
+            resolved.sprite,
+            frame,
+            sx + pose.offsetX,
+            sy + pose.offsetY - (e.herald?.z ?? 0),
+            e.herald ? e.herald.facingLeft : pose.facingLeft,
+            pose.tiltRad,
+            pose.scaleX * (e.herald?.scale ?? 1),
+            pose.scaleY * (e.herald?.scale ?? 1),
+            pose.groundPivot
+          );
+        }
         if (e.bossArchetype === 'eclipse_centaur') {
           drawCentaurOverlayVfx(ctx, e, camX, camY);
+        } else if (e.bossArchetype === 'night_herald') {
+          drawHeraldOverlayVfx(ctx, e, camX, camY);
         }
         continue;
       }

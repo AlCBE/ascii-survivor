@@ -72,7 +72,7 @@ export function updateWeaponAndReload(
     p.empoweredMagShots -= 1;
   }
 
-  if (hasUpgrade(state, 'fireball') && p.shotsFired % 5 === 0 && p.fireballCooldown <= 0) {
+  if (hasUpgrade(state, 'fireball') && p.shotsFired % 4 === 0 && p.fireballCooldown <= 0) {
     fireFireball(state, stats, sounds);
   }
 
@@ -265,7 +265,8 @@ function firePlayerWeapon(
   const p = state.player;
   const def = WEAPON_CATALOG[p.weaponId];
   const hasFanBonus = hasUpgrade(state, 'fan_fire') && p.shotsFired % 2 === 1;
-  const count = stats.projectilesPerShot + (hasFanBonus ? 2 : 0);
+  const fanExtra = hasFanBonus ? (stats.projectilesPerShot >= 3 ? 2 : 1) : 0;
+  const count = stats.projectilesPerShot + fanExtra;
   const spread = stats.spreadRad + (hasFanBonus ? 0.12 : 0);
 
   const hasLastStandBonus = isLastBullet && hasUpgrade(state, 'last_stand');
@@ -404,7 +405,7 @@ function fireEclipseMirrorVolley(
       const d = Math.hypot(dx, dy);
       if (d > 260 || d <= 0.01) continue;
       if ((dx * bx + dy * by) / d >= coneCos) {
-        const fakeDmg = Math.max(1, Math.round(shotDamage * 0.85));
+        const fakeDmg = Math.max(1, Math.round(shotDamage * 0.65));
         e.hp -= fakeDmg;
         e.hitFlashTimer = 0.08;
         applyEclipseBulletEffects(state, e, partnerForm, fakeDmg, stats, sounds, triggerExplosion);
@@ -413,6 +414,7 @@ function fireEclipseMirrorVolley(
     return;
   }
 
+  const mirrorDamage = Math.max(1, Math.round(shotDamage * 0.7));
   const spawnCount = Math.min(count, bulletMargin);
   for (let i = 0; i < spawnCount; i++) {
     const fan = spawnCount === 1 ? 0 : (i / (spawnCount - 1) - 0.5) * spread;
@@ -430,7 +432,7 @@ function fireEclipseMirrorVolley(
         vx: Math.cos(angle) * stats.bulletSpeed,
         vy: Math.sin(angle) * stats.bulletSpeed,
         radius: stats.bulletRadius,
-        damage: shotDamage,
+        damage: mirrorDamage,
         life: 1.15,
         pierce,
         bouncesLeft: stats.bounces,
@@ -458,7 +460,7 @@ function fireFireball(
   const p = state.player;
   p.fireballCooldown = Math.max(0.35, BALANCE_LIMITS.FIREBALL_COOLDOWN * stats.cooldownMultiplier);
   const dmg = Math.round(
-    calculateElementalDamage(34, stats.totalShotDamage, 0.22, 26) * stats.elementalDamageMultiplier
+    calculateElementalDamage(44, stats.totalShotDamage, 0.22, 26) * stats.elementalDamageMultiplier
   );
 
   pushPlayerBullet(

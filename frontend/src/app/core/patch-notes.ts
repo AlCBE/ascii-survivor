@@ -19,9 +19,41 @@ export interface PatchNoteEntry {
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
+    date: '2027-01-01',
+    title: 'Heraldo 3 Fases, Corte Curvo del Centauro y Gran Balanceo',
+    badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Heraldo de la Noche (`18:30`) rediseñado en 3 Fases:** `Fase 1` (`100-66%`) con Guillotina (`1`) y Embestida en picada (`M1`); `Fase 2` (`66-33%`) suma Caída en X (`4`) y Zigzag Z (`M2`); `Fase 3` (`< 33%`, aura carmesí constante) abre con **Sol Negro** (`10`, espiral de 16 orbes lentos respetando tope `26`), suma **Clones ilusorios** (`M5`) y evoluciona a **Doble Caída** (estrella de 8 fisuras).',
+          '**Aurel & Véspera (`Eclipse`) con 2 cargas de Dash permanentes:** cooldown exclusivo de **`6.5s` por carga** (sin alterar `4.8s` del tomo `Paso Espectral` en los demás héroes) para alternar relevo y esquiva con criterio táctico.'
+        ]
+      },
+      {
+        kind: 'improved',
+        label: 'MEJORADO',
+        items: [
+          '**Centauro del Velo (`14:00`):** reemplaza la ráfaga de conos por **Corte Gigante Curvo** (`0` orbes, dirección fijada en telegrafiado, marca curva persistente en el suelo).',
+          '**Coloso de Espinas (`09:00`):** suavizada la `Fase 3` (disparo lateral de dash `0.08s -> 0.11s`, velocidad de orbes `195 -> 172 px/s`).',
+          '**Balanceo integral de armas, cartas y dificultad (validado con `>2.500` partidas simuladas):** `Ballesta del Vacío` con `46` daño / `1.18s` recarga y virotes pesados que garantizan Fuego/Escarcha, duplican chance de Raíces y cargan Rayo el doble de rápido; `Doble Disparo` (`-15%` cadencia), `Fuego en Abanico` (`+1` proy. / `+5%` cadencia) y `Rebote Arcano` (`68%`, `Pinball Letal +10%`); buff real a **Invocaciones** (`Dagas Errantes` `26` daño / `0.72s` / `2` perf., `Cría Dragón` `30` daño / `0.85s`, `Eco de Rebote` `0.18s`, `Tomo de la Legión +60%`), **Fuego** (`Bola de Fuego` cada `4` disparos, `44` base, CD `0.45s`) y `Filo de Cristal` (`+55%` daño, `+20%` elem.); **Unión 180°** de Eclipse (`7s`, CD `8s`, radio `64px`, `70%` daño espejo); estelas de Ishamel devueltas a `10` daño base y escalado enemigo `q: 0.032 -> 0.038` (`+13%` HP a los `20m`).'
+        ]
+      },
+      {
+        kind: 'fixed',
+        label: 'CORREGIDO',
+        items: [
+          '**Tope real de proyectiles enemigos con Jefe activo (`32 -> 26`):** los tiradores comunes ahora verifican también el total global (`state.enemyBullets.length < 26`) antes de disparar.',
+          '**Banner de transición del Heraldo:** conserva correctamente `FASE 2` y `FASE 3` sin anteponer `FASE 2:` a la tercera fase.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.17.0',
     date: '2026-12-31',
     title: 'Nuevo Jefe 3: El Centauro del Velo (0 Orbes)',
-    badge: 'ACTUAL',
     sections: [
       {
         kind: 'added',

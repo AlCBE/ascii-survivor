@@ -1,4 +1,5 @@
-import { CentaurRuntimeState, DAWN_PALETTE, EnemyState } from '../models/game.models';
+import { CentaurRuntimeState, CentaurSweepState, DAWN_PALETTE, EnemyState } from '../models/game.models';
+import { CENTAUR_CONSTANTS } from '../engine/boss-centaur';
 import { BOSS_STRIP_SPECS, bossStripStore } from './boss-strip-store';
 
 let cachedScytheSprite: HTMLCanvasElement | null = null;
@@ -244,6 +245,116 @@ function drawScytheWaveArc(
   ctx.restore();
 }
 
+function drawArcBand(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  aStart: number,
+  aEnd: number,
+  innerR: number,
+  outerR: number,
+  fill: string
+): void {
+  const ccw = aEnd < aStart;
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, aStart, aEnd, ccw);
+  ctx.arc(cx, cy, innerR, aEnd, aStart, !ccw);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawTaperedArc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  aTail: number,
+  aHead: number,
+  outerR: number,
+  maxThick: number,
+  fill: string,
+  headBias = 0.55
+): void {
+  const segs = 22;
+  const outer: [number, number][] = [];
+  const inner: [number, number][] = [];
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const a = aTail + (aHead - aTail) * u;
+    const base = Math.pow(Math.sin(u * Math.PI), 0.72);
+    const weight = base * ((1 - headBias) + headBias * u * 1.45);
+    const th = maxThick * weight;
+    outer.push([cx + Math.cos(a) * (outerR + th * 0.08), cy + Math.sin(a) * (outerR + th * 0.08)]);
+    inner.push([cx + Math.cos(a) * Math.max(12, outerR - th), cy + Math.sin(a) * Math.max(12, outerR - th)]);
+  }
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  for (let i = 0; i < outer.length; i++) {
+    const [x, y] = outer[i];
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  for (let i = inner.length - 1; i >= 0; i--) {
+    const [x, y] = inner[i];
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGiantCurvedSlash(
+  ctx: CanvasRenderingContext2D,
+  sw: CentaurSweepState,
+  camX: number,
+  camY: number
+): void {
+  const rx = sw.x - camX;
+  const ry = sw.y - camY;
+  const aStart = sw.ang - sw.halfArc * sw.sweepDir;
+  const aEnd = sw.ang + sw.halfArc * sw.sweepDir;
+  const span = aEnd - aStart;
+  const prog = clamp01(sw.t / sw.activeDur);
+  const fade = clamp01(1 - (sw.t - sw.activeDur * 0.85) / (sw.max - sw.activeDur * 0.85));
+  if (fade <= 0) return;
+
+  const headU = Math.max(0.1, prog);
+  const tailU = prog < 0.72 ? 0 : (prog - 0.72) * 0.36;
+  const aTail = aStart + span * tailU;
+  const aHead = aStart + span * headU;
+  const thScale = 0.25 + 0.75 * Math.pow(fade, 0.75);
+  const outerR = sw.outerRadius - 4 + (1 - fade) * 10;
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+  // 1) Silueta gruesa oscura para contraste sobre el suelo pizarra
+  drawTaperedArc(ctx, rx, ry, aTail, aHead, outerR + 6, 76 * thScale, DAWN_PALETTE.void, 0.6);
+  // 2) Estela ancha carmesí
+  drawTaperedArc(ctx, rx, ry, aTail, aHead, outerR + 2, 62 * thScale, DAWN_PALETTE.crimson, 0.62);
+  // 3) Filo crema incandescente (se enfría a carmesí al final)
+  const edgeCol = fade > 0.42 ? DAWN_PALETTE.cream : DAWN_PALETTE.crimson;
+  drawTaperedArc(ctx, rx, ry, aTail, aHead, outerR + 1, 26 * thScale, edgeCol, 0.72);
+  // 4) Segundo arco cinético interior para transmitir el tamaño real de la guadaña
+  drawTaperedArc(ctx, rx, ry, aTail + span * 0.08, aHead - span * 0.04, outerR - 62, 18 * thScale, edgeCol, 0.52);
+
+  if (sw.t <= sw.activeDur + 0.07) {
+    const tipR = outerR - 6;
+    const tipX = rx + Math.cos(aHead) * tipR;
+    const tipY = ry + Math.sin(aHead) * tipR;
+    const flareScale = sw.t <= sw.activeDur ? 1 : 1 - (sw.t - sw.activeDur) / 0.07;
+    drawFourPointFlare(
+      ctx,
+      tipX,
+      tipY,
+      (34 + 14 * Math.sin(headU * Math.PI)) * flareScale,
+      8 * flareScale,
+      DAWN_PALETTE.crimson,
+      DAWN_PALETTE.cream,
+      aHead + 0.35
+    );
+  }
+  ctx.restore();
+}
+
 export function drawCentaurFloorVfx(
   ctx: CanvasRenderingContext2D,
   boss: Readonly<EnemyState>,
@@ -257,12 +368,25 @@ export function drawCentaurFloorVfx(
   const sy = boss.y - camY;
 
   ctx.save();
-  // Grietas oscuras persistentes tras detonación en X
+  // Grietas oscuras persistentes (cruz en X o zanja curva gigante)
   for (let i = 0; i < cs.floorScars.length; i++) {
     const sc = cs.floorScars[i];
     const rx = sc.x - camX;
     const ry = sc.y - camY;
-    ctx.globalAlpha = Math.min(1, sc.life / sc.max) * 0.72;
+    const ratio = Math.min(1, sc.life / sc.max);
+    if (sc.kind === 'arc') {
+      const a0 = (sc.ang ?? 0) - (sc.halfArc ?? 1.38) * (sc.sweepDir ?? 1);
+      const a1 = (sc.ang ?? 0) + (sc.halfArc ?? 1.38) * (sc.sweepDir ?? 1);
+      const sr = sc.radius ?? CENTAUR_CONSTANTS.SWEEP_RADIUS + 8;
+      ctx.globalAlpha = ratio * 0.72;
+      drawTaperedArc(ctx, rx, ry, a0, a1, sr, 16, DAWN_PALETTE.void, 0);
+      if (sc.life > 1.2) {
+        ctx.globalAlpha = ((sc.life - 1.2) / 1.2) * 0.62;
+        drawTaperedArc(ctx, rx, ry, a0, a1, sr - 3, 5, DAWN_PALETTE.crimson, 0);
+      }
+      continue;
+    }
+    ctx.globalAlpha = ratio * 0.72;
     drawTaperedBladeSlash(ctx, rx, ry, 0.62, sc.half, 10, 0, DAWN_PALETTE.void, null, null, 1);
     drawTaperedBladeSlash(ctx, rx, ry, -0.62, sc.half, 10, 0, DAWN_PALETTE.void, null, null, 1);
     if (sc.life > 1.2) {
@@ -288,32 +412,59 @@ export function drawCentaurFloorVfx(
   }
   ctx.globalAlpha = 1;
 
-  // Guía de cono limpio para Ráfaga frontal tipo E
-  if (cs.phaseState === 'tele_cone' || cs.coneFlurry) {
-    const a = cs.coneFlurry ? cs.coneFlurry.ang : cs.ang;
-    const reach = cs.coneFlurry ? cs.coneFlurry.reach : 144;
-    const ha = cs.coneFlurry ? cs.coneFlurry.halfArc : 0.68;
+  // Aviso de semiluna cargándose para el Corte Gigante Curvo
+  if (cs.phaseState === 'tele_sweep') {
+    const sweepDir = cs.sweepDir ?? 1;
+    const ha = CENTAUR_CONSTANTS.SWEEP_HALF_ARC;
+    const innerR = CENTAUR_CONSTANTS.SWEEP_INNER_RADIUS;
+    const outerR = CENTAUR_CONSTANTS.SWEEP_OUTER_RADIUS;
+    const aStart = cs.ang - ha * sweepDir;
+    const aEnd = cs.ang + ha * sweepDir;
+    const pr = clamp01(1 - cs.timer / CENTAUR_CONSTANTS.SWEEP_TELEGRAPH);
+    const aFill = aStart + (aEnd - aStart) * pr;
+    const ccw = aEnd < aStart;
+    const hot = pr > 0.78;
+    const pulse = 0.7 + 0.3 * Math.sin(elapsedSeconds * 30);
+
     ctx.save();
-    ctx.translate(sx, sy - 8);
-    ctx.fillStyle = 'rgba(242, 80, 110, 0.14)';
+    ctx.translate(sx, sy - 6);
+    drawArcBand(ctx, 0, 0, aStart, aEnd, innerR, outerR, 'rgba(242, 80, 110, 0.14)');
+    drawArcBand(
+      ctx,
+      0,
+      0,
+      aStart,
+      aFill,
+      innerR,
+      outerR,
+      hot ? 'rgba(243, 215, 191, 0.32)' : 'rgba(242, 80, 110, 0.28)'
+    );
+    ctx.strokeStyle = hot ? DAWN_PALETTE.cream : DAWN_PALETTE.crimson;
+    ctx.lineWidth = hot ? 3 : 2.2;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, reach, a - ha, a + ha);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = DAWN_PALETTE.crimson;
-    ctx.lineWidth = 2;
+    ctx.arc(0, 0, outerR, aStart, aEnd, ccw);
+    ctx.stroke();
     ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a - ha) * reach, Math.sin(a - ha) * reach);
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a + ha) * reach, Math.sin(a + ha) * reach);
+    ctx.arc(0, 0, innerR, aStart, aEnd, ccw);
+    ctx.moveTo(Math.cos(aStart) * innerR, Math.sin(aStart) * innerR);
+    ctx.lineTo(Math.cos(aStart) * outerR, Math.sin(aStart) * outerR);
+    ctx.moveTo(Math.cos(aEnd) * innerR, Math.sin(aEnd) * innerR);
+    ctx.lineTo(Math.cos(aEnd) * outerR, Math.sin(aEnd) * outerR);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.arc(0, 0, reach, a - ha, a + ha);
-    ctx.stroke();
+    // Destello en el borde de arranque indicando desde qué lado barre la guadaña
+    drawFourPointFlare(
+      ctx,
+      Math.cos(aStart) * (outerR - 30),
+      Math.sin(aStart) * (outerR - 30),
+      (12 + pr * 12) * pulse,
+      3 + pr * 2.5,
+      DAWN_PALETTE.crimson,
+      DAWN_PALETTE.cream,
+      aStart
+    );
     ctx.restore();
   }
 
@@ -399,21 +550,8 @@ export function drawCentaurOverlayVfx(
   if (!cs) return;
   ctx.save();
 
-  for (let i = 0; i < cs.coneWaves.length; i++) {
-    const cw = cs.coneWaves[i];
-    const a = Math.max(0, cw.life / cw.max);
-    ctx.globalAlpha = Math.min(1, a * 1.45);
-    drawScytheWaveArc(
-      ctx,
-      cw.x - camX,
-      cw.y - camY,
-      cw.ang,
-      cw.r,
-      cw.arc,
-      cw.thick * (0.45 + a * 0.7),
-      cw.crimson ? DAWN_PALETTE.crimson : DAWN_PALETTE.cream,
-      cw.crimson ? DAWN_PALETTE.cream : DAWN_PALETTE.crimson
-    );
+  for (let i = 0; i < cs.sweeps.length; i++) {
+    drawGiantCurvedSlash(ctx, cs.sweeps[i], camX, camY);
   }
   ctx.globalAlpha = 1;
 

@@ -33,7 +33,7 @@ export const BOSS_TOME_CATALOG: Record<BossTomeId, BossTomeDefinition> = {
     categoryLabel: 'TOMO DIRECTO',
     name: 'Tomo de la Legión',
     tag: 'INVO+',
-    upside: '+40% daño y +25% vel. de Invocaciones · Lente ×1.75',
+    upside: '+60% daño y +25% vel. de Invocaciones · Lente ×1.75',
     description: 'Transforma tus espíritus, guadañas y lentes en un ejército letal.',
     accent: 'cream'
   },
@@ -365,7 +365,8 @@ export function applyBossTomeOption(
   const stats = calculateCombatStats(player.weaponId, player.upgrades, startingHearts, {
     synergies: player.synergies,
     bossTomes: player.bossTomes,
-    isFullHp: player.hearts >= player.maxHearts
+    isFullHp: player.hearts >= player.maxHearts,
+    heroId: player.heroId
   });
 
   player.maxHearts = stats.maxHearts;

@@ -177,8 +177,8 @@ export type CentaurActionState =
   | 'dash_xB1'
   | 'tele_xB2'
   | 'dash_xB2'
-  | 'tele_cone'
-  | 'cone';
+  | 'tele_sweep'
+  | 'sweep';
 
 export interface CentaurScytheState {
   x: number;
@@ -211,24 +211,32 @@ export interface CentaurXCutState {
 }
 
 export interface CentaurFloorScarState {
+  kind?: 'x' | 'arc';
   x: number;
   y: number;
   half: number;
+  ang?: number;
+  halfArc?: number;
+  radius?: number;
+  sweepDir?: 1 | -1;
   life: number;
   max: number;
 }
 
-export interface CentaurConeWaveState {
+export interface CentaurSweepState {
   x: number;
   y: number;
   ang: number;
-  r: number;
-  maxR: number;
-  life: number;
+  radius: number;
+  innerRadius: number;
+  outerRadius: number;
+  halfArc: number;
+  sweepDir: 1 | -1;
+  t: number;
+  activeDur: number;
   max: number;
-  crimson: boolean;
-  thick: number;
-  arc: number;
+  hit: boolean;
+  peakImpactDone: boolean;
 }
 
 export interface CentaurAfterimageState {
@@ -252,9 +260,118 @@ export interface CentaurRuntimeState {
   xMarks: CentaurXMarkState[];
   xCuts: CentaurXCutState[];
   floorScars: CentaurFloorScarState[];
-  coneFlurry?: { ang: number; reach: number; halfArc: number; tick: number; count: number };
-  coneWaves: CentaurConeWaveState[];
+  sweeps: CentaurSweepState[];
+  sweepDir?: 1 | -1;
   afterimages: CentaurAfterimageState[];
+}
+
+export type HeraldActionState =
+  | 'idle'
+  | 'tele_guillotine'
+  | 'guillotine'
+  | 'tele_divedash'
+  | 'divedash_drop'
+  | 'divedash_skid'
+  | 'dive_rise'
+  | 'dive_lock'
+  | 'dive_slam'
+  | 'dive_recover'
+  | 'zblink_tele'
+  | 'zblink_dash'
+  | 'clones_cast'
+  | 'clones_final_tele'
+  | 'clones_final_dash'
+  | 'blacksun_charge'
+  | 'blacksun_emit';
+
+export interface HeraldLineVfxState {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  ang: number;
+  halfLen: number;
+  thick: number;
+  t: number;
+  max: number;
+}
+
+export interface HeraldScarState {
+  kind: 'line' | 'x' | 'star8' | 'crater';
+  x: number;
+  y: number;
+  ang: number;
+  halfLen: number;
+  life: number;
+  max: number;
+}
+
+export interface HeraldRingState {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  t: number;
+  max: number;
+  crimson: boolean;
+}
+
+export interface HeraldCloneWaveState {
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  t: number;
+  teleDur: number;
+  dashDur: number;
+  hit: boolean;
+  facingLeft: boolean;
+}
+
+export interface HeraldAfterimageState {
+  x: number;
+  y: number;
+  z: number;
+  life: number;
+  max: number;
+  frame: 0 | 1 | 2 | 3 | 4;
+  facingLeft: boolean;
+}
+
+export interface HeraldZSegmentState {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+export interface HeraldRuntimeState {
+  phaseState: HeraldActionState;
+  timer: number;
+  punish: number;
+  ang: number;
+  z: number;
+  scale: number;
+  hidden: boolean;
+  facingLeft: boolean;
+  aura: boolean;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  diveCount: 0 | 1 | 2;
+  diveDouble: boolean;
+  zSegments: HeraldZSegmentState[];
+  zIndex: number;
+  clones: HeraldCloneWaveState[];
+  cloneFinalHit: boolean;
+  spiralTimer: number;
+  spiralStep: number;
+  skidTrailTimer: number;
+  lines: HeraldLineVfxState[];
+  scars: HeraldScarState[];
+  rings: HeraldRingState[];
+  afterimages: HeraldAfterimageState[];
 }
 
 export type BossPendingAction =
@@ -615,6 +732,7 @@ export interface EnemyState {
   bossLeapZ?: number;
   bossDashSideShotTimer?: number;
   centaur?: CentaurRuntimeState;
+  herald?: HeraldRuntimeState;
 }
 
 export interface BulletState {

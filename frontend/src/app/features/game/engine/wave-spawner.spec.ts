@@ -58,9 +58,9 @@ describe('wave-spawner', () => {
     const bossMin0 = createEnemyForWave(1, 0, 0, 0, 0, GameMother.crearRng([0.5]), true);
     const bossMin4 = createEnemyForWave(2, 240, 0, 0, 0, GameMother.crearRng([0.5]), true);
 
-    // Assert: 720 * 1.00 = 720; 720 * (1 + 0.25*4 + 0.032*16) = 720 * 2.512 = 1809
+    // Assert: 720 * 1.00 = 720; 720 * (1 + 0.25*4 + 0.038*16) = 720 * 2.608 = 1878
     expect(bossMin0.maxHp).toBe(720);
-    expect(bossMin4.maxHp).toBe(1809);
+    expect(bossMin4.maxHp).toBe(1878);
   });
 
   it('getHoundPackSize_SegunTiempoYLimite_RespetaVentanaYTopeVeinte', () => {

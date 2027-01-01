@@ -194,10 +194,18 @@ export function updateFairRangedEnemyAttack(
 export function emitRangedEnemyProjectiles(state: GameState, enemy: EnemyState): void {
   enemy.attackAnimTimer = 0.28;
   const baseAngle = Math.atan2(enemy.telegraphAimY, enemy.telegraphAimX);
+  const hasActiveBoss = state.enemies.some((e) => e.isBoss);
+  const maxTotalBullets = hasActiveBoss
+    ? BALANCE_LIMITS.MAX_BOSS_ENEMY_BULLETS
+    : BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS;
+  const canEmitCommonBullet = (): boolean =>
+    countCommonEnemyBullets(state) < BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS &&
+    state.enemyBullets.length < maxTotalBullets;
+
   if (enemy.kind === 'cultist') {
     const spread = BALANCE_LIMITS.CULTIST_FAN_HALF_SPREAD_RAD;
     for (const offset of [-spread, 0, spread]) {
-      if (countCommonEnemyBullets(state) >= BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS) break;
+      if (!canEmitCommonBullet()) break;
       const a = baseAngle + offset;
       state.enemyBullets.push({
         id: state.nextEntityId++,
@@ -214,7 +222,7 @@ export function emitRangedEnemyProjectiles(state: GameState, enemy: EnemyState):
     return;
   }
 
-  if (countCommonEnemyBullets(state) < BALANCE_LIMITS.MAX_COMMON_ENEMY_BULLETS) {
+  if (canEmitCommonBullet()) {
     state.enemyBullets.push({
       id: state.nextEntityId++,
       x: enemy.x,
@@ -274,7 +282,7 @@ export function updateBossBehavior(
       state.enemies.push(spawned);
     },
     onPhaseTwo: (bossName) => {
-      state.lastSynergyBanner = `FASE 2: ${bossName}`;
+      state.lastSynergyBanner = bossName.includes('·') ? bossName : `FASE 2: ${bossName}`;
       state.synergyBannerTimer = 2.6;
       addShake(state, 6);
     },

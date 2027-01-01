@@ -119,7 +119,8 @@ export class GameEngine {
       isMoving,
       isFullHp: p.hearts >= p.maxHearts,
       synergies: p.synergies,
-      bossTomes: p.bossTomes
+      bossTomes: p.bossTomes,
+      heroId: p.heroId
     });
   }
 
@@ -305,8 +306,8 @@ export class GameEngine {
         hearts: this.config.startingHearts,
         maxHearts: this.config.startingHearts,
         invulnerableTimer: 0,
-        dashCharges: 1,
-        dashMaxCharges: 1,
+        dashCharges: heroId === 'eclipse' ? 2 : 1,
+        dashMaxCharges: heroId === 'eclipse' ? 2 : 1,
         dashCooldown: 0,
         dashTimer: 0,
         dashIframesTimer: 0,
@@ -1023,7 +1024,7 @@ export class GameEngine {
       }
 
       const touchDist = enemy.radius + BALANCE_LIMITS.PLAYER_HURT_HITBOX_RADIUS;
-      if (enemy.bossLeapPhase !== 'air' && toPx * toPx + toPy * toPy <= touchDist * touchDist) {
+      if (enemy.bossLeapPhase !== 'air' && !enemy.herald?.hidden && toPx * toPx + toPy * toPy <= touchDist * touchDist) {
         if (!enemy.isBoss && !isRangedEnemyKind(enemy.kind)) {
           enemy.attackAnimTimer = Math.max(
             enemy.attackAnimTimer,

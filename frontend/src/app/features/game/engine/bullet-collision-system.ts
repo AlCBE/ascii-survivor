@@ -255,12 +255,13 @@ function applyBulletHit(
   }
 
   const canTriggerElements = !bullet.fromGhost || hasUpgrade(state, 'spectral_bond');
+  const isHeavyBolt = p.weaponId === 'crossbow' && !bullet.fromGhost && !bullet.isSplinter;
 
   if (
     canTriggerElements &&
     stats.hasThornSeed &&
     p.thornSeedCooldown <= 0 &&
-    rng.next() < 0.22 + stats.elementalProcBonus * 0.5
+    rng.next() < (isHeavyBolt ? 0.44 + stats.elementalProcBonus : 0.22 + stats.elementalProcBonus * 0.5)
   ) {
     p.thornSeedCooldown = BALANCE_LIMITS.THORN_SEED_COOLDOWN;
     callbacks.spawnRootZoneAt(enemy.x, enemy.y);
@@ -271,7 +272,7 @@ function applyBulletHit(
   } else if (
     canTriggerElements &&
     stats.hasFrost &&
-    rng.next() < 0.35 + stats.elementalProcBonus
+    (isHeavyBolt || rng.next() < 0.35 + stats.elementalProcBonus)
   ) {
     applyChill(state, enemy, stats);
   }
@@ -279,12 +280,12 @@ function applyBulletHit(
   if (
     canTriggerElements &&
     stats.hasFire &&
-    rng.next() < 0.5 + stats.elementalProcBonus
+    (isHeavyBolt || rng.next() < 0.5 + stats.elementalProcBonus)
   ) {
     applyBurn(enemy);
   }
 
-  // Rayo en Cadena (T1 Rayo): se activa cada 3 impactos de bala principal (CD interno 0.22s)
+  // Rayo en Cadena (T1 Rayo): se activa cada 3 impactos de bala principal (CD interno 0.22s); virote pesado suma 2
   if (
     stats.hasLightning &&
     !bullet.fromGhost &&
@@ -292,7 +293,7 @@ function applyBulletHit(
     !bullet.isFireball &&
     !bullet.isFrostShard
   ) {
-    p.lightningHitCounter += 1;
+    p.lightningHitCounter += isHeavyBolt ? 2 : 1;
     if (
       p.lightningHitCounter >= BALANCE_LIMITS.CHAIN_LIGHTNING_HITS_REQUIRED &&
       p.chainLightningCooldown <= 0

@@ -120,7 +120,7 @@ describe('Voto del Eclipse (Aurel y Véspera)', () => {
         life: number;
         fromBoss: boolean;
       }[];
-      bullets: { fromEclipseTwin?: boolean; fromGhost?: boolean; bouncesLeft: number }[];
+      bullets: { fromEclipseTwin?: boolean; fromGhost?: boolean; bouncesLeft: number; damage: number }[];
     };
     state.player.eclipseIntroTimer = 0;
     state.player.eclipseVow = 100;
@@ -154,12 +154,13 @@ describe('Voto del Eclipse (Aurel y Véspera)', () => {
     const twinBullets = engine.getState().bullets.filter((b) => b.fromEclipseTwin);
     const frontBullets = engine.getState().bullets.filter((b) => !b.fromEclipseTwin && !b.fromGhost);
 
-    // Assert 2: Clon dispara en paralelo opuesto (vx < 0) con rebote heredado y sin clonar invocación
+    // Assert 2: Clon dispara en paralelo opuesto (vx < 0) con 70% daño, rebote heredado y sin clonar invocación
     expect(frontBullets.length).toBe(1);
     expect(twinBullets.length).toBe(1);
     expect(twinBullets[0].vx).toBeLessThan(0);
     expect(frontBullets[0].vx).toBeGreaterThan(0);
     expect(twinBullets[0].bouncesLeft).toBe(frontBullets[0].bouncesLeft);
+    expect(twinBullets[0].damage).toBe(Math.max(1, Math.round(frontBullets[0].damage * 0.7)));
 
     // Act 3: Agotar la Unión (10.0s)
     for (let i = 0; i < 610; i++) {
@@ -224,5 +225,28 @@ describe('Voto del Eclipse (Aurel y Véspera)', () => {
 
     // Assert
     expect(tiredDmg).toBe(freshDmg);
+  });
+
+  it('constructor_HeroeEclipse_ArrancaConDosCargasDeDashPermanentesYCooldownPropio', () => {
+    // Arrange
+    const eclipseEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'eclipse');
+    const mageEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'mage');
+    const mageStepEngine = new GameEngine({}, GameMother.crearRng([0.5]), 'revolver', 'mage');
+    (mageStepEngine.getState() as { player: { bossTomes: string[] } }).player.bossTomes = [
+      'spectral_step'
+    ];
+
+    // Act
+    const eclStats = eclipseEngine.getCombatStats();
+    const mageStats = mageEngine.getCombatStats();
+    const mageStepStats = mageStepEngine.getCombatStats();
+
+    // Assert
+    expect(eclipseEngine.getState().player.dashCharges).toBe(2);
+    expect(eclipseEngine.getState().player.dashMaxCharges).toBe(2);
+    expect(eclStats.dashMaxCharges).toBe(2);
+    expect(eclStats.dashCooldown).toBe(BALANCE_LIMITS.ECLIPSE_DASH_COOLDOWN);
+    expect(mageStats.dashMaxCharges).toBe(1);
+    expect(mageStepStats.dashCooldown).toBe(BALANCE_LIMITS.DASH_TWO_CHARGE_COOLDOWN);
   });
 });

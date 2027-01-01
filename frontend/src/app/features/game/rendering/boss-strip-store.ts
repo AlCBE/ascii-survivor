@@ -104,8 +104,26 @@ export function resolveBossStripFrameIndex(
     | 'bossLeapTimer'
     | 'bossLeapDuration'
     | 'centaur'
+    | 'herald'
   >
 ): BossStripFrameIndex {
+  if (e.herald) {
+    const st = e.herald.phaseState;
+    if (st === 'tele_guillotine' || st === 'dive_rise' || st === 'clones_cast' || st === 'blacksun_charge') {
+      return 3;
+    }
+    if (st === 'tele_divedash' || st === 'divedash_skid' || st === 'zblink_tele' || st === 'zblink_dash' || st === 'clones_final_tele' || st === 'clones_final_dash') {
+      return 2;
+    }
+    if (st === 'guillotine' || st === 'divedash_drop' || st === 'dive_slam' || st === 'blacksun_emit' || e.attackAnimTimer > 0) {
+      return 4;
+    }
+    if (st === 'idle' && (e.herald.punish ?? 0) <= 0) {
+      const cycle = Math.floor(Math.max(0, e.animPhase) / (Math.PI * 0.55)) % 3;
+      return cycle === 2 ? 2 : (cycle as 0 | 1);
+    }
+    return 0;
+  }
   if (e.centaur) {
     const st = e.centaur.phaseState;
     if (st === 'dash' || st === 'dash_recover' || st === 'dash_xB1' || st === 'dash_xB2') {
@@ -114,7 +132,7 @@ export function resolveBossStripFrameIndex(
     if (st.startsWith('tele_')) {
       return 3;
     }
-    if (e.attackAnimTimer > 0 || st === 'cone') {
+    if (e.attackAnimTimer > 0 || st === 'sweep') {
       return 4;
     }
     if (st === 'idle' && (e.centaur.punish ?? 0) <= 0) {

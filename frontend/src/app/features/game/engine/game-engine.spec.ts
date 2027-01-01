@@ -1003,7 +1003,7 @@ describe('GameEngine (Till Dawn)', () => {
     const expectedTrailDmg = Math.round(
       BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * engine.getCombatStats().summonDamageMultiplier
     );
-    expect(expectedTrailDmg).toBe(Math.round(10 * 1.4)); // 14 (sin heavy_caliber)
+    expect(expectedTrailDmg).toBe(Math.round(BALANCE_LIMITS.FIRE_TRAIL_BASE_DAMAGE * 1.6)); // 16 (sin heavy_caliber)
 
     engine.step(0.02, GameMother.crearInput());
     expect(100 - walker.hp).toBe(expectedTrailDmg);
@@ -1442,5 +1442,57 @@ describe('GameEngine (Till Dawn)', () => {
     const playerDist = Math.hypot(hounds[0].x, hounds[0].y);
     expect(pairDist).toBeLessThan(80);
     expect(playerDist).toBeGreaterThanOrEqual(450);
+  });
+
+  it('step_BallestaVirotePesado_GarantizaFuegoEscarchaYAceleraRayo', () => {
+    // Arrange: RNG 0.99 fallaría probabilidades normales (0.35 / 0.50), pero el virote pesado siempre aplica Fuego/Escarcha y suma +2 a Rayo
+    const engine = new GameEngine({}, GameMother.crearRng([0.99]), 'crossbow');
+    const mut = engine.getState() as {
+      spawnTimer: number;
+      player: {
+        upgrades: Record<string, number>;
+        lightningHitCounter: number;
+        chainLightningCooldown: number;
+      };
+      enemies: ReturnType<typeof GameMother.crearEnemy>[];
+      bullets: unknown[];
+    };
+    mut.spawnTimer = 999;
+    mut.player.upgrades = { crimson_flame: 1, night_frost: 1, chain_lightning: 1 };
+    mut.player.lightningHitCounter = 0;
+    mut.player.chainLightningCooldown = 0;
+    mut.enemies.push(
+      GameMother.crearEnemy({ id: 880, x: 90, y: 0, speed: 0, hp: 300, maxHp: 300 })
+    );
+    mut.bullets.push({
+      id: 881,
+      x: 84,
+      y: 0,
+      prevX: 70,
+      prevY: 0,
+      vx: 760,
+      vy: 0,
+      radius: 6,
+      damage: 46,
+      life: 1,
+      pierce: 3,
+      bouncesLeft: 0,
+      knockback: 22,
+      fromGhost: false,
+      amplifiedByLens: false,
+      isFireball: false,
+      isFrostShard: false,
+      isSplinter: false,
+      hitEnemyIds: []
+    });
+
+    // Act
+    engine.step(0.02, GameMother.crearInput());
+
+    // Assert
+    const target = engine.getState().enemies[0];
+    expect(target.burnTimer).toBeGreaterThan(0);
+    expect(target.chillTimer).toBeGreaterThan(0);
+    expect(engine.getState().player.lightningHitCounter).toBe(2);
   });
 });
