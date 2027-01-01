@@ -15,6 +15,12 @@ import { GamepadMappingPanelComponent } from '../../shared/components/gamepad-ma
 import { PatchNotesModalComponent } from '../../shared/components/patch-notes-modal/patch-notes-modal.component';
 import { BuildCodexPanelComponent } from './components/build-codex-panel/build-codex-panel.component';
 import { LevelUpModalComponent } from './components/level-up-modal/level-up-modal.component';
+import {
+  BossDuelConfig,
+  isBossDuelBossId,
+  isBossDuelBuildId,
+  isBossDuelMode
+} from './engine/boss-duel-config';
 import { ALL_HERO_IDS, ALL_WEAPON_IDS } from './engine/catalog';
 import { HeroId, PrimaryWeaponId } from './models/game.models';
 import { TouchControlTarget } from './models/touch-config.models';
@@ -46,6 +52,7 @@ export class GamePage implements AfterViewInit {
 
   private startingWeapon: PrimaryWeaponId = 'revolver';
   private startingHero: HeroId = 'mage';
+  private startingDuel: BossDuelConfig | null = null;
   readonly draggingTarget = signal<TouchControlTarget | null>(null);
 
   constructor() {
@@ -61,8 +68,23 @@ export class GamePage implements AfterViewInit {
     if (paramHero && ALL_HERO_IDS.includes(paramHero)) {
       this.startingHero = paramHero;
     }
+    const paramBoss = this.route.snapshot.queryParamMap.get('duelBoss');
+    const paramBuild = this.route.snapshot.queryParamMap.get('duelBuild');
+    const paramMode = this.route.snapshot.queryParamMap.get('duelMode');
+    if (isBossDuelBossId(paramBoss)) {
+      this.startingDuel = {
+        bossId: paramBoss,
+        buildId: isBossDuelBuildId(paramBuild) ? paramBuild : 'hybrid',
+        mode: isBossDuelMode(paramMode) ? paramMode : 'preset'
+      };
+    }
 
-    this.presenter.start(this.canvasRef().nativeElement, this.startingWeapon, this.startingHero);
+    this.presenter.start(
+      this.canvasRef().nativeElement,
+      this.startingWeapon,
+      this.startingHero,
+      this.startingDuel
+    );
   }
 
   startDraggingControl(target: TouchControlTarget, event: PointerEvent): void {
@@ -92,7 +114,12 @@ export class GamePage implements AfterViewInit {
   }
 
   restart(): void {
-    this.presenter.restart(this.startingWeapon, this.startingHero);
+    this.presenter.restart(this.startingWeapon, this.startingHero, this.startingDuel);
+  }
+
+  changeDuel(): void {
+    this.presenter.stop();
+    void this.router.navigate(['/'], { queryParams: { modal: 'duel' } });
   }
 
   goHome(): void {

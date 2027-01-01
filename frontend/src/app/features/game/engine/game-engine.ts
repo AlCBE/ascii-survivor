@@ -14,6 +14,7 @@ import {
   Rng,
   UpgradeId
 } from '../models/game.models';
+import { BossDuelConfig, buildBossDuelSnapshot } from './boss-duel-config';
 import {
   BOSS_DEFINITIONS_BY_ID,
   BOSS_SCHEDULE
@@ -90,6 +91,7 @@ export class GameEngine {
   private state: GameState;
   private shieldKillsCounter = 0;
   private shieldReductionUsed = 0;
+  private activeDuel: BossDuelConfig | null = null;
 
   constructor(
     config: Partial<GameConfig> = {},
@@ -120,14 +122,88 @@ export class GameEngine {
       isFullHp: p.hearts >= p.maxHearts,
       synergies: p.synergies,
       bossTomes: p.bossTomes,
-      heroId: p.heroId
+      heroId: p.heroId,
+      soulDuel: this.isSoulDuel()
     });
   }
 
-  reset(startingWeapon: PrimaryWeaponId = 'revolver', startingHero: HeroId = 'mage'): void {
+  isBossDuel(): boolean {
+    return this.activeDuel !== null;
+  }
+
+  isSoulDuel(): boolean {
+    return this.activeDuel?.mode === 'soul';
+  }
+
+  getActiveDuel(): BossDuelConfig | null {
+    return this.activeDuel;
+  }
+
+  reset(
+    startingWeapon: PrimaryWeaponId = 'revolver',
+    startingHero: HeroId = 'mage',
+    duel: BossDuelConfig | null = null
+  ): void {
     this.shieldKillsCounter = 0;
     this.shieldReductionUsed = 0;
+    this.activeDuel = duel;
     this.state = this.createInitialState(startingWeapon, startingHero);
+    if (duel) {
+      this.applyBossDuelSetup(duel);
+    }
+  }
+
+  private applyBossDuelSetup(duel: BossDuelConfig): void {
+    const isSoul = duel.mode === 'soul';
+    const snap = buildBossDuelSnapshot(duel.bossId, duel.buildId);
+    const p = this.state.player;
+    this.state.elapsedSeconds = isSoul ? 0 : snap.spawnSeconds;
+    this.state.remainingSeconds = isSoul
+      ? this.config.stageDurationSeconds
+      : Math.max(60, this.config.stageDurationSeconds - snap.spawnSeconds);
+    p.level = isSoul ? 1 : snap.level;
+    p.xp = 0;
+    p.xpToNext = calculateXpToNextLevel(p.level);
+    p.upgrades = isSoul ? {} : { ...snap.upgrades };
+    p.synergies = isSoul ? [] : [...snap.synergies];
+    p.bossTomes = isSoul ? [] : [...snap.bossTomes];
+    p.eclipseIntroTimer = 0;
+
+    const stats = this.getCombatStats();
+    p.maxHearts = stats.maxHearts;
+    p.hearts = stats.maxHearts;
+    p.maxAmmo = stats.magazineSize;
+    p.ammo = stats.magazineSize;
+    p.reloadDuration = stats.reloadTime;
+    p.holyShieldReady = Boolean(p.upgrades.holy_shield);
+    p.dashMaxCharges = stats.dashMaxCharges;
+    p.dashCharges = stats.dashMaxCharges;
+
+    this.state.spawnTimer = Number.POSITIVE_INFINITY;
+    this.state.nextBossAtSeconds = Number.POSITIVE_INFINITY;
+    const boss = createEnemyForWave(
+      this.state.nextEntityId++,
+      isSoul ? 0 : snap.spawnSeconds,
+      p.x,
+      p.y,
+      p.level,
+      this.rng,
+      true,
+      0,
+      snap.boss.id
+    );
+    if (isSoul) {
+      boss.maxHp = snap.boss.soulHp;
+      boss.hp = snap.boss.soulHp;
+      boss.speed = Math.round(boss.speed * BALANCE_LIMITS.SOUL_BULLET_TIME_SCALE);
+    }
+    boss.x = p.x + 260;
+    boss.y = p.y;
+    this.state.enemies.push(boss);
+    this.state.lastSynergyBanner = isSoul
+      ? `DUELO SOUL: ${snap.boss.name}`
+      : `DUELO: ${snap.boss.name}`;
+    this.state.synergyBannerTimer = 2.8;
   }
 
   togglePause(): void {
@@ -758,6 +834,9 @@ export class GameEngine {
   }
 
   private updateSpawning(dt: number): void {
+    if (this.activeDuel !== null) {
+      return;
+    }
     const p = this.state.player;
 
     if (this.state.elapsedSeconds >= this.state.nextBossAtSeconds) {
@@ -1072,11 +1151,12 @@ export class GameEngine {
     chillFactor: number,
     sounds: GameSoundEvent[]
   ): void {
+    const bossDt = this.isSoulDuel() ? dt * BALANCE_LIMITS.SOUL_BOSS_TIME_SCALE : dt;
     updateBossBehaviorState(
       this.state,
       this.rng,
       boss,
-      dt,
+      bossDt,
       nx,
       ny,
       chillFactor,
@@ -1087,9 +1167,10 @@ export class GameEngine {
   }
 
   private updateHazardZones(dt: number, sounds: GameSoundEvent[]): void {
+    const zoneDt = this.isSoulDuel() ? dt * BALANCE_LIMITS.SOUL_BOSS_TIME_SCALE : dt;
     updateHazardZonesState(
       this.state,
-      dt,
+      zoneDt,
       sounds,
       () => this.registerPerfectDashDodge(),
       (snd) => this.damagePlayer(snd)
@@ -1101,6 +1182,7 @@ export class GameEngine {
   }
 
   private updateEnemyBullets(dt: number, sounds: GameSoundEvent[]): void {
+    const bulletDt = this.isSoulDuel() ? dt * BALANCE_LIMITS.SOUL_BULLET_TIME_SCALE : dt;
     const p = this.state.player;
     const list = this.state.enemyBullets;
     let writeIdx = 0;
@@ -1108,11 +1190,11 @@ export class GameEngine {
 
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
-      b.life -= dt;
+      b.life -= bulletDt;
       if (b.life <= 0) continue;
 
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
+      b.x += b.vx * bulletDt;
+      b.y += b.vy * bulletDt;
 
       const dx = p.x - b.x;
       const dy = p.y - b.y;
@@ -1353,6 +1435,16 @@ export class GameEngine {
       }
       this.addShake(10);
       if (!sounds.includes('chest')) sounds.push('chest');
+      if (this.activeDuel !== null) {
+        this.state.enemies.length = 0;
+        this.state.gems.length = 0;
+        this.state.lastSynergyBanner = this.isSoulDuel()
+          ? `JEFE ABATIDO: ${bossName}`
+          : `DUELO SUPERADO: ${bossName}`;
+        this.state.phase = 'victory';
+        if (!sounds.includes('victory')) sounds.push('victory');
+        return;
+      }
       this.state.chests.push({ id: this.state.nextEntityId++, x: enemy.x, y: enemy.y });
       return;
     }

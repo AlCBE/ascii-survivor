@@ -20,8 +20,24 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     version: APP_VERSION,
     date: '2027-01-01',
-    title: 'Heraldo 3 Fases, Corte Curvo del Centauro y Gran Balanceo',
+    title: 'Arena de Jefes (Duelos 1 vs 1 con Build Lista)',
     badge: 'ACTUAL',
+    sections: [
+      {
+        kind: 'added',
+        label: 'NUEVO',
+        items: [
+          '**Arena de Jefes desde el menú principal (`ARENA DE JEFES`):** incluye dos modos `1 vs 1`: **`SOUL · SIN ÍTEMS`** (`0` mejoras, `1` solo dash de `2.6s`, `2` corazones, jefe con vida alta y ataques/orbes acelerados para un duelo extremo, más sello **`SIN DAÑO`** y contador de intentos) y **`CON BUILD DE ACTO`** (`Normal`, `Elemental`, `Híbrido`, `Invocación`).',
+          '**`4` builds pre-equipadas acordes al Acto del Jefe:** `Normal`, `Elemental`, `Híbrido` e `Invocación` con sus mejoras válidas, sinergias activas y tomos de Jefe correspondientes (`0/1/2/3`), sin intro ni oleadas molestas.',
+          '**Flujo rápido de prueba:** al pausar o terminar el duelo podés pulsar `REPETIR DUELO` o `CAMBIAR JEFE` para volver directo al selector de la Arena.'
+        ]
+      }
+    ]
+  },
+  {
+    version: 'v0.18.0',
+    date: '2027-01-01',
+    title: 'Heraldo 3 Fases, Corte Curvo del Centauro y Gran Balanceo',
     sections: [
       {
         kind: 'added',

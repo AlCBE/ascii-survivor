@@ -1,0 +1,183 @@
+<div class="arena-modal-backdrop" (click)="close()">
+  <section
+    class="dawn-panel arena-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Arena de Jefes"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="arena-modal-header">
+      <h2>
+        <app-dawn-icon name="skull" tone="crimson" [size]="18" />
+        <span>ARENA DE JEFES</span>
+      </h2>
+      <button
+        type="button"
+        class="dawn-btn arena-close-btn"
+        aria-label="Cerrar Arena de Jefes"
+        (click)="close()"
+      >
+        <app-dawn-icon name="close" [size]="12" />
+        <span>CERRAR</span>
+      </button>
+    </div>
+
+    <div class="arena-modal-body">
+      <div class="arena-mode-bar" role="radiogroup" aria-label="Modo de duelo">
+        <button
+          type="button"
+          class="dawn-btn arena-mode-btn"
+          [class.dawn-btn--crimson]="selectedMode() === 'soul'"
+          [attr.aria-pressed]="selectedMode() === 'soul'"
+          (click)="selectMode('soul')"
+        >
+          <app-dawn-icon name="skull" [size]="12" />
+          <span>SOUL · SIN ÍTEMS</span>
+        </button>
+        <button
+          type="button"
+          class="dawn-btn arena-mode-btn"
+          [class.dawn-btn--sage]="selectedMode() === 'preset'"
+          [attr.aria-pressed]="selectedMode() === 'preset'"
+          (click)="selectMode('preset')"
+        >
+          <app-dawn-icon name="star" [size]="12" />
+          <span>CON BUILD DE ACTO</span>
+        </button>
+      </div>
+
+      <div class="arena-group">
+        <span class="arena-label">1. JEFE (DUELO 1 VS 1)</span>
+        <div class="arena-grid arena-grid--bosses" role="radiogroup" aria-label="Jefe del duelo">
+          @for (boss of bosses; track boss.id) {
+            <button
+              type="button"
+              class="dawn-btn arena-card"
+              [class.arena-card--active]="selectedBoss() === boss.id"
+              [attr.aria-pressed]="selectedBoss() === boss.id"
+              (click)="selectBoss(boss.id)"
+            >
+              <span class="arena-card-top">
+                <strong class="arena-card-title">{{ boss.shortName }}</strong>
+                <span class="dawn-badge dawn-badge--crimson">{{ boss.timeLabel }}</span>
+              </span>
+              <span class="arena-card-meta">{{ boss.phasesLabel }} · NVL {{ boss.level }}</span>
+              <span class="arena-card-desc">{{ boss.summary }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="arena-split">
+        <div class="arena-group">
+          <span class="arena-label">2. PERSONAJE</span>
+          <div class="arena-chip-grid" role="radiogroup" aria-label="Personaje del duelo">
+            @for (hero of heroes; track hero.id) {
+              <button
+                type="button"
+                class="dawn-btn arena-chip"
+                [class.dawn-btn--crimson]="activeHero() === hero.id"
+                [attr.aria-pressed]="activeHero() === hero.id"
+                (click)="selectHero(hero.id)"
+              >
+                <span class="arena-chip-tag">{{ hero.tag }}</span>
+                <span>{{ hero.name }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="arena-group">
+          <span class="arena-label">3. ARMA</span>
+          <div class="arena-chip-grid" role="radiogroup" aria-label="Arma del duelo">
+            @for (weapon of weapons; track weapon.id) {
+              <button
+                type="button"
+                class="dawn-btn arena-chip"
+                [class.dawn-btn--crimson]="activeWeapon() === weapon.id"
+                [attr.aria-pressed]="activeWeapon() === weapon.id"
+                (click)="selectWeapon(weapon.id)"
+              >
+                <span class="arena-chip-tag">{{ weapon.tag }}</span>
+                <span>{{ weapon.name }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (selectedMode() === 'soul') {
+        <div class="arena-preview dawn-panel arena-preview--soul">
+          <div class="arena-preview-stats">
+            <span class="dawn-badge dawn-badge--crimson">0 ÍTEMS</span>
+            <span class="dawn-badge dawn-badge--cream">1 DASH · 2.6S</span>
+            <span class="dawn-badge dawn-badge--sage">2 CORAZONES</span>
+            <span class="dawn-badge">HP {{ preview().boss.soulHp }}</span>
+          </div>
+          <p class="arena-preview-syns">
+            <app-dawn-icon name="skull" tone="crimson" [size]="12" />
+            <span>Duelo extremo sin ítems: patrones veloces, vida alta y margen mínimo para esquivar.</span>
+          </p>
+        </div>
+      } @else {
+        <div class="arena-group">
+          <span class="arena-label">4. BUILD PRE-EQUIPADA</span>
+          <div class="arena-grid arena-grid--builds" role="radiogroup" aria-label="Build del duelo">
+            @for (build of builds; track build.id) {
+              <button
+                type="button"
+                class="dawn-btn arena-card arena-card--compact"
+                [class.arena-card--active]="selectedBuild() === build.id"
+                [attr.aria-pressed]="selectedBuild() === build.id"
+                (click)="selectBuild(build.id)"
+              >
+                <span class="arena-card-top">
+                  <strong class="arena-card-title">{{ build.name }}</strong>
+                  <span
+                    class="dawn-badge"
+                    [class.dawn-badge--cream]="build.accent === 'cream'"
+                    [class.dawn-badge--sage]="build.accent === 'sage'"
+                    [class.dawn-badge--crimson]="build.accent === 'crimson'"
+                  >
+                    {{ build.tag }}
+                  </span>
+                </span>
+                <span class="arena-card-desc">{{ build.summary }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="arena-preview dawn-panel">
+          <div class="arena-preview-stats">
+            <span class="dawn-badge dawn-badge--cream">NVL {{ preview().level }}</span>
+            <span class="dawn-badge dawn-badge--sage">{{ preview().upgradeTotal }} MEJORAS</span>
+            <span class="dawn-badge dawn-badge--crimson">{{ preview().synergyTotal }} SINERGIAS</span>
+            <span class="dawn-badge">{{ preview().bossTomes.length }} TOMOS</span>
+          </div>
+          @if (preview().synergyNames.length > 0) {
+            <p class="arena-preview-syns">
+              <app-dawn-icon name="star" tone="crimson" [size]="12" />
+              <span>{{ preview().synergyNames.join(' · ') }}</span>
+            </p>
+          } @else {
+            <p class="arena-preview-syns">
+              <app-dawn-icon name="tactical" tone="sage" [size]="12" />
+              <span>Equipo acorde al Acto {{ preview().boss.timeLabel }} (sin tomos de Jefe).</span>
+            </p>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="arena-modal-footer">
+      <button type="button" class="dawn-btn" (click)="close()">
+        VOLVER
+      </button>
+      <button type="button" class="dawn-btn dawn-btn--crimson arena-launch-btn" (click)="launch()">
+        <app-dawn-icon name="play" [size]="13" />
+        <span>ENTRAR AL DUELO</span>
+      </button>
+    </div>
+  </section>
+</div>

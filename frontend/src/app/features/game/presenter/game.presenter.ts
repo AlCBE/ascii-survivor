@@ -4,6 +4,7 @@ import { GamepadSettingsService } from '../../../data-access/settings/gamepad-se
 import { TouchSettingsService } from '../../../data-access/settings/touch-settings.service';
 import { ChiptuneSoundService } from '../audio/chiptune-sound.service';
 import { MusicService } from '../audio/music.service';
+import { BossDuelConfig } from '../engine/boss-duel-config';
 import { BOSS_DEFINITIONS_BY_ID } from '../engine/boss-patterns';
 import {
   CodexBossTomeEntry,
@@ -179,6 +180,11 @@ export class GamePresenter {
   readonly isEclipseHero = signal(false);
   readonly eclipseLabel = signal('');
   readonly eclipseHighlight = signal(false);
+  readonly activeDuel = signal<BossDuelConfig | null>(null);
+  readonly isBossDuel = computed(() => this.activeDuel() !== null);
+  readonly isSoulDuel = computed(() => this.activeDuel()?.mode === 'soul');
+  readonly duelAttempt = signal(1);
+  readonly duelNoHit = computed(() => this.isBossDuel() && this.hearts() >= this.maxHearts());
   readonly activeBossName = signal<string | null>(null);
   readonly activeBossHpPct = signal(0);
   readonly activeBossPhase = signal<1 | 2 | 3>(1);
@@ -300,7 +306,8 @@ export class GamePresenter {
   start(
     canvas: HTMLCanvasElement,
     weaponId: PrimaryWeaponId = 'revolver',
-    heroId: HeroId = 'mage'
+    heroId: HeroId = 'mage',
+    duel: BossDuelConfig | null = null
   ): void {
     this.stop();
     this.canvas = canvas;
@@ -322,7 +329,9 @@ export class GamePresenter {
       });
     }
 
-    this.engine.reset(weaponId, heroId);
+    this.activeDuel.set(duel);
+    this.duelAttempt.set(1);
+    this.engine.reset(weaponId, heroId, duel);
     this.currentHero.set(HERO_CATALOG[heroId]);
     this.pauseSubView.set('menu');
     this.lastObservedPhase = 'playing';
@@ -487,8 +496,14 @@ export class GamePresenter {
     this.music.setMode('menu');
   }
 
-  restart(weaponId: PrimaryWeaponId = 'revolver', heroId: HeroId = 'mage'): void {
-    this.engine.reset(weaponId, heroId);
+  restart(
+    weaponId: PrimaryWeaponId = 'revolver',
+    heroId: HeroId = 'mage',
+    duel: BossDuelConfig | null = this.activeDuel()
+  ): void {
+    this.duelAttempt.update((n) => (duel ? n + 1 : 1));
+    this.activeDuel.set(duel);
+    this.engine.reset(weaponId, heroId, duel);
     this.currentHero.set(HERO_CATALOG[heroId]);
     this.pauseSubView.set('menu');
     this.lastObservedPhase = 'playing';

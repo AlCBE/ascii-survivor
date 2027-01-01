@@ -24,6 +24,7 @@ export interface DynamicCombatContext {
   synergies?: readonly SynergyId[];
   bossTomes?: readonly BossTomeId[];
   heroId?: HeroId;
+  soulDuel?: boolean;
 }
 
 export function calculateCombatStats(
@@ -195,7 +196,11 @@ export function calculateCombatStats(
     (has('crystal_edge') ? 1 : 0) -
     (hasTome('pact_of_colossus') ? 1 : 0) -
     (hasTome('swift_shadow_pact') ? 1 : 0);
-  const maxHearts = hasGlassCap ? 1 : Math.max(1, rawHearts);
+  const maxHearts = dynamic.soulDuel
+    ? BALANCE_LIMITS.SOUL_DUEL_HEARTS
+    : hasGlassCap
+      ? 1
+      : Math.max(1, rawHearts);
 
   const magnetMult = 1 + (has('swift_steps') ? 0.3 : 0) + (hasTome('abyssal_magnet') ? 0.65 : 0);
   const magnetRadius = Math.round(BASE_MAGNET_RADIUS * magnetMult);
@@ -251,18 +256,23 @@ export function calculateCombatStats(
     BALANCE_LIMITS.MIN_SHIELD_COOLDOWN,
     Math.round(BALANCE_LIMITS.BASE_SHIELD_COOLDOWN * cooldownMultiplier)
   );
-  const baseDashCharges = dynamic.heroId === 'eclipse' ? 2 : 1;
-  const dashMaxCharges = Math.min(3, baseDashCharges + (hasTome('spectral_step') ? 1 : 0));
-  const baseDashCd =
-    dynamic.heroId === 'eclipse'
+  const baseDashCharges = dynamic.soulDuel ? 1 : dynamic.heroId === 'eclipse' ? 2 : 1;
+  const dashMaxCharges = dynamic.soulDuel
+    ? 1
+    : Math.min(3, baseDashCharges + (hasTome('spectral_step') ? 1 : 0));
+  const baseDashCd = dynamic.soulDuel
+    ? BALANCE_LIMITS.SOUL_DUEL_DASH_COOLDOWN
+    : dynamic.heroId === 'eclipse'
       ? BALANCE_LIMITS.ECLIPSE_DASH_COOLDOWN
       : dashMaxCharges >= 2
         ? BALANCE_LIMITS.DASH_TWO_CHARGE_COOLDOWN
         : BALANCE_LIMITS.DASH_BASE_COOLDOWN;
-  const dashCooldown = Math.max(
-    BALANCE_LIMITS.DASH_MIN_COOLDOWN,
-    Number((baseDashCd * cooldownMultiplier * (hasTome('swift_shadow_pact') ? 0.65 : 1)).toFixed(2))
-  );
+  const dashCooldown = dynamic.soulDuel
+    ? BALANCE_LIMITS.SOUL_DUEL_DASH_COOLDOWN
+    : Math.max(
+        BALANCE_LIMITS.DASH_MIN_COOLDOWN,
+        Number((baseDashCd * cooldownMultiplier * (hasTome('swift_shadow_pact') ? 0.65 : 1)).toFixed(2))
+      );
 
   let elemBonusPct = 0;
   for (const t1 of ['chain_lightning', 'crimson_flame', 'night_frost', 'thorn_seed'] as UpgradeId[]) {

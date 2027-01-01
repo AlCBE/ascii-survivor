@@ -1,0 +1,231 @@
+.arena-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+  background: rgba(37, 33, 48, 0.86);
+}
+
+.arena-modal {
+  width: min(940px, 100%);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--dawn-slate);
+  border: 2px solid var(--dawn-cream);
+  color: var(--dawn-cream);
+  font-family: var(--dawn-font-mono);
+}
+
+.arena-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.arena-modal-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+}
+
+.arena-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.72rem;
+}
+
+.arena-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.arena-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.arena-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.76rem;
+}
+
+.arena-preview--soul {
+  border-color: var(--dawn-crimson);
+}
+
+.arena-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.arena-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--dawn-sage);
+}
+
+.arena-grid {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.arena-grid--bosses {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.arena-grid--builds {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.arena-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.arena-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.arena-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.arena-chip-tag {
+  font-size: 0.62rem;
+  padding: 0.08rem 0.28rem;
+  border: 1px solid currentColor;
+}
+
+.arena-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  padding: 0.55rem 0.65rem;
+  text-align: left;
+  background: var(--dawn-void);
+  border: 2px solid rgba(243, 215, 191, 0.35);
+}
+
+.arena-card--active {
+  border-color: var(--dawn-crimson);
+  background: rgba(242, 80, 110, 0.14);
+}
+
+.arena-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.arena-card-title {
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dawn-cream);
+}
+
+.arena-card-meta {
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  color: var(--dawn-sage);
+}
+
+.arena-card-desc {
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: rgba(243, 215, 191, 0.85);
+}
+
+.arena-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--dawn-void);
+  border: 1px solid var(--dawn-sage);
+}
+
+.arena-preview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.arena-preview-syns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--dawn-cream);
+}
+
+.arena-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.arena-launch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 780px) {
+  .arena-grid--bosses,
+  .arena-grid--builds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .arena-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 520px) {
+  .arena-modal {
+    padding: 0.6rem 0.75rem;
+    gap: 0.45rem;
+  }
+
+  .arena-grid--bosses,
+  .arena-grid--builds {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

@@ -9,7 +9,7 @@ import {
   signal,
   viewChild
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TouchSettingsService } from '../../data-access/settings/touch-settings.service';
 import { DawnIconComponent } from '../../shared/components/dawn-icon/dawn-icon.component';
 import { GamepadMappingPanelComponent } from '../../shared/components/gamepad-mapping-panel/gamepad-mapping-panel.component';
@@ -28,11 +28,15 @@ import {
   WEAPON_ICON_SPRITE_MAP
 } from '../game/rendering/sprite-atlas';
 import { HomeMapBackdropComponent } from './components/home-map-backdrop/home-map-backdrop.component';
+import {
+  BossArenaModalComponent,
+  BossDuelLaunchEvent
+} from './components/boss-arena-modal/boss-arena-modal.component';
 import { HeroTarotCardComponent } from './components/hero-tarot-card/hero-tarot-card.component';
 import { HomePresenter } from './presenter/home.presenter';
 
 type HomeScreenView = 'title' | 'loadout';
-type HomeModalKind = 'none' | 'notes' | 'options' | 'codex';
+type HomeModalKind = 'none' | 'notes' | 'options' | 'codex' | 'duel';
 type HomeOptionsSubView = 'general' | 'gamepad';
 
 const LAST_LOADOUT_KEY = 'ascii_survivor_last_loadout_v1';
@@ -66,6 +70,7 @@ interface StoredLoadout {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BossArenaModalComponent,
     BuildCodexPanelComponent,
     DawnIconComponent,
     GamepadMappingPanelComponent,
@@ -83,6 +88,7 @@ export class HomePage implements OnInit {
   readonly music = inject(MusicService);
   readonly touchSettings = inject(TouchSettingsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly heroSlotRow = viewChild<ElementRef<HTMLElement>>('heroSlotRow');
@@ -266,6 +272,9 @@ export class HomePage implements OnInit {
     this.presenter.checkApi();
     this.music.setMode('menu');
     this.preloadTarotPortraits();
+    if (this.route.snapshot.queryParamMap.get('modal') === 'duel') {
+      this.activeModal.set('duel');
+    }
     if (typeof window !== 'undefined') {
       const onKey = (ev: KeyboardEvent): void => this.handleKeyDown(ev);
       const onFirstGesture = (): void => {
@@ -294,6 +303,25 @@ export class HomePage implements OnInit {
       queryParams: {
         hero: this.selectedHero(),
         weapon: this.selectedWeapon()
+      }
+    });
+  }
+
+  launchBossDuel(event: BossDuelLaunchEvent): void {
+    this.music.unlock();
+    this.selectedHero.set(event.heroId);
+    this.selectedWeapon.set(event.weaponId);
+    this.saveLastLoadout();
+    this.requestMobileLandscapeFullscreen();
+    this.activeModal.set('none');
+
+    void this.router.navigate(['/play'], {
+      queryParams: {
+        hero: event.heroId,
+        weapon: event.weaponId,
+        duelBoss: event.bossId,
+        duelBuild: event.buildId,
+        duelMode: event.mode
       }
     });
   }

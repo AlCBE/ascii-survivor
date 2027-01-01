@@ -58,6 +58,9 @@
           <button type="button" class="demon-link demon-link--menu codex-open-btn" (click)="openModal('codex')">
             <span>RAMAS Y MEJORAS</span>
           </button>
+          <button type="button" class="demon-link demon-link--menu duel-open-btn" (click)="openModal('duel')">
+            <span>ARENA DE JEFES</span>
+          </button>
         </div>
       </nav>
     </section>
@@ -414,6 +417,15 @@
       }
     </section>
   </div>
+}
+
+@if (activeModal() === 'duel') {
+  <app-boss-arena-modal
+    [initialHero]="selectedHero()"
+    [initialWeapon]="selectedWeapon()"
+    (closed)="closeModal()"
+    (launched)="launchBossDuel($event)"
+  />
 }
 
 @if (activeModal() === 'codex') {
